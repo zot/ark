@@ -46,6 +46,12 @@ Clicking a source slides its file tree in over the right panel
 (see "File Tree" below). Clicking the same source again, or the X
 button in the tree's header, dismisses the overlay.
 
+The list follows the configuration. When the config changes outside
+the app (a hand edit of `ark.toml`, or `ark config add-source` and the
+other config commands run from a terminal), the list updates on its
+own, with no restart and no refresh click. A source that disappears
+this way closes its file tree if that tree was open.
+
 ### Source Display Grouping
 
 Sources are grouped into two categories:

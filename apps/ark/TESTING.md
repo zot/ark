@@ -58,6 +58,7 @@ Features added via rapid prototyping that may need review:
 - Messaging sort controls (cycleSortField, toggleSortDir, mcp.sort)
 - statusDate field on Message for sorting
 - MessageDetail presenter (load, tabs, status controls, complete)
+- Content URLs keep a Windows drive behind one slash: `contentURL()` / `iframeURL()` use `contentURLPath` (#182, R3654/R3655)
 - Message card click → showDetail() instead of openFile()
 - Detail dialog inline in Messaging viewdef
 - Tag Forge rename (displayed title "Curation" → "Tag Forge"; docs updated)

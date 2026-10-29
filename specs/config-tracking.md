@@ -155,6 +155,33 @@ The watcher already reloads ark.toml on file change. After reload:
 3. Fix-minimal changes: apply fix, update I records, log warning
 4. Benign changes: update I records, proceed
 
+## Announcing a config change
+
+Anything that keeps its own copy of the configuration, such as the ark
+app's source list, has to learn when the running config changes. A
+watcher reload after a hand edit, a CLI mutation (`config add-source`
+and the rest), and the schedule-suppress reload all change it while the
+app sits idle, and before this the app showed the new state only after
+a restart.
+
+So the server announces every installed config on ark's own pub/sub
+plane rather than through a UI call: it rewrites the tmp:// document
+`tmp://ark/config.md` with one line, `@config-changed: N`, where N
+counts the configs this server has installed. The document is replaced,
+not appended, so each change fires exactly one new tag value to
+subscribers. Any subscriber can listen with a file filter on that path:
+the ark app, `ark subscribe`, a monitor, a test.
+
+The announcement carries no content beyond the count. A listener re-reads
+the config (`ark config`, or `GET /config`) when it fires. The count
+starts again with each server, and one user action can announce more than
+once (schedule-suppress writes ark.toml and reloads, and the watcher then
+reloads the same file again), so a listener treats the value only as
+"changed since you last looked".
+
+Only a running server announces. A CLI process with no server installs
+configs too, but nobody can be subscribed to it.
+
 ## Status Display
 
 `ark status` shows E record conditions after the normal output:

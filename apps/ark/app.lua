@@ -86,6 +86,13 @@ local Searching, Messaging, MessageColumn, Message, Luhmann
 -- No extension: on Windows, exec resolves it to ark.exe
 local ARK_BIN = DB_PATH .. "/ark"
 
+-- The server replaces this doc with `@config-changed: N` each time it
+-- installs a config (specs/config-tracking.md), so the source list can
+-- follow edits made outside the app.
+local CONFIG_DOC_PATH = "tmp://ark/config.md"
+local TAG_CONFIG_CHANGED = "config-changed"
+local CONFIG_PUBSUB_SESSION = "ark-config"
+
 -- Helper: run an ark command with the db path, no shell (works on Windows).
 -- Each argument is one argv element; --dir is inserted after the command name.
 -- Returns stdout, or (nil, err) with the exit status and stderr.
@@ -425,7 +432,28 @@ function Searching:new(instance)
     instance._sources = instance._sources or {}
     instance._statusCounts = instance._statusCounts or {}
     instance:loadConfig()
+    mcp.onpublish(CONFIG_PUBSUB_SESSION, function(events)
+        instance:onConfigChanged(events)
+    end)
+    mcp.subscribe(CONFIG_PUBSUB_SESSION, { tag = TAG_CONFIG_CHANGED,
+        filterFiles = { CONFIG_DOC_PATH } })
     return instance
+end
+
+-- Pubsub callback: a config change outside the app (hand edit, terminal
+-- CLI) re-reads the source list. A selected source that is gone closes.
+function Searching:onConfigChanged(events)
+    if type(events) ~= "table" then return end
+    for _, e in ipairs(events) do
+        if e.tag == TAG_CONFIG_CHANGED then
+            self:loadConfig()
+            for _, s in ipairs(self._sources) do
+                if s == self.selectedSource then return end
+            end
+            self.selectedSource = nil
+            return
+        end
+    end
 end
 
 function Searching:loadConfig()

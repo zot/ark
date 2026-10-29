@@ -2677,6 +2677,9 @@ Bigrams removed from microfts2 (2026-03-22). Typo tolerance now via SearchFuzzy.
 - **R3651:** When a running server's reread of ark.toml fails (the watcher's debounced reload, or a command that rewrote the file and reloads it), the server keeps its last good config and writes the `config_parse` E condition: the load error, the time, and that the server is still running on the last config that loaded.
 - **R3652:** Every successful load of ark.toml deletes the `config_parse` condition: opening the index (server startup, or a CLI command run without a server) and a successful reread. The file itself is the witness, so the condition re-derives on every load (R3223).
 - **R3653:** A proxied `ark status` shows the server's `config_parse` record when it has one; the CLI's own check (R3647) supplies the warning only when the server has none.
+- **R3700:** Every config a running server installs (`installConfig`: a watcher reload, a CLI mutation, the schedule-suppress reload, startup's built-in sources) is announced by replacing the tmp:// document `tmp://ark/config.md` with the single line `@config-changed: N`, N counting the configs this server has installed, so every subscriber filtered on that path is notified once per change
+- **R3701:** The announcement is posted to the DB actor behind the install rather than written inline, so it neither blocks a caller already on the actor nor adds an off-actor write when `ReloadConfig` installs from off it; the count advances inside the posted closure
+- **R3702:** A DB with no pub/sub (a CLI process with no server) installs configs without announcing them
 
 ## Feature: files-status
 **Source:** specs/files-status.md

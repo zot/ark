@@ -257,9 +257,20 @@ and unknown items carry the negative marker rather than a false green.
         refuses one not in the index (`403 path not within indexed source`,
         unlogged), and the page's `save` treats every response as success.
         `/mini-spec`. See Item 13.
-  - [ ] **13.2 — the ark app's source list does not follow a config
-        reload.** **OPEN (#185.)** Not yet measured in the app.
-        `/ui-fast`. See Item 13.
+  - [x] ~~**13.2 — the ark app's source list does not follow a config
+        reload.**~~ **LANDED (2026-10-29 — `#185`.)** No Lua-only fix existed: the
+        server sent no signal on a reload. Reproduced and verified live on
+        Linux 2026-10-29: `config add-source` / `remove-source` from a
+        terminal, and a hand-edited `[[source]]` added and removed, each
+        updated the open app with no restart. See Item 13.
+    - [x] ~~**13.2.1 — the server announces a config reload.**~~ **LANDED
+          (2026-10-29 — `#185` stage 1.)** DECIDED (Bill, 2026-10-29): a tmp doc,
+          `tmp://ark/config.md`, published from `installConfig`; see Item 13.
+    - [x] ~~**13.2.2 — the app reloads its sources on that signal.**~~
+          **LANDED (2026-10-29 — `#185` stage 2.)** `/ui-thorough`, no `mutate()`
+          (DECIDED, Bill, 2026-10-29: Lua state is disposable, restart the
+          server instead). A source removed outside the app while selected
+          closes its tree.
   - [x] ~~**13.3 — four small CLI and config papercuts.**~~ **LANDED (2026-10-29 — `#190`.)**
         Config mutations print nothing; a pattern given as a string gets a
         cryptic error; bare `ark sources` changes the config and nothing lists
@@ -1363,6 +1374,56 @@ page report a refused save.
 reload at 10:07:07 loaded it and the server tried to index the directory at
 once, but the ark app listed the source only after a restart, so the app keeps
 a copy of the source list that a config reload does not refresh.
+
+Read from the code on 2026-10-29 (not yet reproduced live):
+
+- **Where the copy lives.** `Searching:loadConfig` in `apps/ark/app.lua`
+  rebuilds `_sources` from `arkJSON("config")`. It runs at construction and
+  after the app's own actions (refresh, add or remove a source, and a few
+  others), never on a server-side reload.
+- **Why Lua cannot poll for it.** `arkJSON` starts an `ark` process through
+  `ui.exec`, too costly for a method bound in a viewdef, which reruns on every
+  variable check. A polled stamp also updates only when the browser sends
+  something, so an idle app would keep the stale list.
+- **Why no existing push can carry it.** The app's push channel is
+  `mcp.onpublish` plus `mcp.subscribe` (ark's tag-publication form,
+  `specs/tmp-subscription.md`; `curation.lua`'s sweep is the working example).
+  It fires on tags in indexed content, and a reload changes none.
+- **Where a signal would go.** Not `DB.ReloadConfig`, as first written here:
+  a CLI mutation proxied to the server goes through `DB.MutateConfig`, which
+  never reloads. Both end in `DB.installConfig`, the one place a Config is
+  published, so that is where the signal goes (corrected 2026-10-29).
+
+**13.2.1, the shape.** DECIDED (Bill, 2026-10-29): the tmp doc, because it
+uses ark's own features. Landed as `@config-changed: N` on
+`tmp://ark/config.md`, posted from `installConfig` to the DB actor; the
+contract is in `specs/config-tracking.md` ("Announcing a config change"),
+R3700-R3702. The two candidates as they stood:
+
+1. **A tmp doc** (recommended): on each successful reload the server writes
+   a tmp doc such as `tmp://ark/config.md` carrying a tag such as
+   `@config-reloaded: <stamp>`. The app subscribes with
+   `filterFiles = { that path }` and calls `loadConfig()`. This uses the async
+   channel that is already the house rule (tmp:// plus pubsub), so
+   `ark subscribe` and Luhmann get the event too, and 13.2.2 stays Lua-only.
+2. **A `sys` hook** such as `sys.onConfigReload(fn)`: simpler for the app,
+   but only Lua can use it, and it adds a Go→Lua callback path where none
+   exists today.
+
+For 13.2.2, the app subscribes as `curation.lua` does: `mcp.onpublish` plus
+`mcp.subscribe(sid, { tag = "config-changed", filterFiles = {
+"tmp://ark/config.md" } })`, and calls `loadConfig()` on each event.
+
+Landed 2026-10-29 as `Searching:onConfigChanged` (pubsub session
+`"ark-config"`), which also deselects a selected source that is gone. Live
+run on Linux the same day, reading the app's `_sources` through `ark ui run`:
+39 sources; `config add-source` gave 40; `remove-source` 39; a hand-appended
+`[[source]]` 40; restoring ark.toml with that source selected gave 39 and
+`selectedSource = nil`. One earlier hand-edit attempt did not show within 8
+seconds; its cause was not established (the server was mid-reconcile, and
+two reloads landed close together). The rerun, which waited for the watcher's
+`ark.toml settled` log line before reading, passed. Windows (`arkfresh`) not
+yet run.
 
 <a id="12"></a>
 

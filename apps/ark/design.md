@@ -158,6 +158,14 @@ Key fields: _sources, selectedSource, _searchView,
 _displayItems, _projects, _dataSources, _projectSearchOpen,
 _projectCandidates, _showPatterns, _statusCounts, _serverRunning.
 
+**Following the config.** The server announces every config it
+installs by replacing `tmp://ark/config.md` with `@config-changed: N`
+(`specs/config-tracking.md`, "Announcing a config change"). `new()`
+registers an `mcp.onpublish` callback and an `mcp.subscribe` on that
+tag and doc under the pubsub session `"ark-config"`; both calls replace
+rather than accumulate, so re-running them is harmless. The value N is
+only a "changed" signal and is not read.
+
 Removed fields (now in `<ark-search>` element):
 searchQuery, searchMode, _searchGroups, _hitsPerFile,
 _showFilterPanel, filterFiles, excludeFiles, filterContent,
@@ -479,6 +487,10 @@ sit on top as `.ark-overlay` elements (`position: absolute; inset: 0`)
 with a `transform: translateX(100%)` resting state. The
 `.ark-overlay-open` class is bound to `showSourceDetail()` (tree)
 and `showAddForm` (form), animating them in from the right.
+
+| Method | Purpose |
+|--------|---------|
+| **onConfigChanged(events)** | Pubsub callback for `@config-changed` on `tmp://ark/config.md`: if any event is that tag, `loadConfig()`, then deselect `selectedSource` if it is no longer in `_sources`. |
 
 **Source-click toggle:** `selectSource(source)` toggles —
 re-clicking the currently selected source clears `selectedSource`,

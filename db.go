@@ -44,6 +44,9 @@ type DB struct {
 	store   *Store
 	config  *Config
 	matcher *Matcher
+	// configsAnnounced counts the configs announced on configAnnounceDoc.
+	// Advanced only on the actor, by announceConfig (R3701).
+	configsAnnounced int
 
 	indexer    *Indexer
 	scanner    *Scanner
@@ -1073,8 +1076,9 @@ func (db *DB) MutateConfig(fn func(*Config) error) error {
 }
 
 // installConfig publishes cfg: every holder of the configuration is pointed at
-// it at once. The one place a Config is published.
-// CRC: crc-DB.md | R3673, R3675
+// it at once. The one place a Config is published, and so the one place a
+// change is announced.
+// CRC: crc-DB.md | R3673, R3675, R3700, R3702
 func (db *DB) installConfig(cfg *Config) {
 	db.config = cfg
 	db.scanner.config = cfg
@@ -1082,6 +1086,34 @@ func (db *DB) installConfig(cfg *Config) {
 	db.indexer.config = cfg
 	db.matcher.Dotfiles = cfg.Dotfiles
 	db.scanner.Links().SetConfig(cfg)
+	// R3700-R3702: posted with Do, never Sync: MutateConfig is already on
+	// the actor and ReloadConfig is not, and Do is safe from both.
+	if db.pubsub != nil {
+		db.Do((*DB).announceConfig)
+	}
+}
+
+const (
+	// configAnnounceDoc is the tmp:// document every installed config is
+	// announced on (R3700). Replaced, not appended, so each change fires
+	// exactly one new value.
+	configAnnounceDoc = "tmp://ark/config.md"
+	// tagConfigChanged carries the count of configs this server installed.
+	tagConfigChanged = "config-changed"
+)
+
+// announceConfig tells subscribers the running config changed by replacing
+// configAnnounceDoc with the next count. It runs on the actor; a failure is
+// logged, since the config is already installed either way.
+// CRC: crc-DB.md | R3700, R3701
+func (db *DB) announceConfig() {
+	db.configsAnnounced++
+	content := []byte(fmt.Sprintf("@%s: %d\n", tagConfigChanged, db.configsAnnounced))
+	if err := db.UpdateTmpFile(configAnnounceDoc, "markdown", content); err != nil {
+		if _, err := db.AddTmpFile(configAnnounceDoc, "markdown", content); err != nil {
+			log.Printf("config: announcing change: %v", err)
+		}
+	}
 }
 
 // ReloadConfig re-reads ark.toml from disk, diffs against stored I records,
