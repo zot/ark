@@ -365,3 +365,55 @@ func TestQueryRangeNeedsNeitherPubsubNorReporter(t *testing.T) {
 		}
 	}
 }
+
+// TestComputeNextGrammar covers the recurrence forms: month-qualified
+// ordinals, first/last, skipped months, and the at-TIME forms.
+// Test: test-Recurrence.md | R3703, R3704, R3705, R3706, R3707, R3708, R3709
+func TestComputeNextGrammar(t *testing.T) {
+	after := time.Date(2026, 10, 29, 19, 0, 0, 0, time.UTC) // a Thursday
+	at := func(y int, m time.Month, d, h, min int) time.Time {
+		return time.Date(y, m, d, h, min, 0, 0, time.UTC)
+	}
+	tests := []struct {
+		spec string
+		want time.Time
+	}{
+		{"every 4th Thursday of November", at(2026, 11, 26, 9, 0)},
+		{"every 2nd monday of october", at(2027, 10, 11, 9, 0)},
+		{"every last monday of may", at(2027, 5, 31, 9, 0)},
+		{"every last friday of may", at(2027, 5, 28, 9, 0)}, // May 2027 ends on a Monday
+		{"every last thursday", at(2026, 11, 26, 9, 0)},
+		{"every first monday of jan", at(2027, 1, 4, 9, 0)},
+		{"every 15th of april at 5pm", at(2027, 4, 15, 17, 0)},
+		{"every 2nd saturday of the month", at(2026, 11, 14, 9, 0)},
+		{"every 5th wednesday", at(2026, 12, 30, 9, 0)},
+		{"every 5th thursday of november", at(2028, 11, 30, 9, 0)},
+		{"every 31st of the month", at(2026, 10, 31, 9, 0)},
+		{"every 30th of february", time.Time{}}, // never rolls into March
+		{"every monday at 5pm", at(2026, 11, 2, 17, 0)},
+		{"every sat at 9:30am", at(2026, 10, 31, 9, 30)},
+		{"every sat at 9:30 pm", at(2026, 10, 31, 21, 30)},
+		{"every monday at 12am", at(2026, 11, 2, 0, 0)},
+		{"every monday at 12pm", at(2026, 11, 2, 12, 0)},
+		{"every monday at 9", at(2026, 11, 2, 9, 0)},
+		{"every monday at 17:15 standup", at(2026, 11, 2, 17, 15)},
+		{"every monday at 09:00..09:15", at(2026, 11, 2, 9, 0)},
+		{"every monday at noonish", time.Time{}},
+		{"every monday at 13pm", time.Time{}},
+		{"every 2nd monday of smarch", time.Time{}},
+		{"every day at 08:00", at(2026, 10, 30, 8, 0)},
+		{"every weekday at 08:00", at(2026, 10, 30, 8, 0)},
+		{"every weekend", at(2026, 10, 31, 9, 0)},
+		{"every first monday", at(2026, 11, 2, 9, 0)},
+		{"every 1st monday", at(2026, 11, 2, 9, 0)},
+		{"every 4th thursday", at(2026, 11, 26, 9, 0)},
+		{"every 15th of the month", at(2026, 11, 15, 9, 0)},
+		{"every 2h", at(2026, 10, 29, 20, 0)},
+		{"every 15m", at(2026, 10, 29, 19, 15)},
+	}
+	for _, tc := range tests {
+		if got := ComputeNext(tc.spec, after, time.Time{}); !got.Equal(tc.want) {
+			t.Errorf("ComputeNext(%q) = %v, want %v", tc.spec, got, tc.want)
+		}
+	}
+}

@@ -424,6 +424,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] test-HTTPOperation.md → `httpop_test.go`
 - [x] test-SearchRequestValidation.md → `httpop_test.go`
 - [x] test-DateParseGuards.md → `scheduler_test.go`
+- [x] test-Recurrence.md → `scheduler_test.go`
 - [x] test-Config.md → `config_test.go`
 - [x] test-ExtMirror.md → `ext_mirror_test.go`
 - [x] test-ContentView.md → `contentview_test.go`
@@ -847,7 +848,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - T123: R958 retired by R2822 (2026-05-28 schedule-record-only: lifecycle is per-tag)
 - T124: R959 retired by R2825 (2026-05-28 schedule-record-only: lifecycle=false fires through pubsub)
 - T125: R960 retired by R2822 (2026-05-28 schedule-record-only: lifecycle is per-tag literal)
-- [ ] O118: Malformed schedule values (ambiguous mm/dd, date+timezone-no-time) are silently skipped during the source-file scan (scheduler.go ParseDateValue callers return/continue on error). Previously they fired at midnight; now they don't fire at all. Could surface to tmp://watchdog/possible-typos so the user notices the typo. Not blocking — R2846 normalization rescues the common dash-form case; only genuinely malformed values are skipped.
+- [ ] O118: Malformed schedule values (ambiguous mm/dd, date+timezone-no-time, and unparseable recurrence rules, formerly O242) are silently skipped during the source-file scan (scheduler.go ParseDateValue callers return/continue on error). Previously they fired at midnight; now they don't fire at all. Could surface to tmp://watchdog/possible-typos so the user notices the typo. Not blocking — R2846 normalization rescues the common dash-form case; only genuinely malformed values are skipped.
 - A68: @ark-event-start:/@ark-event-end: marker reads (scheduler.go:656/660) call dateparse.ParseLocal directly, bypassing parseDateTrimmingRaw's malformed-datetime guards (R2846-R2848). Intentional: these parse the scheduler's own machine-written canonical ISO markers, not user input, so the dash-typo and mm/dd-ambiguity guards don't apply. All user-facing parse paths (ParseDateValue, ExtractBounds, @ack:) do go through parseDateTrimmingRaw.
 - T126: R2770 retired by R2853 (2026-05-29 retire-oneshot-recall — daemon guard allowlist adds subscribe/listen/context)
 - T127: R2773 retired by R2854 (2026-05-29 retire-oneshot-recall — bootstrap skill is recall-loop.md, delegating to ark-recall.md)
@@ -1309,3 +1310,5 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - T296: R3638 retired by R3654 (the route accepted a drive glued onto the prefix, a URL no route delivers; replaced by the slash-before-drive form)
 - [x] O240: R351's removal half holds only for globs: doReconcile unwatches SourcesCheck's Orphaned list (glob-expanded directories), so a concrete source removed by remove-source or an ark.toml edit stays watched. Harmless today, since events under it fail the indexability filter, but the watches leak until restart. A plain unwatch would be wrong when the removed source sits inside a source that remains, because unwatchDir walks and removes every subdirectory; the fix has to keep watches still covered by another source. Found 2026-10-28 while fixing R3670 (#181). **Resolved 2026-10-28 (#181), R3671:** every reconcile removes each watched directory IsWatchableDir rejects, one entry at a time and never the ark.toml watch; the orphan unwatch and the recursive unwatchDir are gone.
 - T297: R3456 retired by R3683 (an install is the marker plus the executable; marker without exe reinstalls (R3684))
+- [ ] O241: Recurring scopes `of the week` and `of the year` are documented in specs/pubsub.md (PERIOD: Scope) but ComputeNext implements neither; decide a meaning or drop them from the grammar (the spec line carries a back-link to this gap)
+- [x] O242: (Folded into O118, 2026-10-30; carves/scheduling.md Item 8 is the design.) An unparseable recurring spec (bad at-TIME, unknown month, unrecognized PERIOD) makes ComputeNext return zero, so the event silently never fires; nothing reports it at ark schedule add/change or at source scan

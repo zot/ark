@@ -1360,6 +1360,13 @@ Bigrams removed from microfts2 (2026-03-22). Typo tolerance now via SearchFuzzy.
 
 ## Feature: Tag Pubsub
 **Source:** specs/pubsub.md
+- **R3703:** Recurring ORDINAL also accepts the word `first` and the word `last`; before a day name, `last` selects the final occurrence of that weekday in the month
+- **R3704:** `every ORDINAL DAYNAME of MONTH` (MONTH a full or three-letter month name) recurs yearly on that occurrence of the weekday within MONTH, e.g. `every 4th Thursday of November`, `every 2nd Monday of October`, `every last Monday of May`
+- **R3705:** `every Nth of MONTH` recurs yearly on day N of MONTH, e.g. `every 15th of April`
+- **R3706:** `of the month` after a day name does not change the rule: `every 2nd Saturday of the month` is the 2nd Saturday monthly, never the 2nd day of the month
+- **R3707:** An ordinal weekday occurrence or day of the month that a month lacks (a 5th Thursday, a 31st) skips that month rather than producing no occurrence or rolling into the next month
+- **R3708:** The recurring `at` TIME is the first token after `at` and accepts `HH:MM`, a bare hour, and either form with an `am`/`pm` suffix (`5pm`, `9:30am`); a TIME that does not parse yields no occurrence rather than the 09:00 default
+- **R3709:** `every day` recurs daily at the rule's TIME
 
 ### Subscribe
 

@@ -268,23 +268,43 @@ Past one-shot events are ignored.
 @chime: every 15m
 @review: starting on 2026-04-01 every Tuesday at 10:00 ending on 2026-12-31
 @bookclub: every 2nd Saturday of the month
+@thanksgiving: every 4th Thursday of November
+@columbus: every 2nd Monday of October
+@memorial: every last Monday of May
+@taxes: every 15th of April at 5pm
 @birthday: 04-15 Mom
 ```
 
 Full grammar:
 ```
-[starting [on|at] DATE] every [ORDINAL] PERIOD [at HH:MM]
+[starting [on|at] DATE] every [ORDINAL] PERIOD [of MONTH] [at TIME]
   [ending [on|at] DATE] [DESCRIPTION]
 ```
 
-ORDINAL (optional): `second`, `third`, ... `tenth`, or `1st`,
-`2nd`, `3rd`, ... `365th`.
+ORDINAL (optional): `first`, `second`, ... `tenth`, or `1st`,
+`2nd`, `3rd`, ... `365th`, or `last`. Before a day name it picks
+that occurrence within the month (`3rd Monday`, `last Friday`);
+`last` is the final one. A month without that occurrence (a 5th
+Thursday, a 31st) is skipped. Before `of the month` or `of MONTH` a
+numeric ordinal is the day of the month (`15th of the month`).
+
+MONTH: a month name, full or three-letter (`November`, `Nov`).
+`of MONTH` makes the rule yearly, confined to that month:
+`every 4th Thursday of November` is US Thanksgiving, `every 15th
+of April` is April 15 each year. `of the month` after a day name
+changes nothing: `every 2nd Saturday of the month` is the same
+rule as `every 2nd Saturday`.
+
+TIME: `HH:MM` (24-hour), a bare hour (`9`), or either with `am` /
+`pm` (`5pm`, `9:30am`). A time that does not parse makes the
+whole rule produce no occurrences rather than a guessed time.
 
 PERIOD: one of:
 - **Duration:** `Nm` (minutes), `Nh` (hours)
 - **Day name:** `Sunday`, `Monday`, ... `Saturday`
 - **Day class:** `weekday` (Mon-Fri), `weekend` (Sat-Sun), `day`
-- **Scope:** `of the week`, `of the month`, `of the year`
+- **Scope:** `of the month`, `of MONTH` (above). `of the week` and
+  `of the year` are not implemented yet (see gap O241).
 
 When no time is given, defaults to 09:00. When no start date,
 starts immediately. When no end date, recurs indefinitely.

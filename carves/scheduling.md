@@ -26,6 +26,10 @@ Opened by Bill, 2026-10-21.
 - [ ] **Item 5 — what it takes for Bill to use it.** **OPEN (not queued.)** The
       point of the carve. See Item 5.
 - [ ] **Item 6 — who scheduling is for.** **OPEN (not queued.)** See Item 6.
+- [x] ~~**Item 7 — recurrence grammar.**~~ **LANDED (2026-10-30 — `#191`.)** Holidays and the
+      grammar defects. See Item 7.
+- [ ] **Item 8 — parse errors as `@ark-error` files.** **OPEN (#192.)**
+      O118's defect, designed 2026-10-30. `/mini-spec`. See Item 8.
 
 <a id="exists"></a>
 ## What exists
@@ -111,6 +115,9 @@ only the current model.
   (R825, R813, R878, R892, R912, R913, R980), some have the wrong path (R1013
   against R2824). Fourteen were already set aside in June for a retire, reword or
   gap decision that is Bill's.
+- **Grammar leftovers:** `pubsub.md` lists the PERIOD scopes `of the week`
+  and `of the year`, which `ComputeNext` never implemented (gap O241). Likely an
+  earlier iteration's; give them a meaning or drop them.
 - **features.md** gets a scheduling row once Item 5 says what scheduling is for.
 
 **Item 3.** Defects the survey found. The first two were spot-checked.
@@ -128,7 +135,7 @@ only the current model.
 - Comments still say chimes default to lifecycle `disk` (`fire()`, `isChimeTag`);
   the code says `none`.
 - Malformed schedule values are skipped silently (O118). Every error here
-  should be baby food.
+  should be baby food. Item 8 is the design.
 
 **Item 4.** Chimes publish every minute to nobody. They were built to keep a
 Luhmann session's prompt cache warm, and the keepalive in `luhmann next`
@@ -159,6 +166,51 @@ paths fit here: the queue and the missed events are natural inspectors.
 calendar"; the scheduling design two weeks later makes scheduling Franklin's
 nervous system. The agent files never mention schedules. Item 5's answers
 probably settle this; record the decision either way.
+
+**Item 7.** The recurrence grammar, written so Bill can put US holidays in his
+notes (2026-10-29). `every 4th Thursday of November`, `every 2nd Monday of
+October`, `every last Monday of May`, `every 15th of April`; `first` and `last`
+as ordinals; `every day`; months lacking an occurrence (a 5th Thursday, a 31st)
+are skipped. Two defects of the Item 3 kind went with it: `at 5pm` and
+`at 9:30am` fired at 09:00, and `every 2nd Saturday of the month` (the spec's
+own example) fired on the 2nd of every month. The grammar is in
+[pubsub.md](../specs/pubsub.md) §Time Value Format, R3703-R3709, tested by
+`design/test-Recurrence.md`. Holiday rules stay generic, with no named holidays
+(DECIDED Bill, 2026-10-29): names bring locale questions.
+
+**Item 8.** Parse errors become files. A schedule value that does not parse is
+skipped silently today (O118, and the same for recurrence rules); it should
+leave a record a person finds. The design, worked out with Bill 2026-10-30:
+
+- **The record is a file, not a DB row** (DECIDED Bill, 2026-10-30), since the
+  DB is disposable. One file per error in `~/.ark/errors/`, named
+  `error-DATE-TIME.md` (a suffix when two land in one second), holding an
+  `@ark-error:` tag that carries all the context, e.g.
+  `@ark-error: schedule-parsing ~/notes/holidays.md @thanksgiving: could not
+  parse "every 4th thursday of novembr"`, then a short body with the grammar
+  line and a pointer to the spec. The first word names the subsystem, so other
+  subsystems can share the directory. The filename's time is first-seen.
+  `@ark-error` is a new tag; nothing used it before.
+- **Indexing queues, a pass decides** (DECIDED Bill, 2026-10-30). Indexing a
+  file with schedule tags records "this file's failures are now X" (possibly
+  empty) in a map keyed by source path, last one wins; deleting a file records
+  the empty set. When the write queue goes idle (`writeIdle()`, which already
+  waits out off-slot scans and reconcile walks), one coalesced error pass walks
+  the map, compares each entry with the recorded `@ark-error` files for that
+  source, and queues output closures: create the missing, delete the stale.
+- **Output runs in one write-actor turn** that writes or deletes the files and
+  indexes them in the same turn, so the index agrees at once and the watcher's
+  later events are no-ops. NOT VERIFIED: whether a file can be indexed
+  synchronously from inside a write closure; check first in design.
+- **A Go structure mirrors the `@ark-error` tags** (DECIDED Bill, 2026-10-30),
+  updated as chunks are indexed and removed, so the pass looks errors up there
+  instead of querying.
+- **Known hole:** the map is memory only, so a crash between indexing and the
+  pass loses that error until the file changes or a rebuild. To be recorded as
+  a gap, not fixed by a startup scan.
+- Also in scope: `errors/**/*.md` in the default `~/.ark` include list,
+  searchable by default; `ark status` reads the directory directly; `ark
+  schedule change` refuses a bad value outright.
 
 ## Open questions
 

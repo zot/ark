@@ -1,5 +1,5 @@
 # EventScheduler
-**Requirements:** R805, R806, R807, R809, R810, R811, R812, R821, R822, R823, R824, R825, R857, R858, R859, R860, R861, R862, R863, R864, R865, R869, R874, R875, R876, R877, R878, R902, R903, R905, R907, R899, R900, R901, R904, R906, R908, R890, R891, R892, R964, R965, R966, R967, R968, R969, R970, R971, R972, R973, R974, R978, R996, R997, R998, R999, R1000, R1001, R1002, R1003, R1004, R1005, R1006, R1007, R1008, R1012, R1013, R1014, R1015, R1016, R1017, R1023, R1024, R1025, R1026, R1027, R1035, R1036, R1038, R1039, R1040, R1041, R1043, R2780, R2779, R2783, R2778, R2809, R2810, R2812, R2813, R2814, R2815, R2816, R2817, R2818, R2819, R2820, R2821, R2822, R2823, R2824, R2825, R2826, R2827, R2828, R2829, R2846, R2847, R2848, R3000, R3396, R3397
+**Requirements:** R805-807, R809-812, R821-825, R857-865, R869, R874-878, R890-892, R899-908, R964-974, R978, R996-1008, R1012-1017, R1023-1027, R1035, R1036, R1038-1041, R1043, R2778-2780, R2783, R2809, R2810, R2812-2829, R2846-2848, R3000, R3396, R3397, R3703-3709
 
 Priority queue of time-tagged events with a single timer. Reads
 schedule logs at startup. Delivers events as crank handles through
@@ -51,8 +51,16 @@ occurrences from recurrence specs + schedule logs — no stored buckets.
 - ComputeNext(recurring string, after time.Time, notAfter time.Time) time.Time:
   parse recurrence spec, return next occurrence after the given time.
   Returns zero time if next occurrence exceeds notAfter (zero notAfter = no bound).
-  Supports: "every Xm", "every Xh", "every WEEKDAY HH:MM",
-  "YYYY-MM-DD HH:MM" (one-shot), "MM-DD" (annual). (R822, R823, R824, R1005)
+  Supports: "every Xm", "every Xh", "every WEEKDAY", "every weekday|weekend|day",
+  "every Nth of the month", "every ORDINAL WEEKDAY [of the month]" (monthly),
+  "every ORDINAL WEEKDAY of MONTH" and "every Nth of MONTH" (yearly),
+  "YYYY-MM-DD HH:MM" (one-shot), "MM-DD" (annual). ORDINAL includes
+  `first` and `last`. An optional "at TIME" (parseAtTime: HH:MM, bare
+  hour, am/pm) sets the time; an unparseable TIME returns zero.
+  (R822, R823, R824, R1005, R3703-R3709)
+- nthWeekdayInMonth(after, n, day, month, hour, minute): next nth (or
+  last, n=-1) weekday after `after`, scanning month by month and
+  skipping months that lack it; month=0 means every month. (R3703, R3704, R3707)
 - stripDateKeyword(s string) (stripped string, keyword string): strip a
   recognized date keyword from the front of a string. Start keywords:
   from, starting, beginning, after, on. End keywords: to, until, through,

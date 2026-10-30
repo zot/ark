@@ -383,6 +383,16 @@ func parseDateException(value string, loc *time.Location) DateException {
 }
 
 // dayNames maps day name strings to time.Weekday (package-level, allocated once).
+// monthNames maps full and three-letter month names to their month. R3704
+var monthNames = func() map[string]time.Month {
+	names := map[string]time.Month{}
+	for m := time.January; m <= time.December; m++ {
+		full := strings.ToLower(m.String())
+		names[full], names[full[:3]] = m, m
+	}
+	return names
+}()
+
 var dayNames = map[string]time.Weekday{
 	"sunday": time.Sunday, "sun": time.Sunday,
 	"monday": time.Monday, "mon": time.Monday,
@@ -1652,7 +1662,7 @@ func parseScheduledTime(value string, now time.Time) time.Time {
 // computeNext computes the next occurrence of a recurring event after the given time.
 // If notAfter is non-zero, returns zero time when the next occurrence exceeds it.
 // All matching is case-insensitive.
-// CRC: crc-EventScheduler.md | R822, R823, R824, R1005
+// CRC: crc-EventScheduler.md | R822, R823, R824, R1005, R3704, R3706, R3708, R3709
 func ComputeNext(spec string, after time.Time, notAfter time.Time) time.Time {
 	spec = strings.TrimSpace(spec)
 	// Strip description after " -- "
@@ -1665,15 +1675,43 @@ func ComputeNext(spec string, after time.Time, notAfter time.Time) time.Time {
 	if rest, ok := strings.CutPrefix(lower, "every "); ok {
 		rest = strings.TrimSpace(rest)
 
-		// Strip optional "at HH:MM" from the end
+		// Optional "at TIME" at the end; a TIME that does not parse yields
+		// no occurrence rather than a silently defaulted one. R3708
 		hour, minute := 9, 0
 		if atIdx := strings.LastIndex(rest, " at "); atIdx >= 0 {
-			timeStr := strings.TrimSpace(rest[atIdx+4:])
-			if parts := strings.SplitN(timeStr, ":", 2); len(parts) == 2 {
-				hour, _ = strconv.Atoi(parts[0])
-				minute, _ = strconv.Atoi(parts[1])
+			var ok bool
+			if hour, minute, ok = parseAtTime(rest[atIdx+4:]); !ok {
+				return time.Time{}
 			}
 			rest = strings.TrimSpace(rest[:atIdx])
+		}
+
+		// Optional "of the month" / "of MONTH" scope. R3704, R3705, R3706
+		var month time.Month // zero = every month
+		base, scope, scoped := strings.Cut(rest, " of ")
+		if scoped {
+			if scope != "the month" {
+				m, ok := monthNames[strings.TrimSpace(scope)]
+				if !ok {
+					return time.Time{}
+				}
+				month = m
+			}
+			rest = strings.TrimSpace(base)
+		}
+
+		// "every ORDINAL WEEKDAY [of …]" and "every Nth of …"
+		if n, ok := parseOrdinalPrefix(rest); ok {
+			_, tail, _ := strings.Cut(rest, " ")
+			if day, ok := parseDayName(tail); ok {
+				return boundCheck(nthWeekdayInMonth(after, n, day, month, hour, minute), notAfter)
+			}
+			if tail == "" && scoped && n > 0 {
+				return boundCheck(nthDayOfMonth(after, n, month, hour, minute), notAfter)
+			}
+		}
+		if scoped {
+			return time.Time{}
 		}
 
 		// "every WEEKDAY" — case-insensitive
@@ -1685,37 +1723,19 @@ func ComputeNext(spec string, after time.Time, notAfter time.Time) time.Time {
 			return boundCheck(next, notAfter)
 		}
 
-		// "every weekday" / "every weekend"
-		if rest == "weekday" || rest == "weekend" {
-			isWeekday := rest == "weekday"
+		// "every weekday" / "every weekend" / "every day" R3709
+		if rest == "weekday" || rest == "weekend" || rest == "day" {
 			next := time.Date(after.Year(), after.Month(), after.Day(), hour, minute, 0, 0, after.Location())
 			if !next.After(after) {
 				next = next.AddDate(0, 0, 1)
 			}
 			for {
 				wd := next.Weekday()
-				match := isWeekday && wd >= time.Monday && wd <= time.Friday ||
-					!isWeekday && (wd == time.Saturday || wd == time.Sunday)
-				if match {
+				isWeekend := wd == time.Saturday || wd == time.Sunday
+				if rest == "day" || (rest == "weekend") == isWeekend {
 					return boundCheck(next, notAfter)
 				}
 				next = next.AddDate(0, 0, 1)
-			}
-		}
-
-		// "every Nth of the month"
-		if n, ok := parseOrdinalPrefix(rest); ok {
-			if strings.Contains(rest, "of the month") {
-				next := time.Date(after.Year(), after.Month(), n, hour, minute, 0, 0, after.Location())
-				if !next.After(after) {
-					next = next.AddDate(0, 1, 0)
-				}
-				return boundCheck(next, notAfter)
-			}
-			// "every Nth WEEKDAY" — e.g. "every 3rd monday"
-			remaining := strings.TrimSpace(rest[strings.IndexByte(rest, ' ')+1:])
-			if day, ok := parseDayName(remaining); ok {
-				return boundCheck(nthWeekdayInMonth(after, n, day, hour, minute), notAfter)
 			}
 		}
 
@@ -1771,11 +1791,12 @@ func parseDayName(s string) (time.Weekday, bool) {
 }
 
 // parseOrdinalPrefix extracts an ordinal number from the start of a string.
-// Handles "1st", "2nd", "3rd", "4th"..."365th" and words "second" through "tenth".
+// Handles "1st", "2nd", "3rd", "4th"..."365th", words "first" through "tenth",
+// and "last" (lastOrdinal). R3703
 func parseOrdinalPrefix(s string) (int, bool) {
 	s = strings.TrimSpace(s)
 	words := map[string]int{
-		"second": 2, "third": 3, "fourth": 4, "fifth": 5,
+		"last": lastOrdinal, "first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5,
 		"sixth": 6, "seventh": 7, "eighth": 8, "ninth": 9, "tenth": 10,
 	}
 	first := s
@@ -1793,24 +1814,110 @@ func parseOrdinalPrefix(s string) (int, bool) {
 	return 0, false
 }
 
-// nthWeekdayInMonth returns the nth occurrence of a weekday in the next month
-// where it falls after the given time.
-func nthWeekdayInMonth(after time.Time, n int, day time.Weekday, hour, minute int) time.Time {
-	// Try this month first, then next
-	for monthOffset := 0; monthOffset <= 1; monthOffset++ {
-		y, m, _ := after.AddDate(0, monthOffset, 0).Date()
-		first := time.Date(y, m, 1, hour, minute, 0, 0, after.Location())
-		// Find first matching weekday
-		for first.Weekday() != day {
-			first = first.AddDate(0, 0, 1)
+// lastOrdinal is parseOrdinalPrefix's value for "last".
+const lastOrdinal = -1
+
+// recurrenceScanMonths bounds the month-by-month search: weekday-of-date
+// patterns repeat within 28 years, so a rule with no match by then has none.
+const recurrenceScanMonths = 12 * 28
+
+// nextInMonths returns the first non-zero pick after `after`, trying each
+// month from after's onward (only `month` when non-zero). pick returns zero
+// for a month that lacks the occurrence, which skips that month. R3707
+func nextInMonths(after time.Time, month time.Month, pick func(y int, m time.Month) time.Time) time.Time {
+	y, m, _ := after.Date()
+	for range recurrenceScanMonths {
+		if month == 0 || m == month {
+			if t := pick(y, m); !t.IsZero() && t.After(after) {
+				return t
+			}
 		}
-		// Advance to nth occurrence
-		target := first.AddDate(0, 0, (n-1)*7)
-		if target.Month() == m && target.After(after) {
-			return target
+		if m == time.December {
+			y, m = y+1, time.January
+		} else {
+			m++
 		}
 	}
 	return time.Time{}
+}
+
+// nthWeekdayInMonth returns the next nth (or last, n == lastOrdinal)
+// occurrence of a weekday after the given time, in `month` only when non-zero.
+// CRC: crc-EventScheduler.md | R3703, R3704, R3707
+func nthWeekdayInMonth(after time.Time, n int, day time.Weekday, month time.Month, hour, minute int) time.Time {
+	return nextInMonths(after, month, func(y int, m time.Month) time.Time {
+		var target time.Time
+		if n == lastOrdinal {
+			end := time.Date(y, m+1, 0, hour, minute, 0, 0, after.Location())
+			target = end.AddDate(0, 0, -((int(end.Weekday()) - int(day) + 7) % 7))
+		} else {
+			first := time.Date(y, m, 1, hour, minute, 0, 0, after.Location())
+			target = first.AddDate(0, 0, (int(day)-int(first.Weekday())+7)%7+(n-1)*7)
+		}
+		if target.Month() != m {
+			return time.Time{}
+		}
+		return target
+	})
+}
+
+// nthDayOfMonth returns the next day n of a month after the given time, in
+// `month` only when non-zero; months without a day n are skipped.
+// CRC: crc-EventScheduler.md | R3705
+func nthDayOfMonth(after time.Time, n int, month time.Month, hour, minute int) time.Time {
+	return nextInMonths(after, month, func(y int, m time.Month) time.Time {
+		t := time.Date(y, m, n, hour, minute, 0, 0, after.Location())
+		if t.Month() != m {
+			return time.Time{}
+		}
+		return t
+	})
+}
+
+// parseAtTime reads the TIME of a recurring "at TIME": HH:MM (24-hour), a
+// bare hour, or either with am/pm ("5pm", "9:30 am"). Text after the time is
+// description, and a "..END" duration is left to the range parser.
+// CRC: crc-EventScheduler.md | R3708
+func parseAtTime(s string) (hour, minute int, ok bool) {
+	fields := strings.Fields(s)
+	if len(fields) == 0 {
+		return 0, 0, false
+	}
+	tok, _, _ := strings.Cut(fields[0], "..")
+	if len(fields) > 1 && (fields[1] == "am" || fields[1] == "pm") {
+		tok += fields[1]
+	}
+	meridiem := ""
+	for _, sfx := range []string{"am", "pm"} {
+		if t, found := strings.CutSuffix(tok, sfx); found {
+			tok, meridiem = t, sfx
+			break
+		}
+	}
+	h, m, hasMinute := strings.Cut(tok, ":")
+	hour, err := strconv.Atoi(h)
+	if err != nil {
+		return 0, 0, false
+	}
+	if hasMinute {
+		if len(m) != 2 {
+			return 0, 0, false
+		}
+		if minute, err = strconv.Atoi(m); err != nil || minute > 59 {
+			return 0, 0, false
+		}
+	}
+	if meridiem == "" {
+		return hour, minute, hour >= 0 && hour <= 23
+	}
+	if hour < 1 || hour > 12 {
+		return 0, 0, false
+	}
+	hour %= 12
+	if meridiem == "pm" {
+		hour += 12
+	}
+	return hour, minute, true
 }
 
 // DateRange represents a parsed date/time range from a schedule tag value.
