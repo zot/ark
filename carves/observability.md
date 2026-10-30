@@ -129,7 +129,7 @@ Questions for the design:
   mechanism.
 - **Path syntax.** A path that embeds a file path (`…/pdfs/PATH`) has to carry
   its slashes, and on Windows a drive letter's colon. That is the same problem
-  chunk addresses have ([windows-support.md](windows-support.md) 7.4).
+  chunk addresses have ([windows-support.md](done/windows-support.md) 7.4).
 
 **Item 2.** The state document, built as a generator: its name, its shape
 (which activities, which tags, how progress is expressed), and its coalescing

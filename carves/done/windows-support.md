@@ -64,7 +64,11 @@ server, a less-trodden path there.
 
 ## Status
 
-What is still open, in **implementation order** (testability first: what unblocks
+**FINISHED (Bill, 2026-10-30).** Every part landed, was assessed, or moved
+out. The follow-ups that wait on ark going public (Items 10 and 11) moved to
+[go-public.md](../go-public.md).
+
+What was open, in **implementation order** (testability first: what unblocks
 fast, trustworthy verification), so the part numbers run out of sequence; detail
 is keyed by bare number in the sections below, which stay in numeric order. The
 checkbox is authoritative where the three markings disagree. Verification-only
@@ -78,7 +82,7 @@ and unknown items carry the negative marker rather than a false green.
       "asleep", `status` → "server: running"); and it re-bound cleanly over the
       stale `ark.sock` left on disk. `sun_path` was 26 bytes, far under the
       ceiling. The gate is open — the sequence below is unblocked.
-- **Item 2 — `ark stop` speaks only Unix signals.** **SPLIT (Bill, 2026-09-24.)**
+- [x] ~~**Item 2 — `ark stop` speaks only Unix signals.**~~ **SPLIT (Bill, 2026-09-24.)**
       Was the do-second item: the testing-rate multiplier. A live server, `ps`
       shows it, stop reports "not running." The fallback is a manual kill, and
       kill-then-restart is how the old binary ends up still serving while you
@@ -100,7 +104,7 @@ and unknown items carry the negative marker rather than a false green.
         closed-listener error, racing gracefulShutdown's exit 0; safe under
         bbolt), fixed by R3446 (atomic shutdown latch, 1e4643c) and re-verified
         live: graceful stop now exits 0 with no `error: accept` line.
-- **Item 4 — the managed-pty path assumes a Unix terminal.** **SPLIT (Bill,
+- [x] ~~**Item 4 — the managed-pty path assumes a Unix terminal.**~~ **SPLIT (Bill,
       2026-09-24.)** Was the gate before Item 1's test. Required under parity:
       Luhmann must host on Windows (ConPTY child, `ResizePseudoConsole`,
       `TerminateProcess`, VT-mode attach). Proving Item 1 end to end needs a
@@ -123,7 +127,7 @@ and unknown items carry the negative marker rather than a false green.
         awake→asleep on its own, the watcher closing the master so the read
         chain EOF'd and finalize fired, with the launch reporting `claude exited
         during startup`.
-- **Item 1 — SIGWINCH.** **SPLIT (Bill, 2026-09-24.)**
+- [x] ~~**Item 1 — SIGWINCH.**~~ **SPLIT (Bill, 2026-09-24.)**
   - [x] ~~**1.1 — Windows resize detection.**~~ **LANDED (2026-09-23 —
         c9311dd.)** The compile break was fixed 2026-09-20. Implemented R3451,
         R3452: the Windows client polls the console window rect (no `SIGWINCH`)
@@ -136,10 +140,10 @@ and unknown items carry the negative marker rather than a false green.
         size-printing stand-in updating its reported size as the window changed,
         so the whole chain fired (poller → resize frame → host →
         `ResizePseudoConsole`).
-- **Item 3 — `os.Symlink` needs privilege on Windows.** **SPLIT (Bill,
+- [x] ~~**Item 3 — `os.Symlink` needs privilege on Windows.**~~ **SPLIT (Bill,
       2026-09-24.)** DECIDED 2026-09-24 (Bill): directory links only (symlink
       on Unix, junction on Windows, one helper shared with app-activation and
-      [setup-and-update.md](setup-and-update.md), no copying).
+      [setup-and-update.md](../setup-and-update.md), no copying).
       Junction-following by Claude Code and Go's junction semantics measured
       on the VM. Where the links go moved to setup-and-update; the bundle
       extraction symlinks are gated on app-activation, and the llama ones on
@@ -161,8 +165,8 @@ and unknown items carry the negative marker rather than a false green.
         does not enforce RedirectionTrust; ssh is only how we test from Linux,
         and the harness already copes (`winrun.sh`). So this is not product work.
         Item 3.
-- **Item 9 — the install surface on Windows.** **SPLIT (Bill, 2026-09-24.)**
-      Rides on [setup-and-update.md](setup-and-update.md): setup's self-copy
+- [x] ~~**Item 9 — the install surface on Windows.**~~ **SPLIT (Bill, 2026-09-24.)**
+      Rides on [setup-and-update.md](../setup-and-update.md): setup's self-copy
       into `~/.ark` and `update`'s replacement of a running `ark.exe`; the
       Windows exe semantics are measured. See Item 9.
   - [x] ~~**9.1 — self-copy and exe replacement.**~~ **ASSESSED (Bill,
@@ -175,7 +179,7 @@ and unknown items carry the negative marker rather than a false green.
         9.3 and 9.4 first. See Item 9.
   - [x] ~~**9.3 — the release carries what `update` fetches.**~~ **LANDED (2026-10-21 — `#145`.)** Filed by Bill, 2026-10-21. `/mini-spec`.
   - [x] ~~**9.4 — a release-source override for testing.**~~ **LANDED (2026-10-21 — `#146`.)** Filed by Bill, 2026-10-21. `/mini-spec`.
-- **Item 6 — llama.cpp embedding provisioning on Windows.** **SPLIT
+- [x] ~~**Item 6 — llama.cpp embedding provisioning on Windows.**~~ **SPLIT
       (2026-10-04.)** Measured on the VM: provisioning dropped every file of
       ggml-org's flat Windows zips (fixed, 6.1); with the files in place,
       `ggml.dll` will not load until Windows can find its dependencies in
@@ -235,7 +239,8 @@ and unknown items carry the negative marker rather than a false green.
       `~\.ark\ark.exe` the one copy, plus the Windows registration (`Zot.Ark`)
       and `ark uninstall` (Bill, 2026-10-29). Verified live through a local
       manifest. Not yet submitted to the public winget repository, and not
-      until ark itself goes public (Bill, 2026-10-29). See Item 10.
+      until ark itself goes public (Bill, 2026-10-29). The submission moved to
+      [go-public.md](../go-public.md) Item 1 (Bill, 2026-10-30). See Item 10.
 - [x] ~~**Item 11 — Claude in WSL2, ark on Windows.**~~ **LANDED
       (2026-10-05, R3494-R3514.)** Projects on NTFS, the ark server native on
       Windows, Claude Code inside WSL2 using the CLI. `ark.exe` called from
@@ -243,13 +248,15 @@ and unknown items carry the negative marker rather than a false green.
       "$(…/ark.exe wsl-init)"` builds the Linux side (a `~/.ark/ark` shim that
       reads the drvfs mounts, links into the Windows install). Verified live on
       `windows-gpu` (WSL2 needed a named CPU model there). Open: gaps O221
-      (Ctrl-C and `luhmann attach` through interop) and O222 (a working
-      directory on the Linux filesystem). See Item 11.
+      (no automated test of the Windows-only wiring; Ctrl-C and `luhmann
+      attach` through interop unmeasured) and O222 (a working directory on the
+      Linux filesystem); they moved to [go-public.md](../go-public.md) Item 2
+      (Bill, 2026-10-30). See Item 11.
 - [x] ~~**Item 12 — `ark claude`: run Claude Code inside the ark server.**~~
       **MOVED (Bill, 2026-10-29)** to its own carve,
-      [ark-claude.md](ark-claude.md): once the Item 3 level-set removed its
+      [ark-claude.md](../ark-claude.md): once the Item 3 level-set removed its
       Windows motivation, what was left is a feature, not Windows support.
-- **Item 13 — what the end-to-end run found beyond Windows.** **SPLIT
+- [x] ~~**Item 13 — what the end-to-end run found beyond Windows.**~~ **SPLIT
       (2026-10-27.)** Defects the 2026-10-27 run surfaced that are not
       Windows-specific, kept here because the run is where they were measured.
       See Item 13.
@@ -275,7 +282,7 @@ and unknown items carry the negative marker rather than a false green.
         Config mutations print nothing; a pattern given as a string gets a
         cryptic error; bare `ark sources` changes the config and nothing lists
         sources; editor side files are indexed. `/mini-spec`. See Item 13.
-- **Item 8 — filesystem change events under Windows.** **SPLIT (Bill,
+- [x] ~~**Item 8 — filesystem change events under Windows.**~~ **SPLIT (Bill,
       2026-10-26.)** An independent track: the mechanism is portable
       (fsnotify); conduct under Windows' quirks, and recovery from dropped
       events, are unchecked. See Item 8. Closed 2026-10-27 with four parts
@@ -295,7 +302,7 @@ and unknown items carry the negative marker rather than a false green.
         under both names, both come back from search, and neither `missing`,
         `refresh` nor `scan` drops the old one, because a stat of the old name
         still succeeds on a case-insensitive filesystem. `/mini-spec`; touches
-        the "a file is its path" question [symlinks.md](symlinks.md) owns.
+        the "a file is its path" question [symlinks.md](../symlinks.md) owns.
         DECIDED (Bill, 2026-10-26): on Windows the index keys on the uppercased
         path and keeps the real spelling for display; microfts2 does the
         folding behind a create-time option, requested 2026-10-26. Then
@@ -316,7 +323,7 @@ and unknown items carry the negative marker rather than a false green.
         Found by the 2026-10-27 end-to-end run on the VM: after `config
         add-source`, an edit produced no watch event until a restart.
         Not Windows-specific by reading. `/mini-spec`. See Item 8.
-- **Item 7 — the audit past the grep seed.** **SPLIT (Bill, 2026-10-19.)**
+- [x] ~~**Item 7 — the audit past the grep seed.**~~ **SPLIT (Bill, 2026-10-19.)**
       Runs alongside, not last. Items 1–6 came from one afternoon's greps, not a
       sweep. The apps' shell-outs were split out as 7.1–7.3; 7.4 is the rest of
       the sweep. See Item 7.
@@ -429,7 +436,8 @@ and unknown items carry the negative marker rather than a false green.
         `cmd/ark` suite on Windows: 0 failures. Noticed, not changed: the
         patterns command falls back to the default directory without a word
         when `ark.toml` does not parse; that is
-        [config-errors](config-errors.md)'s to fix.
+        [config-errors](../config-errors.md)'s to fix. Fixed since by `#179`
+        (R3650).
   - [x] ~~**7.4.7 — content URLs glue the prefix onto the drive.**~~ **LANDED (2026-10-27 — `#182`.)**
         Found by Bill in the 2026-10-27 desktop run: search result links and
         content iframes on Windows are `/contentC:/Users/…`, which no route
@@ -570,7 +578,7 @@ implement.
 ## Item 3
 
 **The `linkapp`/Frictionless-app half of this part is redesigned in
-[app-activation.md](done/app-activation.md).** That carve replaces the per-file
+[app-activation.md](app-activation.md).** That carve replaces the per-file
 symlink aggregation with one directory link per app (a junction on Windows) and
 moves collision handling into the runtime, so the copy-or-manifest question
 below is retired for it. What stays here is the Claude Code integration: skills
@@ -626,9 +634,9 @@ silently when `setup` rewrites it.
   were already directories.
 - **One portable primitive.** A symlink on Unix, a junction on Windows. A
   junction needs no privilege and no Developer Mode. The same helper serves
-  [app-activation.md](done/app-activation.md)'s one-link-per-app, so it is built once.
+  [app-activation.md](app-activation.md)'s one-link-per-app, so it is built once.
 - **Where the links go, and who makes them, moved to
-  [setup-and-update.md](setup-and-update.md).** Once every link was a directory
+  [setup-and-update.md](../setup-and-update.md).** Once every link was a directory
   link into `~/.claude/`, the project-level install had nothing left to do, and
   the whole install surface got redrawn there: `ark setup` as the only install
   verb, `--local` for a project, no copying, retiring the old copies, and
@@ -759,7 +767,7 @@ Performance Log Users; Users is not on it.
   executes, `Last Result 267011`.
 
 So the `--task` route fails for exactly the users it was for, and `ark claude`
-(Item 12, now [ark-claude.md](ark-claude.md)) cannot rest on it as proposed. What is left, none measured yet:
+(Item 12, now [ark-claude.md](../ark-claude.md)) cannot rest on it as proposed. What is left, none measured yet:
 - **A one-time grant.** An administrator gives the user (or Users) the batch-logon
   right; after that the password-logon task works, as it does for `arktest`. It
   costs an admin step and a stored password (S4U was still denied above).
@@ -1057,7 +1065,7 @@ crossing the socket as data, case-sensitivity, and CRLF. Named as its own part
 so the depth of the audit is honest: shallow, deliberately, for now.
 
 First hits already in hand (2026-09-22, found while grounding
-[app-activation.md](done/app-activation.md)): the mcp app shells out to Unix binaries
+[app-activation.md](app-activation.md)): the mcp app shells out to Unix binaries
 at run time — `ln -sfn` (`apps/mcp/app.lua:46`, activation, owned by
 app-activation.md), `mkdir -p` (`app.lua:86`, `762`), and `base64 -d`
 (`772`). The `os/exec`-of-Unix-helper class is not hypothetical; those three
@@ -1429,7 +1437,7 @@ yet run.
 
 ## Item 12
 
-**MOVED (Bill, 2026-10-29)** to [ark-claude.md](ark-claude.md), with its
+**MOVED (Bill, 2026-10-29)** to [ark-claude.md](../ark-claude.md), with its
 decision, its grounding and its open questions. It began here as the general way
 past the ssh junction problem in [Item 3](#3); the level-set there removed that
 motivation, and what remains is a feature rather than Windows support.
@@ -1544,7 +1552,7 @@ Live on `windows-gpu` with the final build: after `Casey.md` → `CASEY.md` the
 index held one entry spelled `CASEY.md`, search returned that spelling, it
 survived a refresh and a scan, and `fetch c:\T172\SRC\casey.MD` found the
 file. Ten fire alarms pulled on the VM, all rang
-([test-FilenameCase.md](../design/test-FilenameCase.md)).
+([test-FilenameCase.md](../../design/test-FilenameCase.md)).
 
 Aside, not Item 8: at startup `tags.md` hit "file already indexed — re-scanning
 once" and recovered on the retry.
@@ -1560,7 +1568,7 @@ reconcile, so a concrete directory added either way is indexed and never
 watched. Nothing here is platform-specific; not measured on Linux.
 Measured on Linux 2026-10-28: a test through the real `add-source` route
 failed the same way before the fix. Seeing the watch tree at all is
-[observability.md](observability.md) Item 8.
+[observability.md](../observability.md) Item 8.
 
 What #181 became (2026-10-28). Watches now follow one definition, the tree the
 reconcile scan descends (R2952): new concrete sources are watched before their
@@ -1572,13 +1580,13 @@ orphaned glob source is still a source, still scanned, so it stays watched. The
 tests found a data race, `walkSources` reading the live `Config` while
 `add-source` wrote it, so the `Config` became copy-on-write (R3673-R3675). The
 reload's own off-actor run is
-[actor-discipline.md](actor-discipline.md) Item 8.
+[actor-discipline.md](../actor-discipline.md) Item 8.
 
 <a id="9"></a>
 
 ## Item 9
 
-**This part rides on [setup-and-update.md](setup-and-update.md).** That carve
+**This part rides on [setup-and-update.md](../setup-and-update.md).** That carve
 redraws the install surface for every platform. What is Windows-specific about it
 is the binary itself: setup copies the running executable into `~/.ark`, and
 `update` may have to replace a running `~/.ark/ark.exe`. Measured on build 26200
@@ -1607,7 +1615,7 @@ for two reasons:
   has one asset, `ark-0.5.0-linux-amd64`, and no checksums, so `update` is
   expected to fail at the checksum step on every platform today. That
   expectation comes from reading the code; it has not been run.
-  [setup-and-update.md](setup-and-update.md) noted that the release process has
+  [setup-and-update.md](../setup-and-update.md) noted that the release process has
   to change with `update`; no part tracked it until 9.3.
 - **`releases/latest` skips drafts and pre-releases**, so a GitHub test needs a
   published release, and the release URL is a constant with no override.
@@ -1654,7 +1662,7 @@ the MSVC runtime, the model). A 0.5.1 `make release` was served from the dev box
   block between their `<!-- #frictionless -->` markers
   (`flib.InjectAllThemeBlocks`), so they never match the manifest again and no
   update will refresh them. It is not Windows-specific; it belongs to
-  [setup-and-update.md](setup-and-update.md).
+  [setup-and-update.md](../setup-and-update.md).
 
 <a id="10"></a>
 
@@ -1875,7 +1883,9 @@ paths (translated from `C:\…`); `fetch /mnt/c/Users/zot/.ark/tags.md`
 returned the file; `fetch /home/zot/notes.md` was refused with the message
 pointing at `/mnt/c`; and a bare `ark.exe files`, no shim, still translated,
 so the `wsl.exe` parent check works on its own. Not exercised: Ctrl-C,
-`luhmann attach`, a custom automount root (gaps O221, O222).
+`luhmann attach`, a custom automount root (Ctrl-C and attach are noted in
+O221; O222 is the cwd; the automount root is O246, filed 2026-10-30). Carried on in
+[go-public.md](../go-public.md) Item 2.
 
 **Getting WSL2 onto a test VM.** The test VMs are Windows guests of QEMU, which dockur runs inside a podman
 container with KVM acceleration. WSL2 runs its Linux kernel in a lightweight

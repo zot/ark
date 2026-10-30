@@ -11,7 +11,7 @@ point," while `specs/features.md` says the user runs `ark setup` once.
 The pieces belong together because every question here has the same answer: one
 verb installs, one verb refreshes, and nothing is copied where a directory link
 will do. The link half grew out of
-[windows-support.md Item 3](windows-support.md#3), where copying and per-file
+[windows-support.md Item 3](done/windows-support.md#3), where copying and per-file
 symlinks both failed on Windows. Once the links became directory links into
 `~/.claude/`, the project-level install had nothing left to do, and the install
 surface was worth redrawing on every platform, not just Windows.
@@ -307,7 +307,7 @@ one on a later run; the aside copy deletes normally once its process has exited.
     now, not hypothetical.
   - **`installFile` creates symlinks with `os.Symlink`** (the bundle-symlink
     branch at its top), which fails for an unprivileged Windows user; see
-    [windows-support.md Item 3](windows-support.md#3). The job-tracker app's
+    [windows-support.md Item 3](done/windows-support.md#3). The job-tracker app's
     `ln -sfn` (`apps/job-tracker/app.lua`) is the same problem in Lua, with a
     Unix binary Windows does not have.
   - **FYI, the manifest.** ark's `update` will reuse Frictionless's

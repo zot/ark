@@ -432,7 +432,7 @@ mirror").
 ## CLI bridge and file helpers (portable)
 
 Module-level helpers in `app.lua`. None goes through a shell, so the app
-works on Windows (carve `windows-support.md`, Item 7).
+works on Windows (carve `done/windows-support.md`, Item 7).
 
 | Helper | Description |
 |--------|-------------|

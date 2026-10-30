@@ -5,7 +5,7 @@ hosted by the ark server and attach the current terminal to it. The session
 would outlive the terminal that started it, and could be detached from and
 re-attached to later, as with tmux.
 
-Opened 2026-10-29, moved out of [windows-support.md](windows-support.md) (its
+Opened 2026-10-29, moved out of [windows-support.md](done/windows-support.md) (its
 Item 12) by Bill: the Windows reason for it had gone, and what was left is a
 feature, not Windows support.
 

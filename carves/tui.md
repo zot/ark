@@ -151,6 +151,6 @@ consumer belongs to this carve; the scripts do.
   it, and the TUI's screens are its first real target.
 - **The Emacs work** (tmp:// editing in Emacs, a private working note) is the
   other first target.
-- **[windows-support.md](windows-support.md).** The runner inherits ConPTY through
+- **[windows-support.md](done/windows-support.md).** The runner inherits ConPTY through
   `pty_backend_windows.go`, so a script that passes on Linux is a candidate
   Windows check too, which the ssh-session junction quirks make valuable.
