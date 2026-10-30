@@ -28,8 +28,12 @@ Opened by Bill, 2026-10-21.
 - [ ] **Item 6 — who scheduling is for.** **OPEN (not queued.)** See Item 6.
 - [x] ~~**Item 7 — recurrence grammar.**~~ **LANDED (2026-10-30 — `#191`.)** Holidays and the
       grammar defects. See Item 7.
-- [ ] **Item 8 — parse errors as `@ark-error` files.** **OPEN (#192.)**
+- [x] ~~**Item 8 — parse errors as `@ark-error` files.**~~ **LANDED (2026-10-30 — `#192`.)**
       O118's defect, designed 2026-10-30. `/mini-spec`. See Item 8.
+- [ ] **Item 9 — schedule editing widgets in content views.** **OPEN (not
+      queued.)** See Item 9.
+- [ ] **Item 10 — a scheduling UI.** **OPEN (not queued.)** Events and global
+      todo/checklist items in one place. See Item 10.
 
 <a id="exists"></a>
 ## What exists
@@ -136,6 +140,11 @@ only the current model.
   the code says `none`.
 - Malformed schedule values are skipped silently (O118). Every error here
   should be baby food. Item 8 is the design.
+- **`ark schedule change` cannot change a recurring tag** (found 2026-10-30,
+  reading `rescheduleTag`). It parses the *old* value with `ParseDateValue`,
+  which rejects every recurrence rule, so the tag reads as not found. It also
+  rewrites the line with `strings.Replace` over the file's lines, which is
+  simple-dom's job (CLAUDE.local.md, "simple-dom for editing tag lines").
 
 **Item 4.** Chimes publish every minute to nobody. They were built to keep a
 Luhmann session's prompt cache warm, and the keepalive in `luhmann next`
@@ -180,40 +189,70 @@ own example) fired on the 2nd of every month. The grammar is in
 
 **Item 8.** Parse errors become files. A schedule value that does not parse is
 skipped silently today (O118, and the same for recurrence rules); it should
-leave a record a person finds. The design, worked out with Bill 2026-10-30:
+leave a record a person finds. The design, worked out with Bill 2026-10-30; the
+behaviour now lives in [error-files.md](../specs/error-files.md) and
+[scheduling.md](../specs/scheduling.md) "Schedule parse errors" (R3710-R3732):
 
-- **The record is a file, not a DB row** (DECIDED Bill, 2026-10-30), since the
-  DB is disposable. One file per error in `~/.ark/errors/`, named
-  `error-DATE-TIME.md` (a suffix when two land in one second), holding an
-  `@ark-error:` tag that carries all the context, e.g.
-  `@ark-error: schedule-parsing ~/notes/holidays.md @thanksgiving: could not
-  parse "every 4th thursday of novembr"`, then a short body with the grammar
-  line and a pointer to the spec. The first word names the subsystem, so other
-  subsystems can share the directory. The filename's time is first-seen.
-  `@ark-error` is a new tag; nothing used it before.
-- **Indexing queues, a pass decides** (DECIDED Bill, 2026-10-30). Indexing a
-  file with schedule tags records "this file's failures are now X" (possibly
-  empty) in a map keyed by source path, last one wins; deleting a file records
-  the empty set. When the write queue goes idle (`writeIdle()`, which already
-  waits out off-slot scans and reconcile walks), one coalesced error pass walks
-  the map, compares each entry with the recorded `@ark-error` files for that
-  source, and queues output closures: create the missing, delete the stale.
-- **Output runs in one write-actor turn** that writes or deletes the files and
-  indexes them in the same turn, so the index agrees at once and the watcher's
-  later events are no-ops. NOT VERIFIED: whether a file can be indexed
-  synchronously from inside a write closure; check first in design.
-- **A Go structure mirrors the `@ark-error` tags** (DECIDED Bill, 2026-10-30),
-  updated as chunks are indexed and removed, so the pass looks errors up there
-  instead of querying.
-- **Known hole:** the map is memory only, so a crash between indexing and the
-  pass loses that error until the file changes or a rebuild. To be recorded as
-  a gap, not fixed by a startup scan.
-- Also in scope: `errors/**/*.md` in the default `~/.ark` include list,
-  searchable by default; `ark status` reads the directory directly; `ark
-  schedule change` refuses a bad value outright.
+- **The record is a file, not a DB row** (DECIDED Bill), since the DB is
+  disposable. `@ark-error` is a new tag; nothing used it before.
+- **A few shared files, one line per entry** (DECIDED Bill):
+  `~/.ark/errors/errors-N.md`, a short plain header, then entries separated by
+  blank lines so each is its own small chunk. An entry is self-contained:
+  `@ark-error: SUBSYSTEM DATE REST`, the date first-seen (DECIDED Bill), so
+  which file holds it does not matter. New entries fill the lowest-numbered
+  file with room; a file whose entries are all gone is deleted unless a person
+  wrote something in it (DECIDED Bill). Keep the header short: rewording it
+  makes old files outlive their last entry, which is harmless.
+- **Edited in place with simple-dom** (DECIDED Bill): each entry is a node with
+  stencil fields (subsystem, date, rest), the model being mini-spec's
+  `PartLine`; every other byte survives; every write is read back. Plain lines,
+  not bullets (Bill): the reader cuts each entry line out of the base's text
+  itself.
+- **A write-through cache for the server's lifetime** (DECIDED Bill): parsed on
+  first use, owned by the DB actor, edits written through off the actor (temp
+  file and rename). A change on disk that is not the server's own write (its
+  content differs from what was last written) is re-read.
+- **Indexing records, a pass decides** (DECIDED Bill): each stored file records
+  "its failures are now X" (possibly none) in a per-path map; one coalesced pass
+  runs when `writeIdle()` holds and reconciles the cache, matching on everything
+  but the date. While its writes run it holds `writeIdle()` open, so passes never
+  overlap; the watcher indexes the files.
+- **An append's record is partial** (found live): it sees only the appended
+  chunks, so it can add entries but never clear one (R3727).
+- **Known hole** (accepted, Bill): the record map is memory only (O243).
+
+Superseded the same day, kept so the reasons survive: one file per error named
+by its time (Bill preferred a couple of shared files segmented by number); the
+pass asking for its files to be indexed (it raced the watcher to store each new
+file, and nothing depended on it once the pass stopped reading the index); a
+mirror of `@ark-error` tags fed by index callbacks, then one filled from the
+directory with a dirty flag (both replaced by the cache); reading error files
+with `ExtractTagValues` rather than simple-dom (right only while files were
+written whole and never edited).
+
+**Item 9.** Schedule editing widgets in the content views (Bill, 2026-10-30).
+Changing a date, a time or a recurrence should not mean retyping the value: a
+schedule tag in a content view gets a widget that edits it, writing back a
+value the grammar reads. The CM6 editor already has the shape to build on:
+`markdown-editor/src/tag-widget.ts` gives `@status` a dropdown of its fixed
+values. A schedule widget is the same idea with a date and time picker, and
+perhaps a recurrence builder. The write is an edit of a person's own file,
+which is simple-dom territory (CLAUDE.local.md), and it should share its
+rewrite with `ark schedule change` (Item 3) rather than grow a second one.
+
+**Item 10.** A scheduling UI (Bill, 2026-10-30). There is still no place to see
+scheduled things. It should show tagged events (what `ark schedule search`
+returns, by day and week) and global todo/checklist items gathered from across
+the corpus. **Todo items do not exist yet**: no tag or spec defines them (checked
+2026-10-30), so they need a design of their own first. Whether a todo is a tag,
+a markdown checkbox, or both is open. This is likely the "damage control" view
+Item 5 asks about, and where a fire reaches Bill may end up being here; Item 6
+(whether Franklin owns scheduling) bears on it too. A Frictionless view in the
+ark app by default.
 
 ## Open questions
 
 @undecided: whether chimes stay, go lazy, or retire; Item 4.
 @undecided: how a fire reaches Bill; Item 5, Bill's answer.
 @undecided: whether Franklin owns scheduling; Item 6.
+@undecided: what a todo/checklist item is (a tag, a markdown checkbox, or both); Item 10.

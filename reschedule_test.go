@@ -62,3 +62,22 @@ func TestRescheduleTag_TagNotFound(t *testing.T) {
 		t.Errorf("err = %v, want errScheduleTagNotFound", err)
 	}
 }
+
+// TestRescheduleTag_RefusesBadValue: a new value that does not parse is
+// refused before the file is read, so a dry run is refused too and the file is
+// left alone. The dry run keeps a missing refusal from reaching the re-index,
+// which a bare Server cannot do. Test: test-ScheduleErrors.md | R3724
+func TestRescheduleTag_RefusesBadValue(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "note.md")
+	orig := "@dentist: 2026-04-15 09:00 cleaning\n"
+	if err := os.WriteFile(path, []byte(orig), 0644); err != nil {
+		t.Fatal(err)
+	}
+	_, err := (&Server{}).rescheduleTag(path, "dentist", "2026-13-45", "", true)
+	if !errors.Is(err, errScheduleBadValue) {
+		t.Fatalf("err = %v, want errScheduleBadValue", err)
+	}
+	if got, _ := os.ReadFile(path); string(got) != orig {
+		t.Errorf("file changed to %q", got)
+	}
+}

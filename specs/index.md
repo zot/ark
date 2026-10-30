@@ -44,7 +44,7 @@ could sit in two; cross-listing is kept minimal).
 - **Embeddings** — chunk-embeddings.md, tag-embeddings.md, tag-def-embeddings.md, embed-dedup.md, vector-freshness.md, vec-bench.md, embed-subcommands.md, llama-libs.md
 - **Search** — search.md, fuzzy-search.md, bigram-search.md, multisearch.md, search-filtering.md, search-cli-filters.md, spectral-search.md, search-profiling.md, chunk-filters.md, file-tag-filter.md
 - **Recall & substrate** — recall.md, simple-recall.md, bloodhound.md, bloodhound-cli.md, secretary-pools.md, find-connections.md, find-connections-substrate.md, curation.md, curation-workshop-primitives.md, luhmann.md, hot-correlations.md
-- **Scheduling & monitoring** — scheduling.md, schedule-lifecycle.md, chimes.md, monitor.md
+- **Scheduling & monitoring** — scheduling.md, schedule-lifecycle.md, chimes.md, monitor.md, error-files.md
 - **PDF** — pdf-chunker.md, pdf-chunk-element.md *(see Theme: Dealing with PDFs)*
 - **Messaging** — messaging.md, messaging-support.md, inbox-enhancements.md, inbox-v-records.md, inbox-bookmark-fields.md, inbox-entry-enrichment.md
 - **tmp:// documents** — tmp-documents.md, tmp-subscription.md, tmp-tag-overlay.md

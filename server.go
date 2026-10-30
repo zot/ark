@@ -3718,6 +3718,9 @@ func (srv *Server) handleScheduleSearch(w http.ResponseWriter, r *http.Request) 
 // the file rescheduleTag was asked to rewrite. R925
 var errScheduleTagNotFound = errors.New("tag not found in file")
 
+// errScheduleBadValue: rescheduleTag refused a new value that does not parse. R3724
+var errScheduleBadValue = errors.New("new schedule value does not parse")
+
 // rescheduleResult reports the value rewrite computed by rescheduleTag.
 type rescheduleResult struct {
 	Old string
@@ -3732,6 +3735,15 @@ type rescheduleResult struct {
 // the HTTP handler (handleScheduleChange) and the mcp:reschedule Lua binding.
 // CRC: crc-Server.md | Seq: seq-scheduling.md | R894, R921, R922, R923, R925, R2842, R2843
 func (srv *Server) rescheduleTag(path, tag, newStart, newEnd string, dryRun bool) (rescheduleResult, error) {
+	// R3724: refuse a new value that would not parse, before touching the file.
+	// CRC: crc-Server.md | R3724
+	newRange := newStart
+	if newEnd != "" {
+		newRange += ".." + newEnd
+	}
+	if err := ScheduleParseError(newRange, time.Local); err != nil {
+		return rescheduleResult{}, fmt.Errorf("%w: %q: %v", errScheduleBadValue, newRange, err)
+	}
 	isTmp := strings.HasPrefix(path, "tmp://")
 
 	// Read source content. A tmp:// document is UTF-8; a file keeps its own encoding (R3662).
@@ -3839,7 +3851,9 @@ func (srv *Server) handleScheduleChange(w http.ResponseWriter, r *http.Request) 
 
 	result, err := srv.rescheduleTag(req.Path, req.Tag, req.NewStart, req.NewEnd, req.DryRun)
 	if err != nil {
-		if errors.Is(err, errScheduleTagNotFound) {
+		if errors.Is(err, errScheduleBadValue) {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+		} else if errors.Is(err, errScheduleTagNotFound) {
 			http.Error(w, err.Error(), http.StatusNotFound)
 		} else {
 			http.Error(w, err.Error(), http.StatusInternalServerError)

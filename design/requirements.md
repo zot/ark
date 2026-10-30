@@ -1474,6 +1474,18 @@ Bigrams removed from microfts2 (2026-03-22). Typo tolerance now via SearchFuzzy.
 
 ## Feature: scheduling
 **Source:** specs/scheduling.md
+- **R3716:** A schedule parse error is a one-shot value `ParseDateValue` rejects, or a recurring value whose `ComputeNext` from now with no end bound, after its bounds are stripped, is zero; a bounded rule whose end has passed is not an error
+- **R3717:** One function judges a schedule tag value and gives the reason for a parse error, used by the source-file scan, `ark schedule change`, and `ark schedule parse`
+- **R3718:** A schedule parse error is recorded as the entry `@ark-error: schedule-parsing DATE PATH @TAG: could not parse "VALUE"`, DATE the first-seen date and PATH written with `~` for home
+- **R3719:** Indexing records each file schedule parse failures (possibly none) in a map keyed by path, a later record for the path replacing the earlier; a file with no failures is recorded when it has error files, and a file removed from the index records the empty set the same way
+- **R3720:** Recording sets a pending mark; when the DB actor finds `writeIdle` true and the mark set, it clears the mark and runs one error pass, and records made during a pass set the mark again
+- **R3721:** The error pass compares each recorded path failures with the `schedule-parsing` entries naming that path, ignoring dates: it adds an entry dated today for each failure without one, removes each entry whose failure is gone, leaves matches alone, and then empties the map
+- **R3722:** A running error pass holds `writeIdle` false, so two passes never overlap and a rebuild waits for it; it edits the cache on the DB actor, writes the changed files off the actor, then one DB-actor step clears the hold, and the watcher indexes the files
+- **R3723:** The error pass compares against the error-file cache
+- **R3724:** `ark schedule change` refuses a new value that is a schedule parse error, giving the reason, and writes nothing
+- **R3725:** `ark schedule parse` reports a schedule parse error with its reason and exits non-zero, never reporting an unreadable recurrence rule as past its end bound
+- **R3726:** Whether a path already has error entries, asked for every stored file to decide whether an empty record is kept, is answered from the error-file cache on the DB actor
+- **R3727:** An append, which indexes only the appended content, records only the failures it finds there: an empty append record is dropped, a non-empty one merges into any waiting record for the path and keeps that record whole or partial, and the error pass deletes no error file on a partial record
 
 ### Schedule Tag Configuration
 
@@ -5515,3 +5527,18 @@ reason.
 - **R3662:** Everything that rewrites a user's file as text (editor save, setting a file's tags from the editor, `ark tag set` or the apps' `mcp.setTags`, inserting or removing an inline tag, the curation region edit, rescheduling a tag) reads the file as text and writes it back in the encoding the file has at the moment of writing, byte-order mark included, refusing a file that is not writable.
 - **R3663:** The content view and `/fetch` serve a file's decoded text, as does every reader of a file's tag block outside the index (`ark tag get`, `ark tag check`, the inbox fields, the apps' `mcp.readMessage`); `/raw` serves its bytes unchanged.
 - **R3664:** Every text chunker decodes a UTF-16 file before chunking it: besides the wrapped markdown, bracket and indent chunkers (R3657), the `lines` strategy function is registered wrapped, and ark's own `chat-jsonl` and `bible` chunkers decode at the top of their `Chunks`, keeping every method ark calls on them directly. The PDF chunker is binary and exempt; the external-command strategies, which open the file themselves, read UTF-8 only by decision.
+
+## Feature: Error files
+**Source:** specs/error-files.md
+- **R3710:** Error entries live in shared files `~/.ark/errors/errors-N.md` (N from 1); each file is a short plain header followed by one entry per line, entries separated by blank lines
+- **R3711:** An error entry is one `@ark-error:` tag whose value is the owning subsystem name, the first-seen date (`YYYY-MM-DD`), and the rest of the context, which is all the entry carries
+- **R3712:** A subsystem adds and removes only error entries whose value begins with its own name
+- **R3713:** Error entries are re-derived, never dismissed: a subsystem keeps an entry while its problem exists and removes it once it does not; a persisting problem keeps its entry and first-seen date, matching ignoring the date, and an entry removed by hand returns while the problem persists
+- **R3714:** `errors/**/*.md` is in the `~/.ark` source default include list, and error files are not excluded from search
+- **R3715:** `ark status` lists the error entries under a count, one line per entry with its `@ark-error:` value, reading `~/.ark/errors/` directly so it works with or without a server and a cold index; an empty or missing directory prints nothing
+- **R3728:** A new error entry goes into the lowest-numbered error file holding fewer than `errorFileCapacity` entries, a new file being started when all are full; a file left with no entries is deleted when nothing but its header remains, and kept when it holds text a person wrote
+- **R3729:** Ark adds and removes error entries in place with simple-dom, each entry a node whose subsystem, date and rest fields are cut by a stencil, so every other byte of an error file is preserved; a line that looks like an entry but does not fit is left alone and reported
+- **R3730:** Every error-file write is read back: the file is parsed again after the edit and the edit must be present as intended
+- **R3731:** The server parses every error file on first use and keeps them as a write-through cache for its lifetime, owned by the DB actor; edits go to the cache and the changed files are written to disk off the actor
+- **R3732:** When indexing sees an error file change, the server re-reads it into the cache unless its content equals what the server last wrote to that file
+

@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+	"time"
 
 	"github.com/zot/microfts2"
 	"go.etcd.io/bbolt"
@@ -175,8 +176,10 @@ func (idx *Indexer) SetRecallWatcher(w *RecallWatcher) {
 // ensures upcoming entries exist in the schedule log.
 // Uses pre-extracted tag values to avoid re-parsing content.
 // R953, R954, R956: skips files outside schedule filter scope.
-// CRC: crc-Indexer.md | R866, R869, R870, R872, R1009
-func (idx *Indexer) writeDateIndex(path string, tagValues []TagValue) {
+// CRC: crc-Indexer.md | R866, R869, R870, R872, R1009, R3719, R3727, R3732
+// whole is false for an append, which sees only the appended chunks' values, so
+// its failures can add error files but never clear them. R3727
+func (idx *Indexer) writeDateIndex(path string, tagValues []TagValue, whole bool) {
 	if idx.scheduler == nil || idx.config == nil {
 		return
 	}
@@ -184,6 +187,14 @@ func (idx *Indexer) writeDateIndex(path string, tagValues []TagValue) {
 	if strings.HasPrefix(path, idx.config.dbPath+"/schedule/") {
 		return
 	}
+	// Error files are output too; a change to one goes to the error-file cache,
+	// which recognizes its own writes. Seq: seq-schedule-errors.md#1.3 | R3732
+	if isErrorFile(idx.config.dbPath, path) {
+		content, err := os.ReadFile(path)
+		idx.db.postErrorFileChanged(path, string(content), err == nil)
+		return
+	}
+	var failures []scheduleFailure
 	for _, tv := range tagValues {
 		if idx.config.IsScheduleTag(tv.Tag) && tv.Value != "" {
 			if !idx.config.MatchesScheduleFilterForTag(path, tv.Tag) {
@@ -192,8 +203,29 @@ func (idx *Indexer) writeDateIndex(path string, tagValues []TagValue) {
 			idx.pendingSchedule = append(idx.pendingSchedule, scheduleItem{
 				tag: tv.Tag, value: tv.Value, path: path,
 			})
+			if err := ScheduleParseError(tv.Value, time.Local); err != nil {
+				failures = append(failures, scheduleFailure{Tag: tv.Tag, Value: tv.Value, Reason: err.Error()})
+			}
 		}
 	}
+	// Every stored file reports, an empty list included, so a fixed value
+	// clears its error file; an append reports only what it adds.
+	// Seq: seq-schedule-errors.md#1.1, seq-schedule-errors.md#1.2 | R3719, R3727
+	idx.db.postScheduleFailures(path, failures, !whole)
+}
+
+// noteScheduleRemoval tells the schedule error pass a file left the index:
+// its failures are now none, or, for an error file, it is gone.
+// CRC: crc-ScheduleErrors.md | Seq: seq-schedule-errors.md#1.2 | R3719, R3732
+func (idx *Indexer) noteScheduleRemoval(path string) {
+	if idx.scheduler == nil || idx.config == nil {
+		return
+	}
+	if isErrorFile(idx.config.dbPath, path) {
+		idx.db.postErrorFileChanged(path, "", false)
+		return
+	}
+	idx.db.postScheduleFailures(path, nil, false)
 }
 
 // DrainSchedule returns and clears accumulated schedule items.
@@ -291,7 +323,7 @@ func (idx *Indexer) afterAddStore(fileid uint64, path, strategy string, content 
 			idx.publishRouted(acc.chunkTags) // R3594
 		}
 		// R866: write schedule log entries
-		idx.writeDateIndex(path, fileVals)
+		idx.writeDateIndex(path, fileVals, true)
 	}
 
 	return nil
@@ -332,6 +364,7 @@ func (idx *Indexer) RemoveFile(path string) error {
 		idx.store.RemoveTagDefs(fileid)
 		idx.store.RemovePageContents(fileid)
 	}
+	idx.noteScheduleRemoval(path)
 	return nil
 }
 
@@ -352,6 +385,7 @@ func (idx *Indexer) RemoveByID(fileid uint64) error {
 		idx.store.RemoveTagDefs(fileid)
 		idx.store.RemovePageContents(fileid)
 	}
+	idx.noteScheduleRemoval(info.Names[0])
 	return nil
 }
 
@@ -1009,7 +1043,7 @@ func (idx *Indexer) afterAppendStore(oldID uint64, path, strategy string, newByt
 		idx.pubsub.PublishAndWatch("", path, fileVals)
 		idx.publishRouted(acc.chunkTags) // R3594
 	}
-	idx.writeDateIndex(path, fileVals)
+	idx.writeDateIndex(path, fileVals, false)
 	// Simple-recall watcher hook: hand the freshly-appended bytes and the
 	// chunkIDs the chunker emitted to the watcher's turn-boundary state
 	// machine. Live-append is the only path that drives the watcher — full
@@ -1093,7 +1127,7 @@ func (idx *Indexer) afterReindexStore(fileid, oldID uint64, path, strategy strin
 			idx.publishRouted(acc.chunkTags) // R3594
 		}
 		// R866: write schedule log entries
-		idx.writeDateIndex(path, fileVals)
+		idx.writeDateIndex(path, fileVals, true)
 	}
 
 	return nil
@@ -1532,7 +1566,7 @@ func (idx *Indexer) AppendFile(path string, fileid uint64, strategy string) erro
 			idx.publishRouted(acc.chunkTags) // R3594
 		}
 		// R866: write schedule log entries
-		idx.writeDateIndex(path, fileVals)
+		idx.writeDateIndex(path, fileVals, false)
 	}
 
 	return nil

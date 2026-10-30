@@ -71,6 +71,7 @@ model_sha256 = "3e24342164b3d94991ba9692fdc0dd08e3fd7362e0aacc396a9a5c54a544c3b7
 #   "storage/**/*.md", "storage/**/*.pdf",
 #   "external/**/*.md", "skills/**/*.md",
 #   "personal-patterns/**/*.md",
+#   "errors/**/*.md",
 # ]
 
 # Chunker language definitions

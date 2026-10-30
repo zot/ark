@@ -284,44 +284,54 @@ func scheduleParseAction(_ context.Context, c *ucli.Command) error {
 	if c.Args().Len() == 0 {
 		return ucli.ShowSubcommandHelp(c)
 	}
-	input := strings.Join(c.Args().Slice(), " ")
-	loc := time.Now().Location()
-
-	// Check for recurring with bounds
-	if ark.IsRecurringSpec(input) {
-		nb, na, spec := ark.ExtractBounds(input, loc)
-		fmt.Printf("recurring: %s\n", spec)
-		if !nb.IsZero() {
-			fmt.Printf("start:     %s\n", nb.Format("2006-01-02"))
-		}
-		if !na.IsZero() {
-			fmt.Printf("end:       %s\n", na.Format("2006-01-02"))
-		}
-		next := ark.ComputeNext(spec, time.Now(), na)
-		if !next.IsZero() {
-			fmt.Printf("next:      %s\n", next.Format("2006-01-02 15:04"))
-		} else {
-			fmt.Println("next:      (none — past end bound)")
-		}
-		return nil
-	}
-
-	dr, err := ark.ParseDateValue(input, "", loc)
+	out, err := scheduleParseResult(strings.Join(c.Args().Slice(), " "), time.Now().Location())
+	fmt.Print(out)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		os.Exit(1)
 	}
-	fmt.Printf("start:     %s\n", dr.Start.Format("2006-01-02 15:04"))
+	return nil
+}
+
+// scheduleParseResult renders what `schedule parse` reports for input. A value
+// that is a schedule parse error is an error with its reason, never a recurring
+// rule "past end bound". CRC: crc-CLI.md | R1016, R3725
+func scheduleParseResult(input string, loc *time.Location) (string, error) {
+	if err := ark.ScheduleParseError(input, loc); err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	if ark.IsRecurringSpec(input) {
+		nb, na, spec := ark.ExtractBounds(input, loc)
+		fmt.Fprintf(&b, "recurring: %s\n", spec)
+		if !nb.IsZero() {
+			fmt.Fprintf(&b, "start:     %s\n", nb.Format("2006-01-02"))
+		}
+		if !na.IsZero() {
+			fmt.Fprintf(&b, "end:       %s\n", na.Format("2006-01-02"))
+		}
+		if next := ark.ComputeNext(spec, time.Now(), na); !next.IsZero() {
+			fmt.Fprintf(&b, "next:      %s\n", next.Format("2006-01-02 15:04"))
+		} else {
+			b.WriteString("next:      (none — past end bound)\n")
+		}
+		return b.String(), nil
+	}
+	dr, err := ark.ParseDateValue(input, "", loc)
+	if err != nil {
+		return "", err
+	}
+	fmt.Fprintf(&b, "start:     %s\n", dr.Start.Format("2006-01-02 15:04"))
 	if dr.End != dr.Start {
-		fmt.Printf("end:       %s\n", dr.End.Format("2006-01-02 15:04"))
+		fmt.Fprintf(&b, "end:       %s\n", dr.End.Format("2006-01-02 15:04"))
 	}
 	if dr.AllDay {
-		fmt.Println("all-day:   true")
+		b.WriteString("all-day:   true\n")
 	}
 	if dr.Description != "" {
-		fmt.Printf("text:      %s\n", dr.Description)
+		fmt.Fprintf(&b, "text:      %s\n", dr.Description)
 	}
-	return nil
+	return b.String(), nil
 }
 
 // cmdScheduleUpcoming prints next-fire entries from the in-memory priority

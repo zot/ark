@@ -3015,6 +3015,7 @@ func cmdStatus(args []string) {
 	cfgErr := configLoadError(arkDir)
 	if cfgErr != nil && !plan.proxy {
 		printWarnings(map[string]string{configParseWarning: cfgErr.Error()})
+		printArkErrors()
 		fatal(errors.New("index not read: opening it needs an ark.toml that loads"))
 	}
 	if err := heapNeedsServer(client != nil, *heapFile); err != nil {
@@ -3048,6 +3049,7 @@ func cmdStatus(args []string) {
 				resp.Version, ark.Version)
 		}
 		printWarnings(withConfigParseWarning(resp.Warnings, cfgErr))
+		printArkErrors()
 		if *heapFile != "" {
 			writeServerHeapProfile(client, *heapFile)
 		}
@@ -3093,6 +3095,7 @@ func cmdStatus(args []string) {
 
 		// CRC: crc-CLI.md | R1565, R1566, R1567, R3395
 		printWarnings(status.Warnings)
+		printArkErrors()
 
 		if !*showChunks {
 			return
@@ -3185,6 +3188,34 @@ func printWarnings(warnings map[string]string) {
 	for _, name := range names {
 		fmt.Printf("  %s: %s\n", name, warnings[name])
 	}
+}
+
+// printErrorFiles prints the error entries under an "errors:" count, one line
+// per entry with its @ark-error: value; nothing when there are none.
+// CRC: crc-CLI.md | R3715
+func printErrorFiles(w io.Writer, values []string) {
+	if len(values) == 0 {
+		return
+	}
+	fmt.Fprintf(w, "errors: %d\n", len(values))
+	for _, v := range values {
+		fmt.Fprintf(w, "  %s\n", v)
+	}
+}
+
+// printArkErrors prints the error entries in arkDir's error files, read from
+// the directory rather than the index, so it works with no server and a cold
+// index. CRC: crc-CLI.md | R3715
+func printArkErrors() {
+	store, err := ark.LoadErrorStore(ark.ErrorDir(arkDir))
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "errors: %v\n", err)
+	}
+	var values []string
+	for _, e := range store.Entries() {
+		values = append(values, e.Value())
+	}
+	printErrorFiles(os.Stdout, values)
 }
 
 func printChunkStats(result *ark.ChunkStatsResult, unit, modelName string) {

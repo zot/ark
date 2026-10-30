@@ -150,6 +150,9 @@ These checks apply wherever a schedule tag value is parsed
 (`ParseDateValue`): `ark schedule add`/`change`, the source-file scan,
 and `ark schedule search`'s DATE argument.
 
+A value rejected during the source-file scan is not fired, and it is
+recorded as an error entry (see "Schedule parse errors").
+
 ### Date keyword stripping
 
 `dateparse` handles date formats but not English prepositions.
@@ -226,6 +229,95 @@ Tuesday`) are not supported because they shift on re-index.
 
 Small vocabulary: `N days/weeks/months later`. Implementable as
 arithmetic on the parsed start date — no NLP library needed.
+
+## Schedule parse errors
+
+A schedule tag value that does not parse never fires, and until now nothing
+said so. Each one is recorded as an error entry (error-files.md) owned by
+`schedule-parsing`, so the person who wrote it can find it and fix it.
+
+### What is a parse error
+
+- **A one-shot value** that `ParseDateValue` rejects, including the malformed
+  shapes above.
+- **A recurring value** (`IsRecurringSpec`) that, once its bounds are
+  stripped, has no occurrence at all: `ComputeNext` from now, with no end
+  bound, returns zero. That covers a rule the grammar does not read (`every
+  4th thursday of novembr`, `at noonish`) and one that can never occur
+  (`every 30th of february`). A bounded rule whose end has passed is not an
+  error; it is finished.
+
+One function answers this for a (tag, value) and gives the reason, and every
+place that judges a value uses it: the source-file scan, `ark schedule
+change`, and `ark schedule parse`.
+
+### The error entry
+
+One entry per failing value:
+
+```
+@ark-error: schedule-parsing DATE PATH @TAG: could not parse "VALUE"
+```
+
+DATE is when the failure was first seen (`YYYY-MM-DD`), and PATH is written with
+`~` for the home directory. The date formats are documented above, and the
+recurrence grammar in pubsub.md.
+
+### Indexing records, a pass decides
+
+Error entries are written by an **error pass** that runs once indexing has gone
+quiet, not by the indexer as it goes (Bill, 2026-10-30). Writing during
+indexing would rewrite the error files on every reindex of an unchanged file,
+and each write would set off more indexing while the burst was still running.
+
+- **Indexing records each file's failures.** When a file's schedule tags are
+  processed, ark records "this file's schedule parse failures are now X" in a
+  map keyed by the file's path; a later record for the same path replaces the
+  earlier one. A file with no failures is recorded too (an empty X) when it has
+  error entries, so fixing a value clears its error. A file removed from the
+  index records the empty set the same way.
+- **An append records only what it adds.** When a file grows, ark indexes only
+  the appended content, so its record holds only the failures found there. It
+  can add error entries but never clears one: an empty append record is dropped,
+  a non-empty one is merged into any record already waiting for the path, and
+  the pass deletes nothing on its account. Found live 2026-10-30, when
+  appending a line to a file with two bad values deleted both of its errors.
+- **The pass runs when writes go idle.** Recording sets a pending mark. When
+  the DB actor finds every write committed, every per-file scan retired and no
+  reconcile walk in progress (`writeIdle`), and the mark is set, it clears the
+  mark and runs one error pass. Records made during a pass set the mark again,
+  so a later burst gets its own pass; a burst never gets more than one.
+- **The pass compares and acts.** For each recorded path it compares the
+  failures with the `schedule-parsing` entries that name that path, ignoring
+  their dates: a failure with no entry gets a new one dated today, an entry
+  whose failure is gone is removed, and an entry that still matches is left
+  alone, keeping its first-seen date. Then the map is emptied.
+- **One pass at a time.** While a pass runs it holds `writeIdle` false, as a
+  reconcile walk does, so two passes never overlap and a rebuild waits for it.
+  It edits the error-file cache on the DB actor, writes the changed files
+  through off the actor, then one step on the DB actor clears its hold. The watcher indexes the files like any other; the pass does not ask
+  for it, since it reads the directory rather than the index (Bill,
+  2026-10-30: asking as well made the pass and the watcher race to store each
+  new file).
+- **The pass and the records read the cache.** Both compare against the
+  error-file cache (error-files.md, "The cache"), which holds what the error
+  files say, written through by the pass and re-read when a file changes on
+  disk without it. Every stored file asks it whether its path has error
+  entries, to decide whether an empty record is kept, and the answer is a map
+  lookup rather than a file read.
+
+**Known hole:** the map lives in memory. If the server stops between indexing
+a failing value and the pass, that error is recorded only when the file is
+next indexed or the index is rebuilt. Entries already written are not
+affected; they are in files.
+
+### The commands
+
+- **`ark schedule change`** refuses a new value that is a parse error, with
+  the reason, and writes nothing.
+- **`ark schedule parse`** reports a parse error as one, with the reason,
+  and exits non-zero. It no longer reports an unreadable recurrence rule as
+  being "past end bound".
 
 ## Schedule Log
 

@@ -24,7 +24,7 @@ import (
 // Standard top-level files (ark.toml, chimes.md, tags.md) are listed
 // explicitly so ark-managed content is indexed regardless of the user's
 // [[source]] configuration in ark.toml.
-// CRC: crc-Config.md | R961, R962, R2393, R2811, R2856, R3278
+// CRC: crc-Config.md | R961, R962, R2393, R2811, R2856, R3278, R3714
 const arkSourceIncludePatterns = `
 	ark.toml
 	chimes.md
@@ -40,6 +40,7 @@ const arkSourceIncludePatterns = `
 	external/**/*.md
 	skills/**/*.md
 	personal-patterns/**/*.md
+	errors/**/*.md
 `
 
 // Config represents the parsed ark.toml configuration.

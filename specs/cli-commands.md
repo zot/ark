@@ -1295,9 +1295,9 @@ ark schedule unsuppress TAG
 | Subcommand | Flags | Behavior |
 |------------|-------|----------|
 | `search DATE` | `--tag` (filter), `--gaps` (only past unacked), `--json` (raw response) | Proxy/local — the local arm builds its own scheduler from `ark.toml` and `~/.ark/schedule/`. Returned events carry their own suppression state, marked `[suppressed]` in the render. DATE is a single date or `START..END` range; `dateparse` handles flexible formats (see parse-robustness note below). Default output is markdown grouped by date; each bullet collapses `START–END` when start==end and drops the trailing `: ` when there's no summary (so chime ticks don't render as `- 13:45–13:45:`). |
-| `change PATH TAG NEWSTART [NEWEND]` | `--dry-run` | Server-required. Rewrites date in schedule tag value, preserves trailing description. Re-indexes after write. Updates `@ark-event-upcoming:` for recurring events. |
+| `change PATH TAG NEWSTART [NEWEND]` | `--dry-run` | Server-required. Refuses a NEWSTART that is a schedule parse error, with the reason, and writes nothing (scheduling.md, "Schedule parse errors"). Rewrites date in schedule tag value, preserves trailing description. Re-indexes after write. Updates `@ark-event-upcoming:` for recurring events. |
 | `tags` | `--values` | Cold-start. Lists configured schedule tags from ark.toml. With `--values`, also reads schedule logs (`~/.ark/schedule/`) for next upcoming dates. |
-| `parse DATE` | — | Cold-start (no DB). Parses a date expression, prints start/end/all-day/text. Recognizes recurring specs and computes next occurrence. |
+| `parse DATE` | — | Cold-start (no DB). Parses a date expression, prints start/end/all-day/text. Recognizes recurring specs and computes next occurrence. A parse error is reported as one, with the reason, and exits 1. |
 | `upcoming TAG` | `--all`, `--json` | Server-required. Print the next fire(s) from the in-memory priority queue for TAG. `--all` lists upcoming events across all tags; `--json` for raw output. |
 | `logs TAG [SOURCE]` | `-n N` (default 50), `--json` | Server-required. Print the audit log for TAG. Without SOURCE, lists every source file with a chunk for TAG; with SOURCE, shows that chunk's spec history plus the most recent N fired entries. |
 | `suppress TAG` | — | Server-required. Stop TAG from firing without removing its `[schedule.tag.TAG]` declaration (sets `suppress = true`). Tag must already be declared. |
@@ -1310,7 +1310,8 @@ before parsing (`dateparse` otherwise reads the time as a timezone
 offset and returns midnight); a value that parses to a date with a
 timezone but no time-of-day, or an ambiguous mm/dd vs dd/mm value, is
 rejected with an error rather than silently mis-parsed. See
-`specs/scheduling.md`.
+`specs/scheduling.md`. A value the source-file scan rejects is recorded as
+an error entry in `~/.ark/errors/` (error-files.md).
 
 ### `search` — search the index
 
@@ -1599,7 +1600,9 @@ ark status [options]
 Default output: file/chunk/source counts, database file size,
 the served process's scan backlog and memory (only when a server answers;
 see status-enhanced.md and memory-release.md), server/UI status, plus a `warnings:` section listing E records (each
-`name: payload`). Prefers server proxy.
+`name: payload`), then the error entries in `~/.ark/errors/`: a count and one
+line per entry with its `@ark-error:` value, read from the directory, not the
+index (error-files.md). Prefers server proxy.
 
 ### `stop` — stop the server
 

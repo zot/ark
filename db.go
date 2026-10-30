@@ -111,6 +111,12 @@ type DB struct {
 	reconcileWalking     bool
 	reconcileWalkPending bool
 
+	// scheduleErrors is the schedule parse-error state: per-path failure
+	// records, the pending/running flags of the error pass, and the error-dir
+	// mirror. Actor-owned like the fields above. A running pass holds writeIdle
+	// false. CRC: crc-ScheduleErrors.md | R3719, R3722
+	scheduleErrors scheduleErrors
+
 	// reconcileStats holds the stale/missing/unresolved counts the most recent
 	// reconcile computed, with the wall-clock time it computed them. Written on
 	// the DB actor by captureReconcileStats (at the end of RefreshAsync) and read
@@ -725,13 +731,22 @@ func (db *DB) startNextWrite() {
 // scans — the write queue and registry can be momentarily empty while a walk is
 // still enumerating, so a rebuild's WaitWritesIdle must wait for it too.
 // CRC: crc-FileScanActor.md | R2989, R3420, R3434
+// R3722: a running schedule error pass holds it false too, until the error
+// files it wrote are registered as scans.
 func (db *DB) writeIdle() bool {
-	return !db.writing && len(db.writeQueue) == 0 && len(db.fileScans) == 0 && !db.reconcileWalking
+	return !db.writing && len(db.writeQueue) == 0 && len(db.fileScans) == 0 && !db.reconcileWalking &&
+		!db.scheduleErrors.running
 }
 
 // checkWriteIdle signals write-idle waiters only when writeIdle() holds. Called
 // from the write-completion path and from file-scan retirement.
+// An idle moment first starts a due schedule error pass, which makes writes
+// busy again, so waiters are signaled only if still idle after it. R3720
+// CRC: crc-ScheduleErrors.md | Seq: seq-schedule-errors.md#2.1 | R3720
 func (db *DB) checkWriteIdle() {
+	if db.writeIdle() {
+		db.maybeStartErrorPass()
+	}
 	if db.writeIdle() {
 		db.signalWriteIdle()
 	}

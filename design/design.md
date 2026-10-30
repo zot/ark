@@ -248,6 +248,8 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] crc-SearchCmd.md → `server.go`, `session.go`
 - [x] crc-PubSub.md → `pubsub.go`
 - [x] crc-EventScheduler.md → `scheduler.go`
+- [x] crc-ErrorFiles.md → `errorfiles.go`
+- [x] crc-ScheduleErrors.md → `schedule_errors.go`
 - [x] crc-TmpTagStore.md → `tmp_tag_store.go`
 - [x] crc-TvidMap.md → `tvid_map.go`
 - [x] crc-TagVerify.md → `cmd/ark/main.go`, `verify.go`
@@ -289,6 +291,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] test-StagedUpdate.md → `cmd/ark/staged_update_test.go`, `update_bridge_test.go`
 
 ### Sequences
+- [x] seq-schedule-errors.md → `schedule_errors.go`, `indexer.go`, `db.go`
 - [x] seq-checkpoint.md → `cmd/ark/checkpoint.go`
 - [x] seq-patterns-derive.md → `patterns.go`, `indexer.go`
 - [x] seq-add.md → `scanner.go`, `indexer.go`, `store.go`
@@ -425,6 +428,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] test-SearchRequestValidation.md → `httpop_test.go`
 - [x] test-DateParseGuards.md → `scheduler_test.go`
 - [x] test-Recurrence.md → `scheduler_test.go`
+- [x] test-ScheduleErrors.md → `schedule_errors_test.go`, `errorfiles_test.go`, `cmd/ark/status_errors_test.go`, `reschedule_test.go`
 - [x] test-Config.md → `config_test.go`
 - [x] test-ExtMirror.md → `ext_mirror_test.go`
 - [x] test-ContentView.md → `contentview_test.go`
@@ -848,7 +852,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - T123: R958 retired by R2822 (2026-05-28 schedule-record-only: lifecycle is per-tag)
 - T124: R959 retired by R2825 (2026-05-28 schedule-record-only: lifecycle=false fires through pubsub)
 - T125: R960 retired by R2822 (2026-05-28 schedule-record-only: lifecycle is per-tag literal)
-- [ ] O118: Malformed schedule values (ambiguous mm/dd, date+timezone-no-time, and unparseable recurrence rules, formerly O242) are silently skipped during the source-file scan (scheduler.go ParseDateValue callers return/continue on error). Previously they fired at midnight; now they don't fire at all. Could surface to tmp://watchdog/possible-typos so the user notices the typo. Not blocking — R2846 normalization rescues the common dash-form case; only genuinely malformed values are skipped.
+- [x] O118: (Resolved by #192, 2026-10-30: each malformed value becomes an `@ark-error:` entry in `~/.ark/errors/`; specs/scheduling.md "Schedule parse errors".) Malformed schedule values (ambiguous mm/dd, date+timezone-no-time, and unparseable recurrence rules, formerly O242) are silently skipped during the source-file scan (scheduler.go ParseDateValue callers return/continue on error). Previously they fired at midnight; now they don't fire at all. Could surface to tmp://watchdog/possible-typos so the user notices the typo. Not blocking — R2846 normalization rescues the common dash-form case; only genuinely malformed values are skipped.
 - A68: @ark-event-start:/@ark-event-end: marker reads (scheduler.go:656/660) call dateparse.ParseLocal directly, bypassing parseDateTrimmingRaw's malformed-datetime guards (R2846-R2848). Intentional: these parse the scheduler's own machine-written canonical ISO markers, not user input, so the dash-typo and mm/dd-ambiguity guards don't apply. All user-facing parse paths (ParseDateValue, ExtractBounds, @ack:) do go through parseDateTrimmingRaw.
 - T126: R2770 retired by R2853 (2026-05-29 retire-oneshot-recall — daemon guard allowlist adds subscribe/listen/context)
 - T127: R2773 retired by R2854 (2026-05-29 retire-oneshot-recall — bootstrap skill is recall-loop.md, delegating to ark-recall.md)
@@ -1312,3 +1316,6 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - T297: R3456 retired by R3683 (an install is the marker plus the executable; marker without exe reinstalls (R3684))
 - [ ] O241: Recurring scopes `of the week` and `of the year` are documented in specs/pubsub.md (PERIOD: Scope) but ComputeNext implements neither; decide a meaning or drop them from the grammar (the spec line carries a back-link to this gap)
 - [x] O242: (Folded into O118, 2026-10-30; carves/scheduling.md Item 8 is the design.) An unparseable recurring spec (bad at-TIME, unknown month, unrecognized PERIOD) makes ComputeNext return zero, so the event silently never fires; nothing reports it at ark schedule add/change or at source scan
+- [ ] O243: Schedule parse-error records live only in memory (R3719): if the server stops between indexing a failing value and the error pass, the error is recorded only when its file is next indexed or the index is rebuilt. Accepted (Bill, 2026-10-30) rather than a startup scan; entries already written are unaffected
+- [ ] O244: Error files have one writer today, the schedule error pass, and passes never overlap (R3722). A second subsystem writing error entries needs edits to the shared errors-N.md files serialized through one owner first
+- [ ] O245: An existing ark.toml that lists its own ~/.ark source include patterns lacks `errors/**/*.md` (R3714), so its error files are not indexed until the pattern is added by hand; ark status still lists them, reading the directory
