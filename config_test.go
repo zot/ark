@@ -748,3 +748,16 @@ func TestExplicitEmptyExcludeSurvivesSave(t *testing.T) {
 		t.Errorf("reloaded: got %v, want none", got)
 	}
 }
+
+// TestEffectiveContextLimitDefault pins the secretaries' recycle ceiling: unset,
+// it is 80000, under Haiku 5.5's 100,000-token price step; a configured value wins.
+// Test: test-Config.md | R3743
+func TestEffectiveContextLimitDefault(t *testing.T) {
+	if got := (LuhmannConfig{}).EffectiveContextLimit(); got != 80000 {
+		t.Errorf("default context_limit = %d, want 80000", got)
+	}
+	n := 120000
+	if got := (LuhmannConfig{ContextLimit: &n}).EffectiveContextLimit(); got != n {
+		t.Errorf("configured context_limit = %d, want %d", got, n)
+	}
+}

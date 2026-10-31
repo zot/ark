@@ -1322,3 +1322,4 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [ ] O245: An existing ark.toml that lists its own ~/.ark source include patterns lacks `errors/**/*.md` (R3714), so its error files are not indexed until the pattern is added by hand; ark status still lists them, reading the directory
 - T298: R2945 retired by R3733 (2026-10-31 #193: a close that wrote a finding keeps its task doc for the caller)
 - T299: R3039 retired by R3736 (2026-10-31 #193: a watermark-origin raw return keeps its request doc for the caller)
+- T300: R2797 retired by R3743 (2026-10-31: context_limit default lowered from 150000 to 80000, under Haiku 5.5's 100K price step)

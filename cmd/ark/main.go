@@ -5598,7 +5598,7 @@ func classifySubagentExit(arkDir, jsonl string, nonce int) inspectExitResult {
 		// the limit is "quit-early", not healthy: the agent stopped
 		// before filling. The distinct label keeps the early stop
 		// visible instead of masquerading as a clean recycle.
-		limit := 150000
+		limit := ark.LuhmannConfig{}.EffectiveContextLimit() // R3743: the default, when ark.toml does not load
 		if cfg, err := ark.LoadConfig(filepath.Join(arkDir, "ark.toml")); err == nil {
 			limit = cfg.Luhmann.EffectiveContextLimit()
 		}

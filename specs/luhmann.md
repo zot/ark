@@ -405,7 +405,7 @@ defines the schema and the loader contract.
 
 ```toml
 [luhmann]
-context_limit = 150000
+context_limit = 80000
 crash_pause_after = 3
 quit_early_pause_after = 3
 backoff_seconds = [1, 5, 30]
@@ -438,7 +438,7 @@ ambient recall without paying for a dedicated agent to sit idle through it.
 
 | Key                              | Type     | Default       | Meaning                                                                                                                                              |
 |----------------------------------|----------|---------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `context_limit`                  | int      | `150000`      | The token ceiling the orchestrator passes to each spawned subagent (used by the subagent's self-recycle check via R2777).                            |
+| `context_limit`                  | int      | `80000`       | The token ceiling the orchestrator passes to each spawned subagent (used by the subagent's self-recycle check via R2777). 80000 keeps a Haiku 5.5 secretary's prompt, cache reads included, under the 100,000-token price step with 20K of room for one job, since the check runs only between jobs (Bill, 2026-10-31). |
 | `crash_pause_after`              | int      | `3`           | After this many consecutive crashes for a class, the supervisor stops respawning and writes a `crash-storm` `pause` record. User clears with `ark monitor resume`. |
 | `quit_early_pause_after`         | int      | `3`           | After this many consecutive quit-earlies for a class (independent counter), the supervisor stops respawning and writes a `quit-early-storm` `pause` record. User clears with `ark monitor resume`. |
 | `backoff_seconds`                | []int    | `[1, 5, 30]`  | The seconds to wait between successive crash respawns. Last value is used for any further attempts up to `crash_pause_after`.                        |

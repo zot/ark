@@ -75,7 +75,7 @@ type Config struct {
 	AutoCompact bool           `toml:"auto_compact,omitempty"`
 	Schedule    ScheduleConfig `toml:"schedule"` // R853, R854
 	Recall      RecallConfig   `toml:"recall"`   // R2659
-	Luhmann     LuhmannConfig  `toml:"luhmann"`  // R2797
+	Luhmann     LuhmannConfig  `toml:"luhmann"`  // R3743
 	Errors      []string       `toml:"-"`
 	dbPath      string         `toml:"-"`
 	// derivedStrategies holds strategy entries a chunker registered through
@@ -105,7 +105,7 @@ const (
 // policy knobs read by the Luhmann orchestrator session (a Claude Code
 // session, not Go code) when it acts on managed-subagent completions,
 // plus the managed-pty child command ark itself forks.
-// CRC: crc-Config.md | R2797, R2798, R2799, R2800, R2801, R2862
+// CRC: crc-Config.md | R3743, R2798, R2799, R2800, R2801, R2862
 type LuhmannConfig struct {
 	// Model is the model the hosted orchestrator runs. The standing
 	// fallback for an explicit launch parameter, which overrides it for
@@ -123,7 +123,7 @@ type LuhmannConfig struct {
 
 	// ContextLimit is the token ceiling the orchestrator passes to
 	// each spawned subagent. Used by the subagent's self-recycle
-	// check via `ark connections recall context --limit`. R2797
+	// check via `ark connections recall context --limit`. R3743
 	ContextLimit *int `toml:"context_limit,omitempty"`
 
 	// CrashPauseAfter is the consecutive-crash count at which the
@@ -206,11 +206,16 @@ func (lc LuhmannConfig) EffectiveChildArgv(model string) ([]string, error) {
 	return []string{luhmannChildBinary, luhmannModelFlag, model}, nil
 }
 
+// defaultContextLimit keeps a Haiku 5.5 secretary's prompt, cache reads
+// included, under the 100,000-token price step with room for one job to grow
+// past it, since the self-recycle check runs only between jobs. R3743
+const defaultContextLimit = 80000
+
 // EffectiveContextLimit returns ContextLimit with the default applied.
-// CRC: crc-Config.md | R2797
+// CRC: crc-Config.md | R3743
 func (lc LuhmannConfig) EffectiveContextLimit() int {
 	if lc.ContextLimit == nil {
-		return 150000
+		return defaultContextLimit
 	}
 	return *lc.ContextLimit
 }

@@ -174,9 +174,36 @@ messaging section at it. When Luhmann is running, the command delegates to its
 agent pool; when it is not, it launches an agent and delegates. The recall
 agent (`ark-recall-agent.md`) learns messaging too.
 
-Unsettled, so recorded rather than designed: how this sits with
-the rule that ark never proactively starts Claude
-([managed-pty.md](../specs/managed-pty.md)) — "launch an agent" must be an explicit
-user action, never a fallback the CLI takes on its own — and whether Items 1
-and 2 shrink the need. A messenger that cannot misreport (Item 2's stanza) may
-make delegation a cost question rather than a correctness one.
+**DECIDED (Bill, 2026-10-31): the point is reuse.** An agent with a messaging
+job should be able to hand it to a secretary in Luhmann's pool instead of
+launching its own messenger, which costs a spawn, a guide fetch and a cold
+context each time. That saves tokens and time. Items 1 and 2 do not shrink the
+need; Item 2 makes it safe, since a pool secretary's report is the stanzas the
+commands printed and can be checked rather than trusted.
+
+Recorded rather than designed. The spend rule ([managed-pty.md](../specs/managed-pty.md):
+ark never proactively starts Claude) is answered by the pools' own rule
+([secretary-pools.md](../specs/secretary-pools.md), "When a pool cannot serve
+at all"): with no Luhmann seated the caller is told so and spawns its own
+messenger, as today; ark launches nothing. The pool spec also makes new work a
+**class** with its own roster rather than a customer of an existing pool, which
+puts the open question where the savings come from: a class's secretaries are
+warm only while its traffic keeps them inside the cooldown window.
+
+**DECIDED (Bill, 2026-10-31): a secretary's lifetime is about 10 minutes in
+total**, not 10 minutes idle. A secretary older than that finishes its current
+job and retires. Every project shares one ark, so the more projects message each
+other, the more jobs each secretary serves before it retires. This differs from
+the pools' current rule (stoppable after `cooldown_seconds` idle, default 600),
+so it is a change to [secretary-pools.md](../specs/secretary-pools.md), or a
+per-class rule there.
+
+**Measured 2026-10-31, the cost the context cap governs.** Pool secretaries run
+as `claude-haiku-5-5`. A looping secretary stays cache-warm, since its `next`
+wait is 90 s (`recallNextKeepalive`) against the 5-minute cache, so re-sent
+context is billed as cache hits. But Haiku 5.5's price steps at 100K prompt
+tokens, counting cache reads, and above it every rate is five times higher
+(cache hits $0.01 to $0.05 per MTok, output $0.50 to $2.50; Anthropic's pricing
+page). The secretaries' `[luhmann] context_limit` defaulted to 150K, above the step.
+**DECIDED (Bill, 2026-10-31): 80K**: the check runs only between jobs, so a
+cap at 90K could still let one job carry a secretary past 100K (R3743; landed 2026-10-31, before this item is queued).

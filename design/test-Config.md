@@ -132,6 +132,7 @@ mutating the returned slice does not reach back into the loaded config.
 **Expected:** `SearchExcludes()` is the tilde-expanded `~/.claude/projects/**`; `SystemExcludes()` is `<dir>/schedule/**`, the same directory `scheduleDirFor` gives the scheduler
 **Refs:** crc-Config.md
 **Code:** config_test.go
+**Alarm:** 1
 **Fire alarm:** return the raw field from `SearchExcludes()` (the pre-#165 behaviour, nil means no patterns); red names the missing default
 **Inject:** config.go:Config.SearchExcludes
 **Pulled:** 2026-10-25 — rang
@@ -142,6 +143,7 @@ mutating the returned slice does not reach back into the loaded config.
 **Expected:** the first yields only `~/notes/**` (no chat-log pattern added); the second and third yield empty lists, not the defaults
 **Refs:** crc-Config.md
 **Code:** config_test.go
+**Alarm:** 2
 **Fire alarm:** treat an empty slice like nil in the accessor (`len == 0` instead of `== nil`); red on the `[]` cases
 **Inject:** config.go:Config.SearchExcludes, config.go:Config.SystemExcludes
 **Pulled:** 2026-10-25 — rang
@@ -152,6 +154,22 @@ mutating the returned slice does not reach back into the loaded config.
 **Expected:** the saved file still carries `search_exclude = []`, and the reloaded accessor is empty
 **Refs:** crc-Config.md
 **Code:** config_test.go
+**Alarm:** 3
 **Fire alarm:** normalise an empty list to nil at the top of SaveConfig, which is what `omitempty` on a plain `[]string` did (changing the field type itself breaks the build, so it cannot ring); red, the saved file lost `search_exclude = []`
 **Inject:** config.go:Config.SaveConfig
 **Pulled:** 2026-10-25 — rang
+
+## Test: context_limit defaults to 80000
+**Purpose:** R3743. The secretaries' recycle ceiling sits under Haiku 5.5's
+100,000-token price step, where every rate, cache hits included, is five times
+higher; a configured value still wins.
+**Input:** a zero `LuhmannConfig`, then one with `ContextLimit` set to 120000.
+**Expected:** 80000, then 120000.
+**Refs:** crc-Config.md
+**Code:** config_test.go
+**Alarm:** 4
+**Fire alarm:** put the old 150000 back as the default; red is "default
+context_limit = 150000, want 80000".
+**Inject:** config.go:EffectiveContextLimit
+@alarm-hash: 3fd4a5d51c369813
+**Pulled:** 2026-10-31 — rang: "default context_limit = 150000, want 80000", with the old default restored *Earlier —* 2026-10-31 — rang: "default context_limit = 150000, want 90000", with the old default restored

@@ -251,7 +251,7 @@ whether or not a finding was written); red is "task doc removed although a
 finding was delivered".
 **Inject:** recall_agent_builder.go:closeBloodhound
 @alarm-hash: 9535c69ed89f24ca
-**Pulled:** 2026-10-31 — 2026-10-31 — rang again after the ordering fix moved the keep: "task doc removed although a finding was delivered", with every close removing its doc *Earlier —* 2026-10-31 — 2026-10-31 — rang: "task doc removed although a finding was delivered", and keptBehind came back empty, with the keep branch disabled
+**Pulled:** 2026-10-31 — rang again after the ordering fix moved the keep: "task doc removed although a finding was delivered", with every close removing its doc *Earlier —* 2026-10-31 — rang: "task doc removed although a finding was delivered", and keptBehind came back empty, with the keep branch disabled
 ## Test: a no-subscriber close keeps nothing
 **Purpose:** R3733's other branch. A close whose finding has no subscriber writes
 no finding doc, so no delivery will ever retire its task doc; keeping it would
@@ -266,7 +266,7 @@ leak one per dropped consumer. A past-the-list probe found this branch untested
 close keeps it; red is "no-subscriber close left its task doc behind".
 **Inject:** recall_agent_builder.go:closeBloodhound
 @alarm-hash: 9535c69ed89f24ca
-**Pulled:** 2026-10-31 — 2026-10-31 — rang again after the ordering fix: "no-subscriber close left its task doc behind", with removal only on a silent close *Earlier —* 2026-10-31 — 2026-10-31 — rang: "no-subscriber close left its task doc behind" with every non-silent close keeping its doc
+**Pulled:** 2026-10-31 — rang again after the ordering fix: "no-subscriber close left its task doc behind", with removal only on a silent close *Earlier —* 2026-10-31 — rang: "no-subscriber close left its task doc behind" with every non-silent close keeping its doc
 ## Test: listen's finding delivery swaps the kept doc
 **Purpose:** R3734, R3735. The kept doc must be the one behind the finding just
 read, at most one delivery's worth per session, and the caller must be told it
@@ -286,7 +286,7 @@ delivery". A second injection, letting an ambient-only delivery retire too, is
 red as "an ambient delivery removed the kept doc".
 **Inject:** recall_next.go:recallListenPrompt
 @alarm-hash: 7125554362d9c37a
-**Pulled:** 2026-10-31 — 2026-10-31 — rang: "hunt 1's task doc survived the next finding delivery" with the retire skipped; the second injection (an ambient-only delivery retiring too) rang "an ambient delivery removed the kept doc"
+**Pulled:** 2026-10-31 — rang: "hunt 1's task doc survived the next finding delivery" with the retire skipped; the second injection (an ambient-only delivery retiring too) rang "an ambient delivery removed the kept doc"
 
 ## Test: a watermark relay keeps its request doc for the caller
 **Purpose:** R3736. The pool path's equivalent of the task doc is the request
@@ -304,7 +304,7 @@ the request doc is gone.
 delivered".
 **Inject:** recall_watcher_cli.go:relayRawResult
 @alarm-hash: 0b183d3799ffdbf6
-**Pulled:** 2026-10-31 — 2026-10-31 — rang again after the relay began reading the last findings heading: "watermark request doc dropped although a finding was delivered", and keptBehind came back empty, with keep forced false *Earlier —* 2026-10-31 — 2026-10-31 — rang again after the ordering fix: "watermark request doc dropped although a finding was delivered", and keptBehind came back empty, with keep forced false *Earlier —* 2026-10-31 — 2026-10-31 — rang: "watermark request doc dropped although a finding was delivered", and keptBehind came back empty, with the keep branch disabled
+**Pulled:** 2026-10-31 — rang again after the relay began reading the last findings heading: "watermark request doc dropped although a finding was delivered", and keptBehind came back empty, with keep forced false *Earlier —* 2026-10-31 — rang again after the ordering fix: "watermark request doc dropped although a finding was delivered", and keptBehind came back empty, with keep forced false *Earlier —* 2026-10-31 — rang: "watermark request doc dropped although a finding was delivered", and keptBehind came back empty, with the keep branch disabled
 ## Test: the kept doc is recorded before the finding publishes
 **Purpose:** R3733, R3736. Writing the finding doc publishes the event `listen`
 wakes on, so the kept doc must be recorded before that write, or the delivery
@@ -325,7 +325,7 @@ at each site in turn; red is "close recorded the kept doc only after publishing
 the finding" and "relay recorded the kept doc only after publishing the finding".
 **Inject:** recall_agent_builder.go:closeBloodhound, recall_watcher_cli.go:relayRawResult
 @alarm-hash: 71919f34ccb932b2
-**Pulled:** 2026-10-31 — 2026-10-31 — relay half re-pulled after the heading change, rang: "relay recorded the kept doc only after publishing the finding"; the close half rang earlier the same day ("close recorded the kept doc only after publishing the finding") against closeBloodhound, unchanged since *Earlier —* 2026-10-31 — 2026-10-31 — rang at both sites, one injection at a time: "close recorded the kept doc only after publishing the finding" and "relay recorded the kept doc only after publishing the finding", each after its one-second wait with the actor parked
+**Pulled:** 2026-10-31 — relay half re-pulled after the heading change, rang: "relay recorded the kept doc only after publishing the finding"; the close half rang earlier the same day ("close recorded the kept doc only after publishing the finding") against closeBloodhound, unchanged since *Earlier —* 2026-10-31 — rang at both sites, one injection at a time: "close recorded the kept doc only after publishing the finding" and "relay recorded the kept doc only after publishing the finding", each after its one-second wait with the actor parked
 ## Test: a watermark close keeps its seed, and the relay still sends only findings
 **Purpose:** R3737, R3736. The pool secretary's close rewrites the request doc,
 and it cut the seed for every hunt, so a watermark's kept doc held no seed: the
@@ -346,5 +346,5 @@ close cut the seed". A second injection, finding the heading by its first
 occurrence again, is red as "relay sent seed text as findings".
 **Inject:** recall_agent_builder.go:closeCLIHunt, recall_watcher_cli.go:relayRawResult
 @alarm-hash: 8367dad0e7a70eef
-**Pulled:** 2026-10-31 — 2026-10-31 — rang on both injections, one at a time: "watermark close cut the seed" with the cut applied to every id, and "relay sent seed text as findings" with the first-occurrence heading search restored
+**Pulled:** 2026-10-31 — rang on both injections, one at a time: "watermark close cut the seed" with the cut applied to every id, and "relay sent seed text as findings" with the first-occurrence heading search restored
 
