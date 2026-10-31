@@ -823,6 +823,10 @@
 
 ## Feature: Messaging
 **Source:** specs/messaging.md
+- **R3738:** `ark message append (--content T | --content-file F) [--status S] FILE` adds text to the end of an existing message's body after a blank line, never replacing body text. FILE must exist and carry an `@ark-request` or `@ark-response` tag; exactly one of `--content` and `--content-file` (read verbatim, trailing newlines trimmed) is required.
+- **R3739:** `ark message append --status S` sets `@status` and `@status-date` in the same write as the appended text, and the file is rewritten atomically in its own encoding.
+- **R3740:** `ark message new-request`, `new-response` and `append` end, after the file is written, with a confirmation stanza on stdout: a `## ark message <verb>` heading, then `- path:` (the absolute path written), `- status:` (the file's `@status` after the write, with `(was …)` when this write changed it, or `none`), and `- changed:` (what this write did). A run that wrote nothing prints no stanza.
+- **R3741:** The ark-messenger agent and its guide (`hermes-messaging.md`) return the confirmation stanza a writing command printed, verbatim, as the report of that write; a write with no stanza is reported as not done.
 
 ### Tag Block Format
 - **R443:** A tag block is consecutive lines at the top of a file, each matching `@tag: value`
@@ -1063,6 +1067,7 @@
 - **R3087:** `ark tag chunk FILE:TARGET` (a chunk address — `RANGE`, `:"SNIPPET"`, or a decimal chunkID) resolves to a single chunk and lists that chunk's tag union via `Store.AllTagsForChunk`; the only per-chunk tag view
 - **R3088:** `ark tag get FILE -all [TAG ...]` lists every tag in the file (the R3086 union); the optional `[TAG ...]` filter composes, narrowing the union to the named tags
 - **R3089:** (inferred) The index-backed tag-read forms (`-all`, `FILE:TARGET`) proxy to the server when one holds the single-process index, else resolve against a cold-start DB — the standard proxy-or-local dispatch
+- **R3742:** `ark tag set` (and its alias `ark message set-tags`) ends, after the file is written, with the same confirmation stanza headed `## ark tag set`, its `- changed:` line listing each tag set.
 
 ## Feature: Inbox Entry Enrichment
 **Source:** specs/inbox-entry-enrichment.md

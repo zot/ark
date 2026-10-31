@@ -61,6 +61,17 @@ func messageCommand() *ucli.Command {
 				Action: messageNewResponseAction,
 			},
 			{
+				Name:      "append",
+				Usage:     "add text to the end of a message's body, optionally setting its status",
+				ArgsUsage: "FILE",
+				Flags: []ucli.Flag{
+					&ucli.StringFlag{Name: "content", Usage: "text to append (one of --content/--content-file is required)"},
+					&ucli.StringFlag{Name: "content-file", Usage: "read the text to append verbatim from a file (mutually exclusive with --content)"},
+					&ucli.StringFlag{Name: "status", Usage: "also set @status (and @status-date) in the same write"},
+				},
+				Action: messageAppendAction,
+			},
+			{
 				Name:      "set-tags",
 				Usage:     "update or add tags in a file's tag block (alias for tag set)",
 				ArgsUsage: "FILE TAG VALUE [TAG VALUE ...]",
@@ -256,6 +267,8 @@ func messageNewRequestAction(_ context.Context, c *ucli.Command) error {
 	if err := writeAtomicNew(filePath, buf.Bytes()); err != nil {
 		fatal(err)
 	}
+	// R3740: the stanza is printed only once the file is written.
+	fmt.Print(confirmationStanza("ark message new-request", absPath(filePath), "open", "", "created request "+id+" to "+to))
 	fmt.Fprintf(os.Stderr, "hint: when the response arrives, track your progress with @response-handled:\n")
 	fmt.Fprintf(os.Stderr, "  ~/.ark/ark tag set %s response-handled accepted\n", filePath)
 	return nil
@@ -296,7 +309,85 @@ func messageNewResponseAction(_ context.Context, c *ucli.Command) error {
 	if err := writeAtomicNew(filePath, buf.Bytes()); err != nil {
 		fatal(err)
 	}
+	// R3740: the stanza is printed only once the file is written.
+	fmt.Print(confirmationStanza("ark message new-response", absPath(filePath), "accepted", "", "created response to "+request+" for "+to))
 	return nil
+}
+
+// CRC: crc-CLI.md | R3738, R3739
+func messageAppendAction(_ context.Context, c *ucli.Command) error {
+	text, set := resolveContent(c)
+	if !set {
+		fatal(fmt.Errorf("--content or --content-file is required"))
+	}
+	if c.Args().Len() < 1 {
+		fatal(fmt.Errorf("FILE path required"))
+	}
+	stanza, err := appendMessage(c.Args().First(), text, c.String("status"))
+	if err != nil {
+		fatal(err)
+	}
+	fmt.Print(stanza)
+	return nil
+}
+
+// appendMessage adds text to the end of a message's body after a blank line,
+// setting @status and @status-date first when status is given, and returns
+// the confirmation stanza for what it wrote. It only adds: the tag block and
+// every byte of the body stay. A file with no @ark-request/@ark-response tag
+// is refused, so the verb never appends to something that is not a message.
+// CRC: crc-CLI.md | R3738, R3739, R3740
+func appendMessage(path, text, status string) (string, error) {
+	if strings.TrimSpace(text) == "" {
+		return "", fmt.Errorf("nothing to append: the text is empty")
+	}
+	data, enc, err := ark.ReadEditableText(path)
+	if err != nil {
+		return "", err
+	}
+	tb := ark.ParseTagBlock(data)
+	_, isRequest := tb.Get("ark-request")
+	_, isResponse := tb.Get("ark-response")
+	if !isRequest && !isResponse {
+		return "", fmt.Errorf("%s is not a message (no @ark-request or @ark-response tag)", path)
+	}
+	was, _ := tb.Get("status")
+	if status != "" {
+		tb.Set("status", status)
+		tb.Set("status-date", time.Now().Format("2006-01-02"))
+	}
+	out := strings.TrimRight(string(tb.Render()), "\n") + "\n\n" + text + "\n"
+	if err := writeAtomicNew(path, ark.EncodeText([]byte(out), enc)); err != nil {
+		return "", err
+	}
+	now, _ := tb.Get("status")
+	lines := strings.Count(text, "\n") + 1
+	return confirmationStanza("ark message append", absPath(path), now, was,
+		fmt.Sprintf("appended %d lines to the body", lines)), nil
+}
+
+// confirmationStanza is the fixed block a writing message verb prints once
+// its file is written. A messenger returns it verbatim as its report, so the
+// only words it has for a status are the ones the command that set it printed
+// (messaging-fixes Item 2). status is the value after the write; was, when it
+// differs, is the value before.
+// CRC: crc-CLI.md | R3740, R3742
+func confirmationStanza(verb, path, status, was, changed string) string {
+	if status == "" {
+		status = "none"
+	}
+	if was != "" && was != status {
+		status += " (was " + was + ")"
+	}
+	return fmt.Sprintf("## %s\n- path: %s\n- status: %s\n- changed: %s\n", verb, path, status, changed)
+}
+
+// absPath returns path made absolute, or path itself if that fails.
+func absPath(path string) string {
+	if abs, err := filepath.Abs(path); err == nil {
+		return abs
+	}
+	return path
 }
 
 // CRC: crc-CLITree.md, crc-CLI.md | R614, R616

@@ -4807,7 +4807,7 @@ func cmdTagFilesContext(tags []string, filterFiles, excludeFiles []string) {
 	)
 }
 
-// CRC: crc-CLI.md | R607
+// CRC: crc-CLI.md | R607, R3742
 func cmdTagSet(args []string) {
 	if len(args) < 3 || args[0] == "--help" || args[0] == "-h" {
 		fmt.Fprintln(os.Stderr, "usage: ark tag set FILE TAG VALUE [TAG VALUE ...]")
@@ -4832,8 +4832,11 @@ func cmdTagSet(args []string) {
 	}
 
 	tb := ark.ParseTagBlock(data)
+	was, _ := tb.Get("status")
+	var set []string
 	for i := 0; i < len(pairs); i += 2 {
 		tb.Set(pairs[i], pairs[i+1])
+		set = append(set, pairs[i]+": "+pairs[i+1])
 		// R710, R711: auto-set status-date when setting status
 		if pairs[i] == "status" {
 			tb.Set("status-date", time.Now().Format("2006-01-02"))
@@ -4843,6 +4846,9 @@ func cmdTagSet(args []string) {
 	if err := os.WriteFile(filePath, ark.EncodeText(tb.Render(), enc), 0644); err != nil {
 		fatal(err)
 	}
+	// R3742: the stanza is printed only once the file is written.
+	now, _ := tb.Get("status")
+	fmt.Print(confirmationStanza("ark tag set", absPath(filePath), now, was, "set "+strings.Join(set, ", ")))
 
 	// Crank handle: remind about bookmark tags when setting handled tags
 	for i := 0; i < len(pairs); i += 2 {

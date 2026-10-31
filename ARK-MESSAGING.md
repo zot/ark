@@ -69,7 +69,7 @@ project to act without reading the requesting project's code.
 
 The request file is the requester's half-thread. Over time, the
 requester appends clarifications, additional context, or revised
-requirements. The `@status` tag reflects the requester's current
+requirements (`ark message append`). The `@status` tag reflects the requester's current
 state, not a single moment.
 
 ### Responses (joining the conversation)
@@ -105,7 +105,8 @@ What was done. Reference commits, files, or API surfaces.
 ```
 
 Over time, the responder appends progress notes, questions for
-clarification, or delivery details. The file grows; the `@status`
+clarification, or delivery details (`ark message append`, which can set
+`@status` in the same write). The file grows; the `@status`
 tag reflects the current state.
 
 ### Response as acknowledgment

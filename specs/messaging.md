@@ -241,6 +241,53 @@ Output file:
 <stdin body, if provided>
 ```
 
+### append
+
+```
+ark message append (--content "..." | --content-file PATH) [--status STATUS] FILE
+```
+
+Adds text to the end of an existing message's body (Bill, 2026-10-31). A
+message file is a half-thread that grows: each participant appends
+clarifications, progress notes and delivery details to its own file over
+time, and this is the verb that does it. It only adds; nothing in the body
+is replaced, so a message's history cannot be lost to it.
+
+- FILE must exist and carry an `@ark-request` or `@ark-response` tag, so the
+  verb never appends to a file that is not a message.
+- The text comes from `--content`, or verbatim from `--content-file`
+  (trailing newlines trimmed), exactly one of the two. It is added after a
+  blank line, so it starts its own paragraph.
+- `--status` sets `@status` (and `@status-date`) in the same write, so "move
+  this response to completed with this text" is one command.
+- The file is rewritten atomically, in its own encoding.
+
+### The confirmation stanza
+
+`new-request`, `new-response`, `append` and `set-tags` (with `ark tag set`,
+which it aliases) end by printing a fixed block on stdout naming what they
+wrote:
+
+```
+## ark message append
+- path: /home/deck/work/ark/requests/RESP-foo.md
+- status: completed (was accepted)
+- changed: appended 12 lines to the body
+```
+
+- The heading names the verb that ran.
+- `path` is the absolute path written.
+- `status` is the file's `@status` after the write, with `(was …)` when this
+  write changed it; a file with no status says `none`.
+- `changed` says what this write did: created the request or response, the
+  lines appended, or the tags set.
+
+The stanza is printed only after the file is written, so a run that wrote
+nothing has none. A messenger returns it verbatim as its report: it cannot
+claim a status it never set, because the only words it has for one come from
+the command that set it (messaging-fixes, Item 2, after a messenger reported
+"Status: completed" for a response it never wrote, 2026-10-22).
+
 ### set-tags / get-tags / check
 
 These are aliases for `ark tag set`, `ark tag get`, and `ark tag check`.

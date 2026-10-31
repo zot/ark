@@ -1021,6 +1021,7 @@ See: `monitor`, `connections recall context`, [luhmann.md](luhmann.md), [managed
 ```
 ark message new-request   --from P --to P (--issue TEXT | --issue-file PATH) [--content BODY | --content-file PATH] FILE
 ark message new-response  --from P --to P --request ID [--content BODY | --content-file PATH] FILE
+ark message append        (--content BODY | --content-file PATH) [--status S] FILE
 ark message set-tags      FILE TAG VAL [TAG VAL ...]
 ark message get-tags      FILE [TAG ...]
 ark message check         FILE
@@ -1032,7 +1033,10 @@ ark message dm            (--from S | --from-service NAME) --to R [--to R2 ...] 
 |----------------|----------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------|
 | `new-request`  | `--from`, `--to`, `--issue`\|`--issue-file`, `--content`\|`--content-file` (else stdin until lone `.`) | Create FILE (must not exist), set ark-request/from-project/to-project/status=open/status-date=today/issue tags. Issue from `--issue` or verbatim `--issue-file` (one required). Body from `--content`, verbatim `--content-file`, or stdin. `*-file` flags read verbatim (trailing newline trimmed) and are mutually exclusive with their inline twin. |
 | `new-response` | `--from`, `--to`, `--request`, `--content`\|`--content-file` (else stdin)              | Create FILE, set ark-response=ID/status=accepted/status-date=today. Body from `--content`, verbatim `--content-file`, or stdin.                                                                             |
+| `append`       | `--content`\|`--content-file` (one required), `--status`              | Add text to the end of an existing message's body (FILE must carry `@ark-request` or `@ark-response`); `--status` sets status and status-date in the same atomic write. Never replaces body text. |
 | `set-tags`     | none                                                                 | Alias for `tag set`                                                                                                                             |
+
+`new-request`, `new-response`, `append` and `set-tags` end with the confirmation stanza on stdout (`## ark message <verb>` or `## ark tag set`, then `- path:`, `- status:` and `- changed:` lines), printed only after the write; see [messaging.md](messaging.md), "The confirmation stanza".
 | `get-tags`     | `--compact`                                                          | Alias for `tag get` (bullet list default, `--compact` for TSV)                                                                                 |
 | `check`        | none                                                                 | Calls `tag check` with the standard message heading list; prints a well-formed line on success                                                  |
 | `inbox`        | see below                                                            | Server-first; pairs requests/responses by ID                                                                                                    |

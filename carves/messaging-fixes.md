@@ -19,7 +19,7 @@ Opened by Bill, 2026-10-22.
 
 - [x] ~~**Item 1 — the guard explains each denial and gates on the guide.**~~ **LANDED (2026-10-31 — `#149`.)**
       Hook and skill-file edits, no skill. See Item 1.
-- [ ] **Item 2 — a body verb and a confirmation stanza.** **OPEN (#150.)** `/mini-spec`. See Item 2.
+- [x] ~~**Item 2 — a body verb and a confirmation stanza.**~~ **LANDED (2026-10-31 — `#150`.)** `/mini-spec`. See Item 2.
 - [x] ~~**Item 3 — sweep the trajectory for messaging stragglers.**~~ **LANDED (2026-10-31 — `#151`.)** No skill. See Item 3.
 - [ ] **Item 4 — delegate messaging to Luhmann's pool when it is running.** **OPEN, not queued.**
       Design not settled. See Item 4.

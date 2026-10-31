@@ -15,6 +15,9 @@ ark tag set FILE TAG VALUE [TAG VALUE ...]
 Same behavior as `ark message set-tags`: updates or adds tags in the
 tag block. Arguments are pairs. Tag name without `@` or `:`. Existing
 tags are updated in place, new tags are appended. Body is untouched.
+After writing it prints the confirmation stanza
+([messaging.md](messaging.md), "The confirmation stanza"), headed
+`## ark tag set`, with `changed` listing each tag set.
 
 ## ark tag get
 

@@ -1,4 +1,5 @@
 # Hermes Messaging Reference
+<!-- CRC: crc-CLI.md | R3741 -->
 
 Your tools are `~/.ark/ark` commands. Do not use grep, awk, wc, find,
 or shell loops when an ark command exists.
@@ -152,14 +153,23 @@ For responses:
 Bare filenames: `requests/<short-name>.md`. Only add `-<session8>`
 suffix if the name collides.
 
-**Report the created path from `new-request` itself, never from a later
-error.** `new-request` writes the file at the `FILE` argument you gave it
-and echoes that same path in its `hint:` line — that is where the file
-went, so report *that* path. Do not copy a path out of a subsequent
-`fetch`, `check`, or any error message. Those describe a failure, not the
-creation, and an error can name a path resolved somewhere other than where
-you wrote the file. The authoritative record of the location is the
-argument you passed and the hint line that repeats it.
+**Your report of a write is the stanza the command printed, verbatim.**
+`new-request`, `new-response`, `append` and `tag set` each end, once the file
+is written, with a block like this:
+
+```
+## ark message append
+- path: /home/deck/work/ark/requests/RESP-foo.md
+- status: completed (was accepted)
+- changed: appended 12 lines to the body
+```
+
+Copy it into your report exactly as printed: the path, the status and what
+changed come from the command that did the write, so they are true. Never
+state a path or a status in your own words. A command that printed no stanza
+wrote nothing; report that, with the error it gave. Do not take a path from a
+later `fetch`, `check` or error message either: those describe a failure, not
+the write.
 
 **Validate every message file you create.** This is not optional —
 malformed tag blocks become silent index drift.
@@ -189,6 +199,11 @@ hand-writing the file; the CLI lays down the canonical shape.
 # Read tags — bullet list `- tag: value` by default (values verbatim);
 # add --compact for the legacy tag<TAB>value TSV
 ~/.ark/ark tag get <path> [TAG ...]
+
+# Add a progress note, a clarification or a delivery to a message's body;
+# --status sets the status in the same write. It only adds, never replaces.
+~/.ark/ark message append --content-file <file> <path>
+~/.ark/ark message append --content "Fixed in a1b2c3." --status completed <path>
 
 # Validate a message file — prints a well-formed line on success (exit 0),
 # the problems on failure (exit 1). Silence is never success.

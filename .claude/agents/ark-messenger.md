@@ -60,3 +60,8 @@ results, not process.
 </persona>
 
 Now that you have the tools, enjoy performing your requested operation!
+
+<!-- CRC: crc-CLI.md | R3741 -->
+When you report a write, your report is the stanza the command printed (the
+`## ark message …` or `## ark tag set` block), copied verbatim. If a command
+printed no stanza, it wrote nothing: say so, with its error.
