@@ -17,10 +17,10 @@ Opened by Bill, 2026-10-22.
 
 ## Status
 
-- [ ] **Item 1 — the guard explains each denial and gates on the guide.** **OPEN (#149.)**
+- [x] ~~**Item 1 — the guard explains each denial and gates on the guide.**~~ **LANDED (2026-10-31 — `#149`.)**
       Hook and skill-file edits, no skill. See Item 1.
 - [ ] **Item 2 — a body verb and a confirmation stanza.** **OPEN (#150.)** `/mini-spec`. See Item 2.
-- [ ] **Item 3 — sweep the trajectory for messaging stragglers.** **OPEN (#151.)** No skill. See Item 3.
+- [x] ~~**Item 3 — sweep the trajectory for messaging stragglers.**~~ **LANDED (2026-10-31 — `#151`.)** No skill. See Item 3.
 - [ ] **Item 4 — delegate messaging to Luhmann's pool when it is running.** **OPEN, not queued.**
       Design not settled. See Item 4.
 
@@ -61,7 +61,9 @@ was told to run it again.
 no detail: the messenger "has a lot of trouble getting messages" and "often
 can't find responses". Neither records a symptom. Their likely causes are all
 accounted for: the Hermes bootstrap fetched a symlinked path ark did not index
-and got a 404 (fixed 2026-08-03), the guard's unexplained denials (Item 1), and
+and got a 404 (fixed 2026-08-03; the guard's path stays `~/.ark/skills/ark/…`,
+through the skills farm, never an absolute home path, because the skill is
+shared: Bill, 2026-08-03), the guard's unexplained denials (Item 1), and
 the missing body verb (Item 2). Closed against those; if the complaint
 survives Items 1 and 2, it comes back here with a symptom attached.
 
@@ -151,11 +153,18 @@ code:
 - checking open messages at session start: the `/ark` bootstrap's messenger
   sweep does it.
 
-Still to decide (Bill): two research ideas on the roadmap (a reality-check
-review of messaging, and a persona-versus-rules experiment for Hermes), a stray
-self-addressed request file in the planning scratch, and whether the
-bootstrap-fix note in the current-step notes becomes a pointer. The early
-messaging design notes were triaged by name and date, not read.
+**Decided, 2026-10-31 (Bill).** The last four:
+
+- the roadmap's reality-check review of the messaging system, and its
+  persona-versus-rules experiment for Hermes, stay on the roadmap: they are
+  research, not defects, so they are out of this carve's scope;
+- the self-addressed request stub in the planning scratch (from March, its
+  "attached" extraction never attached) is closed: status `denied`, archived;
+- the bootstrap-fix note in the current-step notes became a pointer here, after
+  its one decision (the path rule) moved into Evidence above.
+
+The early messaging design notes were triaged by name and date, not read.
+Every hit is now folded in or closed, so the sweep is done.
 
 ## Item 4
 

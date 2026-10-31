@@ -240,6 +240,29 @@ in inbox summaries (e.g., "response is completed but request has no
 ~/.ark/ark stale                           # files needing re-index
 ```
 
+## When the guard says no
+
+A guard checks every call you make. Until you have run your guide fetch, it
+allows nothing else, and its refusal names the command to run. After that it
+allows `~/.ark/ark` commands and Read under `requests/`, and each refusal says
+why. The cases, in the guard's own words:
+
+- a bare `ark` is not ark (on Linux it is KDE's archiver). Use ~/.ark/ark.
+- start the command with ~/.ark/ark itself: no cd, no && chain, no variable
+  prefix. Pass absolute paths instead of changing directory.
+- to read a message file use `~/.ark/ark fetch --wrap knowledge <path>` (Read
+  on requests/ is allowed too). To list messages use `~/.ark/ark message inbox`.
+- you never need to read a file you were handed for a message body: pass its
+  path to --content-file (or --issue-file) and the CLI reads it byte for byte.
+- searching code or files is not your job here. Report back to the caller what
+  you could not check.
+- you never write files. Create messages with `~/.ark/ark message new-request`
+  / `new-response`, and pass a body file with --content-file.
+
+A refusal is about your command, never about the world: it does not mean the
+server is down or a file is missing. Fix the command, or report back what you
+could not do. Never report a result you did not see.
+
 ## Guidelines
 
 - **Always use `--wrap` when retrieving content**
