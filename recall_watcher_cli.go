@@ -498,7 +498,7 @@ func (w *RecallWatcher) onBloodhoundCLIReturn(path string) {
 // COLON, so the waiting CLI's subscription wakes), and drops the request doc.
 // The mirror of BloodhoundCLIAddDone's curated write, but with no Luhmann in the
 // loop. Best-effort: a nil db (unit tests) is a no-op.
-// CRC: crc-RecallWatcher.md | Seq: seq-bloodhound-cli.md#1.4.3 | R3039, R3040
+// CRC: crc-RecallWatcher.md | Seq: seq-bloodhound-cli.md#1.4.3 | R3040, R3736
 // rawDestination decides where a raw hunt's findings are delivered and renders
 // the doc body for that destination — the one place the two origins diverge.
 // An empty path means "deliver nowhere"; the caller still drops the request doc
@@ -533,13 +533,22 @@ func (w *RecallWatcher) relayRawResult(path string, req *cliRequest) error {
 	// Relay only the ## Raw findings body; an absent section (shouldn't happen —
 	// the secretary always writes it) yields a "(no findings)" body.
 	findings := "(no findings)\n"
-	if i := strings.Index(string(data), "## Raw findings"); i >= 0 {
-		if body := strings.TrimSpace(string(data)[i+len("## Raw findings"):]); body != "" {
+	// R3737: the last line-start heading, since a watermark's doc keeps its seed
+	// above the findings and a seed chunk may quote the heading.
+	if i := strings.LastIndex(string(data), "\n## Raw findings"); i >= 0 {
+		if body := strings.TrimSpace(string(data)[i+len("\n## Raw findings"):]); body != "" {
 			findings = body + "\n"
 		}
 	}
 
 	outPath, body := w.rawDestination(id, req, findings)
+	// R3736: a watermark's finding keeps its request doc (seed and crank handle)
+	// for the caller until its next finding delivery. Recorded before the write
+	// publishes the finding, so a listen woken by it already finds the doc.
+	keep := outPath != "" && req != nil && req.origin != "" && w.builder != nil
+	if keep {
+		w.builder.keepForCaller(outPath, path)
+	}
 	if outPath != "" {
 		if err := SyncVoid(w.db, func(db *DB) error {
 			_, e := db.AddTmpFile(outPath, "markdown", []byte(body))
@@ -548,7 +557,10 @@ func (w *RecallWatcher) relayRawResult(path string, req *cliRequest) error {
 			return err
 		}
 	}
-	// The request doc has served its purpose; drop it (mirrors BloodhoundCLIAddDone).
+	if keep {
+		return nil
+	}
+	// Otherwise it has served its purpose; drop it (mirrors BloodhoundCLIAddDone).
 	_ = SyncVoid(w.db, func(db *DB) error {
 		return db.RemoveTmpFile(path)
 	})

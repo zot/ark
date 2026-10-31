@@ -97,7 +97,8 @@ with `cliRequest{origin: "sess-A", bid: 3, clue: …}` and once with a zero
 `@ark-bloodhound-result: sess-A` and `## Finding: <clue>`, carrying the raw
 findings; no CLI result doc written. Origin empty → the CLI result doc at
 `bloodhoundCLIResultPath(id)` tagged `@ark-bloodhound-cli-result: <id>`,
-unchanged from before. Both branches drop the request doc.
+unchanged from before. The CLI branch drops the request doc; the watermark
+branch keeps it for the caller (R3736, next tests).
 **Refs:** crc-RecallWatcher.md
 
 ## Test: relayRawResult with no subscriber writes nothing but still cleans up
@@ -209,6 +210,7 @@ gone (no bloodhound-result sub at dispatch).
 route=…` line per case, naming that case's route.
 **Refs:** crc-RecallWatcher.md
 **Code:** bloodhound_watermark_pool_test.go
+**Alarm:** 3
 **Fire alarm:** drop the route line on the pool branch's success, the shape the
 silence had before; the `pool` case fails naming the missing line
 **Inject:** recall_watcher.go:dispatchBloodhound
@@ -224,8 +226,125 @@ watermark, then one with a watermark.
 session, the clue, and "no listener", no `B=`, and no hunt counter allocated.
 **Refs:** crc-RecallWatcher.md, seq-recall-watcher.md
 **Code:** bloodhound_watermark_pool_test.go
+**Alarm:** 4
 **Fire alarm:** restore the combined early return ahead of the log call, so a
 session with neither sub returns before looking; red reports the watermark not
 logged
 **Inject:** recall_watcher.go:OnAppend
 **Pulled:** 2026-10-26 — rang: the restored combined return fails "unheard watermark not logged with session and clue"
+
+## Test: a close that wrote a finding keeps its task doc
+**Purpose:** R3733. The seed lives only in the task doc, so a close that
+delivers a finding must leave it for the caller, and a close that delivers
+nothing must not leave an orphan.
+**Input:** a builder over a live DB with a finding subscriber; hunt 1 opened,
+given a `-loc` finding, closed; hunt 2 opened and closed with no finding; hunt 3,
+for a session with no subscriber, given a finding and closed.
+**Expected:** hunt 1's task doc still exists and is recorded behind its finding
+doc; hunt 2's task doc is gone and nothing is recorded for it; hunt 3's task doc
+is gone, since a finding nobody receives is never delivered.
+**Refs:** crc-RecallAgentBuilder.md, seq-recall-agent.md
+**Code:** bloodhound_watermark_pool_test.go
+**Alarm:** 5
+**Fire alarm:** restore the unconditional removal at close (remove the task doc
+whether or not a finding was written); red is "task doc removed although a
+finding was delivered".
+**Inject:** recall_agent_builder.go:closeBloodhound
+@alarm-hash: 9535c69ed89f24ca
+**Pulled:** 2026-10-31 — 2026-10-31 — rang again after the ordering fix moved the keep: "task doc removed although a finding was delivered", with every close removing its doc *Earlier —* 2026-10-31 — 2026-10-31 — rang: "task doc removed although a finding was delivered", and keptBehind came back empty, with the keep branch disabled
+## Test: a no-subscriber close keeps nothing
+**Purpose:** R3733's other branch. A close whose finding has no subscriber writes
+no finding doc, so no delivery will ever retire its task doc; keeping it would
+leak one per dropped consumer. A past-the-list probe found this branch untested
+(2026-10-31). Covered by the hunt-3 case of the test above.
+**Input:** as above, hunt 3.
+**Expected:** hunt 3's task doc is gone.
+**Refs:** crc-RecallAgentBuilder.md
+**Code:** bloodhound_watermark_pool_test.go
+**Alarm:** 6
+**Fire alarm:** remove the task doc only on a silent close, so a no-subscriber
+close keeps it; red is "no-subscriber close left its task doc behind".
+**Inject:** recall_agent_builder.go:closeBloodhound
+@alarm-hash: 9535c69ed89f24ca
+**Pulled:** 2026-10-31 — 2026-10-31 — rang again after the ordering fix: "no-subscriber close left its task doc behind", with removal only on a silent close *Earlier —* 2026-10-31 — 2026-10-31 — rang: "no-subscriber close left its task doc behind" with every non-silent close keeping its doc
+## Test: listen's finding delivery swaps the kept doc
+**Purpose:** R3734, R3735. The kept doc must be the one behind the finding just
+read, at most one delivery's worth per session, and the caller must be told it
+exists; an ambient recollection must not sweep it away.
+**Input:** two hunts closed with findings for one session; `recallListenPrompt`
+called with hunt 1's finding event, then hunt 2's, then an ambient-only event.
+**Expected:** after the first delivery hunt 1's task doc exists and the prompt
+names it with `~/.ark/ark fetch` and the `ark chunks` chase; after the second,
+hunt 1's doc is gone, hunt 2's exists and is named; after the ambient delivery,
+hunt 2's doc still exists and no pointer line is printed.
+**Refs:** crc-RecallAgentBuilder.md, seq-recall-agent.md
+**Code:** bloodhound_watermark_pool_test.go
+**Alarm:** 7
+**Fire alarm:** skip removing the previous delivery's docs in
+`recallListenPrompt`; red is "hunt 1's task doc survived the next finding
+delivery". A second injection, letting an ambient-only delivery retire too, is
+red as "an ambient delivery removed the kept doc".
+**Inject:** recall_next.go:recallListenPrompt
+@alarm-hash: 7125554362d9c37a
+**Pulled:** 2026-10-31 — 2026-10-31 — rang: "hunt 1's task doc survived the next finding delivery" with the retire skipped; the second injection (an ambient-only delivery retiring too) rang "an ambient delivery removed the kept doc"
+
+## Test: a watermark relay keeps its request doc for the caller
+**Purpose:** R3736. The pool path's equivalent of the task doc is the request
+doc, and it must follow the same rule, while a CLI-origin request is untouched.
+**Input:** a watermark-origin relay with a subscriber and a builder; the same
+with no subscriber; a CLI-origin relay.
+**Expected:** with a subscriber the request doc still exists and is recorded
+behind the session's finding doc; with no subscriber, and for the CLI origin,
+the request doc is gone.
+**Refs:** crc-RecallWatcher.md, seq-bloodhound-cli.md
+**Code:** bloodhound_watermark_pool_test.go
+**Alarm:** 8
+**Fire alarm:** drop the request doc unconditionally at the end of
+`relayRawResult`; red is "watermark request doc dropped although a finding was
+delivered".
+**Inject:** recall_watcher_cli.go:relayRawResult
+@alarm-hash: 0b183d3799ffdbf6
+**Pulled:** 2026-10-31 — 2026-10-31 — rang again after the relay began reading the last findings heading: "watermark request doc dropped although a finding was delivered", and keptBehind came back empty, with keep forced false *Earlier —* 2026-10-31 — 2026-10-31 — rang again after the ordering fix: "watermark request doc dropped although a finding was delivered", and keptBehind came back empty, with keep forced false *Earlier —* 2026-10-31 — 2026-10-31 — rang: "watermark request doc dropped although a finding was delivered", and keptBehind came back empty, with the keep branch disabled
+## Test: the kept doc is recorded before the finding publishes
+**Purpose:** R3733, R3736. Writing the finding doc publishes the event `listen`
+wakes on, so the kept doc must be recorded before that write, or the delivery
+swap runs first and finds nothing behind the finding. Found live 2026-10-31: a
+pool-served hunt's finding arrived with no pointer line while its request doc
+was kept. The other tests here call `recallListenPrompt` after the close has
+returned, so they cannot see order.
+**Input:** a builder over a live DB with a finding subscriber; the DB actor
+parked by a blocking closure, so the finding write cannot run; then a session
+close of a hunt with a finding, and separately a watermark-origin pool relay.
+**Expected:** while the actor is parked, the kept doc is already recorded behind
+the finding doc's path, for both the close and the relay.
+**Refs:** crc-RecallAgentBuilder.md, crc-RecallWatcher.md
+**Code:** bloodhound_watermark_pool_test.go
+**Alarm:** 9
+**Fire alarm:** record the kept doc after the finding write instead of before it,
+at each site in turn; red is "close recorded the kept doc only after publishing
+the finding" and "relay recorded the kept doc only after publishing the finding".
+**Inject:** recall_agent_builder.go:closeBloodhound, recall_watcher_cli.go:relayRawResult
+@alarm-hash: 71919f34ccb932b2
+**Pulled:** 2026-10-31 — 2026-10-31 — relay half re-pulled after the heading change, rang: "relay recorded the kept doc only after publishing the finding"; the close half rang earlier the same day ("close recorded the kept doc only after publishing the finding") against closeBloodhound, unchanged since *Earlier —* 2026-10-31 — 2026-10-31 — rang at both sites, one injection at a time: "close recorded the kept doc only after publishing the finding" and "relay recorded the kept doc only after publishing the finding", each after its one-second wait with the actor parked
+## Test: a watermark close keeps its seed, and the relay still sends only findings
+**Purpose:** R3737, R3736. The pool secretary's close rewrites the request doc,
+and it cut the seed for every hunt, so a watermark's kept doc held no seed: the
+feature delivered nothing on the pool path. Found in the first live test,
+2026-10-31. Keeping the seed puts corpus text above the findings, so the relay
+must take the findings from the last line-start heading, not the first.
+**Input:** a `wm-` request doc whose Recall seed holds a `.jsonl` line and a line
+quoting the `## Raw findings` heading; one finding; `closeCLIHunt`, then a
+watermark-origin `relayRawResult` with a subscriber.
+**Expected:** after the close the doc still has its Recall seed and ends with the
+raw findings; the finding doc carries the finding and none of the seed text; the
+request doc is kept.
+**Refs:** crc-RecallAgentBuilder.md, crc-RecallWatcher.md, seq-bloodhound-cli.md
+**Code:** bloodhound_watermark_pool_test.go
+**Alarm:** 10
+**Fire alarm:** cut the seed for every id, watermark or not; red is "watermark
+close cut the seed". A second injection, finding the heading by its first
+occurrence again, is red as "relay sent seed text as findings".
+**Inject:** recall_agent_builder.go:closeCLIHunt, recall_watcher_cli.go:relayRawResult
+@alarm-hash: 8367dad0e7a70eef
+**Pulled:** 2026-10-31 — 2026-10-31 — rang on both injections, one at a time: "watermark close cut the seed" with the cut applied to every id, and "relay sent seed text as findings" with the first-occurrence heading search restored
+

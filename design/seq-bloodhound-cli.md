@@ -1,5 +1,5 @@
 # Sequence: Bloodhound CLI hunt (tag baton)
-**Requirements:** R3010, R3011, R3020, R3021, R3022, R3023, R3024, R3025, R3027, R3028, R3030, R3031, R3038, R3039, R3040, R3041, R3042
+**Requirements:** R3010, R3011, R3020-3025, R3027, R3028, R3030, R3031, R3038-3042, R3736, R3737
 
 The external-CLI directed hunt. The request doc's tag is a routing baton
 rewritten at each hop (the Fixer pattern): CLI → watcher → pool secretary →
@@ -40,7 +40,8 @@ add`, LuhmannCLI).
               nextQueue → 1.5                                             (R3024, R3025)
      1.4.3  raw (curate:false, R3038): relayRawResult — write result doc
               from ## Raw findings, tag @ark-bloodhound-cli-result:<id>,
-              drop request doc; skip Luhmann → 1.6                        (R3039, R3040)
+              drop request doc (watermark origin: keep it for the caller,
+              R3736); skip Luhmann → 1.6                                 (R3736, R3040)
 
 1.5  Luhmann drains it: `ark luhmann next`  (curated only)               (R3010, R3011)
      1.5.1  refine the raw results (strong-parent discernment)            (R3025)

@@ -2,7 +2,7 @@
 name: bloodhound
 description: "Turn on the warm search bloodhound for this session — subscribe to findings, and optionally spawn a per-session secretary — and the craft of directing a hunt: the <BLOODHOUND>…</BLOODHOUND> watermark, its file-scope attributes, the want-words, and how to read a finding. Load when the user types /bloodhound, asks to turn on directed search, or wants to emit a watermark; the watermark is inert without this skill's subscription. CLI searching you run yourself is /ark-search. Requires /ark."
 ---
-<!-- CRC: crc-RecallAgent.md, crc-RecallAgentBuilder.md | R2890, R2950, R3279, R3296, R3303, R3312 -->
+<!-- CRC: crc-RecallAgent.md, crc-RecallAgentBuilder.md | R2890, R2950, R3279, R3296, R3303, R3312, R3735 -->
 
 # Turn on the bloodhound (directed search — level 3)
 
@@ -324,6 +324,18 @@ project, a directory, or a class of document and nothing from it came back, the
 exists. A hunt that names a place and returns nothing from that place is thin by
 construction, however plausible its contents look. Reporting "we have little on
 X" from such a hunt is a claim about your watermark, not about the corpus.
+
+**The seed is yours to read, and a chat in it can be the lead.** A finding is
+the secretary's curation; the hunt's `## Recall seed` is what it started from,
+and the secretary drops what it judged off the clue. `listen` names the hunt's
+task doc under each finding, kept until your next finding arrives:
+`~/.ark/ark fetch <that path> | grep jsonl` lists the seed's chat hits without
+pulling the whole doc into your context. A `.jsonl` hit is a past session. When
+one looks like the thread you are chasing, open its neighbourhood with
+`~/.ark/ark chunks <path:range> --before 3 --after 3` rather than starting a
+fresh search: the conversation around a hit is usually the answer, and the
+secretary only runs a chat pass when the clue asked for one. Skip it when the
+finding already answers.
 
 **Chasing a finding yourself is a different skill.** Once a finding lands and
 you want to open what it pointed at, widen around it, or run a known-item

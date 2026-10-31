@@ -41,6 +41,13 @@ type RecallAgentBuilder struct {
 	bloodhounds     map[string]*recallResultDoc // open finding-doc builders
 	bloodhoundClues map[string]string           // cookie -> originating clue
 
+	// R3733-R3735: docs kept for the caller once a finding delivers, so it can
+	// read the hunt's seed. keptBehind maps a finding doc's path to the task or
+	// request doc behind it; kept holds what each session's last finding delivery
+	// kept. Guarded by mu; allocated on first write.
+	keptBehind map[string]string
+	kept       map[string][]string
+
 	// CLI-bloodhound (external-CLI directed hunt) in-flight state, both keyed by
 	// the request <id> (the bare cookie the watcher put in the enhanced task doc).
 	// Two accumulators for two stages: cliHunts is the pool secretary's raw
@@ -1119,11 +1126,49 @@ func (b *RecallAgentBuilder) FindingItem(cookie, loc, answer, note string) error
 	return nil
 }
 
+// keepForCaller records docPath as the task or request doc behind findingPath,
+// kept until the caller's next finding delivery retires it (swapKept).
+// CRC: crc-RecallAgentBuilder.md | R3733, R3736
+func (b *RecallAgentBuilder) keepForCaller(findingPath, docPath string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.keptBehind == nil {
+		b.keptBehind = make(map[string]string)
+	}
+	b.keptBehind[findingPath] = docPath
+}
+
+// swapKept is a finding delivery's bookkeeping: it returns the docs the
+// session's previous delivery kept, for the caller to remove, and the docs
+// behind the findings delivered now, which become the session's kept set.
+// CRC: crc-RecallAgentBuilder.md | R3734
+func (b *RecallAgentBuilder) swapKept(session string, findingPaths []string) (retire, keep []string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for _, f := range findingPaths {
+		if doc, ok := b.keptBehind[f]; ok {
+			keep = append(keep, doc)
+			delete(b.keptBehind, f)
+		}
+	}
+	retire = b.kept[session]
+	if len(keep) == 0 {
+		delete(b.kept, session)
+		return retire, nil
+	}
+	if b.kept == nil {
+		b.kept = make(map[string][]string)
+	}
+	b.kept[session] = keep
+	return retire, keep
+}
+
 // closeBloodhound finalizes a directed search: writes the finding doc into
 // ARK-BLOODHOUND (stamping the ## Finding: header from the retained clue) iff
-// any finding was added, removes the task doc, and logs. The clue is collapsed
-// to one line for the header so the assistant correlates verbatim.
-// CRC: crc-RecallAgentBuilder.md | R2945, R2946
+// any finding was added, keeps the task doc for the caller when it did and
+// removes it otherwise, and logs. The clue is collapsed to one line for the
+// header so the assistant correlates verbatim.
+// CRC: crc-RecallAgentBuilder.md | R2946, R3733
 func (b *RecallAgentBuilder) closeBloodhound(cookie, session string, bid uint64, nonce uint32) error {
 	b.mu.Lock()
 	doc := b.bloodhounds[cookie]
@@ -1142,6 +1187,9 @@ func (b *RecallAgentBuilder) closeBloodhound(cookie, session string, bid uint64,
 		} else {
 			body := []byte(bloodhoundFindingHeader(session, clue) + doc.buf.String())
 			path := bloodhoundFindingPath(session, bid)
+			// R3733: record the kept doc before the write publishes the finding,
+			// so a listen woken by it already finds the doc behind it.
+			b.keepForCaller(path, bloodhoundTaskPath(session, bid))
 			if err := SyncVoid(b.db, func(db *DB) error {
 				_, e := db.AddTmpFile(path, "markdown", body)
 				return e
@@ -1152,11 +1200,14 @@ func (b *RecallAgentBuilder) closeBloodhound(cookie, session string, bid uint64,
 			outcome = "result-emitted"
 		}
 	}
-	// Remove the task doc — no orphan sweep (bloodhound tasks don't pile the
-	// way curation docs do).
-	_ = SyncVoid(b.db, func(db *DB) error {
-		return db.RemoveTmpFile(bloodhoundTaskPath(session, bid))
-	})
+	// R3733: a delivered finding kept its task doc for the caller (above), and
+	// listen retires it at the next finding delivery; with nothing delivered,
+	// nothing will ever read it, so it goes now.
+	if outcome != "result-emitted" {
+		_ = SyncVoid(b.db, func(db *DB) error {
+			return db.RemoveTmpFile(bloodhoundTaskPath(session, bid))
+		})
+	}
 
 	in, out := b.lookupSubagentTokens(nonce)
 	contextTokens, measured := b.ContextTokens(nonce) // R3307: keep the ok
@@ -1220,8 +1271,9 @@ func (b *RecallAgentBuilder) openCLIHunt(id string) *recallResultDoc {
 // writes no finding-<S>-<B> doc and removes nothing — the request doc IS the
 // return, and Luhmann reads it next. The secretary-facing seed + crank handle
 // are dropped (cut at `## Recall seed`) so Luhmann's inlined view is just the
-// query + raw findings.
-// CRC: crc-RecallAgentBuilder.md | Seq: seq-bloodhound-cli.md#1.3.2 | R3025, R3031
+// query + raw findings, except for a watermark hunt, which Luhmann never
+// curates and whose doc is kept for the caller with its seed (R3737).
+// CRC: crc-RecallAgentBuilder.md | Seq: seq-bloodhound-cli.md#1.3.2 | R3025, R3031, R3737
 func (b *RecallAgentBuilder) closeCLIHunt(id string, nonce uint32) error {
 	b.mu.Lock()
 	doc := b.cliHunts[id]
@@ -1237,7 +1289,7 @@ func (b *RecallAgentBuilder) closeCLIHunt(id string, nonce uint32) error {
 	// Keep the query context (## Search task + payload), drop the secretary's
 	// seed + crank handle so Luhmann curates against a clean doc.
 	query := stripLeadingTag(string(data))
-	if i := strings.Index(query, "## Recall seed"); i >= 0 {
+	if i := strings.Index(query, "## Recall seed"); i >= 0 && !strings.HasPrefix(id, watermarkHuntPrefix) {
 		query = strings.TrimRight(query[:i], "\n")
 	}
 	findings := "(no findings)\n"

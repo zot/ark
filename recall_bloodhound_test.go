@@ -242,8 +242,9 @@ func TestBloodhoundRoundTrip(t *testing.T) {
 			t.Errorf("finding doc missing %q in:\n%s", want, out)
 		}
 	}
-	if _, err := db.TmpContent(bloodhoundTaskPath(sess, 1)); err == nil {
-		t.Errorf("task doc should be removed after close")
+	// R3733: a close that delivered a finding keeps its task doc for the caller.
+	if _, err := db.TmpContent(bloodhoundTaskPath(sess, 1)); err != nil {
+		t.Errorf("task doc should be kept after a close that wrote a finding: %v", err)
 	}
 
 	// Silent close: a fresh task with no findings writes no finding doc.

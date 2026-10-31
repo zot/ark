@@ -470,7 +470,7 @@ const (
 // then what to do with it and the instruction to listen again. When a
 // result references a chat-JSONL chunk (a Surface/Recommend path ending
 // in `.jsonl`), it adds external-tag guidance (R2871).
-// CRC: crc-RecallAgentBuilder.md | R2865, R2871
+// CRC: crc-RecallAgentBuilder.md | R2865, R2871, R3734, R3735
 func (b *RecallAgentBuilder) recallListenPrompt(session string, events []Event) string {
 	var sb strings.Builder
 	for i, ev := range events {
@@ -501,18 +501,27 @@ func (b *RecallAgentBuilder) recallListenPrompt(session string, events []Event) 
 	// watermark, not ambient recall; Surface guidance belongs to recollections,
 	// and the reject-a-tag step to any doc carrying a `## Recommend:` item —
 	// a pool-served finding can carry those too (R3283).
-	finding, ambient := false, false
+	var findings []string
+	ambient := false
 	for _, ev := range events {
 		switch ev.Tag {
 		case bloodhoundResultTag:
-			finding = true
+			findings = append(findings, ev.Path)
 		case recallResultTag:
 			ambient = true
 		}
 	}
+	finding := len(findings) > 0
+	var keep []string
+	if finding {
+		keep = b.retireAndKeep(session, findings)
+	}
 	sb.WriteString("\n\n---\n")
 	if finding {
 		sb.WriteString("A `## Finding:` is the answer to a `<BLOODHOUND>` you emitted, headed by your clue. Fold it into your reasoning; show the user only what helps them. ")
+	}
+	for _, doc := range keep {
+		fmt.Fprintf(&sb, "The hunt's seed and task doc are kept until your next finding: `~/.ark/ark fetch %s` (pipe it through grep for what you want); a `.jsonl` hit in its seed is a past session, and if it looks like your thread, `~/.ark/ark chunks <path:range> --before 3 --after 3` opens its neighbourhood. ", doc)
 	}
 	if ambient {
 		sb.WriteString("This is ambient recall — an automatic hunt the watcher ran on this conversation's behalf, not the answer to a watermark of yours: material from the corpus related to the current conversation. " +
@@ -525,6 +534,22 @@ func (b *RecallAgentBuilder) recallListenPrompt(session string, events []Event) 
 	}
 	sb.WriteString("Then run `~/.ark/ark connections recall listen` again to keep receiving.\n")
 	return sb.String()
+}
+
+// retireAndKeep runs a finding delivery's swap (swapKept): it removes the docs
+// the session's previous delivery kept and returns the ones kept now.
+// CRC: crc-RecallAgentBuilder.md | R3734
+func (b *RecallAgentBuilder) retireAndKeep(session string, findings []string) []string {
+	retire, keep := b.swapKept(session, findings)
+	if len(retire) > 0 {
+		_ = SyncVoid(b.db, func(db *DB) error {
+			for _, doc := range retire {
+				_ = db.RemoveTmpFile(doc)
+			}
+			return nil
+		})
+	}
+	return keep
 }
 
 // injectConversation prepends up to [recall].context_turns trailing turns

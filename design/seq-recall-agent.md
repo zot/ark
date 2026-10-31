@@ -1,6 +1,6 @@
 # Sequence: Recall agent — daemon loop: curate → agent → result → assistant
 
-**Requirements:** R2747, R2748, R2750, R2755, R2757, R2758, R2759, R2760, R2761, R2762, R2763, R2877, R2765, R2766, R2769, R2771, R2772, R2774, R2890, R2855, R2857, R2858, R2860, R2899, R2900, R2901, R2902, R2903
+**Requirements:** R2747, R2748, R2750, R2755, R2757-2763, R2765, R2766, R2769, R2771, R2772, R2774, R2855, R2857, R2858, R2860, R2877, R2890, R2899-2903, R3733, R3734
 
 Picks up where `seq-recall-watcher.md` leaves off — after the
 watcher writes `tmp://ARK-RECALL/curation-<session>-<fire>` and the
@@ -280,6 +280,9 @@ returns findings on it (distinct from recall's `@ark-recall-result`).
 - close (R2945, R2946): `close <S>-b<B> --nonce <N>` writes
   `tmp://ARK-BLOODHOUND/finding-<S>-<B>` (tag `@ark-bloodhound-result=<S>`)
   with a `## Finding: <clue>` header stamped from the retained clue,
-  removes the task doc, and appends the monitor record. The assistant's
-  existing `listen` (Flow 5) drains it, recognizes `## Finding:`, and
-  folds the digest into its own reasoning.
+  keeps the task doc behind it for the caller (removes it when no
+  finding was written, R3733), and appends the monitor record. The
+  assistant's existing `listen` (Flow 5) drains it, recognizes
+  `## Finding:`, folds the digest into its own reasoning, and on that
+  delivery the docs kept by the previous finding delivery are removed
+  and this one's is named with its `ark fetch` command (R3734).

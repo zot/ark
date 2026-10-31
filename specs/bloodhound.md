@@ -347,8 +347,9 @@ ark connections recall close <B> --nonce <N>
   own-session candidates).
 - `close <cookie>` writes `tmp://ARK-BLOODHOUND/finding-<S>-<B>` tagged
   `@ark-bloodhound-result: <S>` iff any finding was added (else silent-close),
-  removes the `tmp://ARK-BLOODHOUND/task-<S>-<B>` doc, and appends a monitoring
-  record — the same close machinery curation uses. The bloodhound's own tmp://
+  removes the `tmp://ARK-BLOODHOUND/task-<S>-<B>` doc when it wrote none (and
+  keeps it for the caller when it did; "The task doc stays for the caller",
+  below), and appends a monitoring record — the same close machinery curation uses. The bloodhound's own tmp://
   namespace (`ARK-BLOODHOUND/`, separate from `ARK-RECALL/`) means the two
   independent per-session counters can never collide on a path; the cookie
   carries a kind-marker so the shared `close`/`finding` verbs route to the
@@ -386,6 +387,46 @@ returns the doc unchanged; it recognizes `## Finding:` (vs the recall H2s),
 reads the digest, and **folds it into its own reasoning** (it asked) — distinct
 from surface/recommend, which it gates on "should I show the *user* this?".
 Delivery is async — the lead simply arrives a later turn.
+
+### The task doc stays for the caller
+
+The secretary's task doc holds the hunt's **Recall seed**, and the seed is often
+worth more to the caller than the finding admits: a chat chunk in it can be the
+thread being chased, best followed in that session's neighbourhood rather than
+by a fresh search. Deciding which seed chat is worth chasing is a judgment the
+Haiku secretary cannot be trusted with, so the caller makes it, and to make it
+the caller has to be able to see the seed (Bill, 2026-10-30).
+
+So a hunt that delivers a finding **keeps its task doc** until the caller moves
+on, instead of the doc going at close:
+
+- **Which doc.** For a hunt the session's own secretary served, the task doc
+  `tmp://ARK-BLOODHOUND/task-<S>-<B>`. For one the pool served, the watermark's
+  request doc `tmp://BLOODHOUND-CLI/<id>`, which carries the same seed and crank
+  handle. The pool secretary's close rewrites that doc with its raw findings and
+  normally cuts the seed and crank handle, so Luhmann curates a clean doc; a
+  watermark's doc is never curated, so for a watermark the close keeps them
+  (found missing in the first live test, 2026-10-31). A CLI-origin request keeps
+  today's behaviour: the cut, and its doc dropped at the return hop.
+- **Retired by the caller's next finding.** When `listen` hands the caller one
+  or more findings, it removes the docs kept from the previous delivery and keeps
+  the ones behind the findings it is delivering now. So the kept doc is always
+  the one behind the finding just read, and a session holds at most one
+  delivery's worth. An ambient recollection retires nothing: it arrives on the
+  watcher's schedule rather than the caller's, and would otherwise sweep the doc
+  away before the caller decided whether to look.
+- **A hunt that delivers nothing keeps nothing.** A silent close, or a finding
+  with no subscriber to receive it, removes the doc at close as before, since
+  nothing will ever retrieve it.
+- **`listen` names it.** After the result docs, `listen` adds one line per kept
+  doc: the `ark fetch` command that reads it, that it is kept until the next
+  finding, and that a `.jsonl` hit in its seed is a session whose neighbourhood
+  `ark chunks <path:range> --before N --after N` opens. The caller reads the doc
+  only when it wants to, piping `ark fetch` through grep or sed for the parts it
+  needs, so nothing enters its context unasked.
+- **A kept doc can linger.** A session that never listens again keeps its last
+  delivery's docs until the server restarts, when `tmp://` is gone anyway: one
+  delivery's worth per session, so no sweep.
 
 ## Recommend — the directed hunt also curates
 
@@ -672,6 +713,11 @@ it. Recorded for a later seam.
   result doc tagged `@ark-bloodhound-result=<S>`; `-answer` carries synthesized
   text; `close` with no prior finding is a silent-close that still removes the
   task doc and logs.
+- **Kept for the caller** — a close that wrote a finding leaves the task doc in
+  place; the next `listen` delivering a finding removes the doc kept by the
+  delivery before it and names the one it keeps; an ambient delivery removes
+  nothing; a pool-served watermark's request doc is kept the same way, and a
+  CLI-origin request doc is still dropped.
 - **No own-session gate on finding** — a finding whose `-loc` resolves to the
   requester's own session is accepted (unlike `surface`).
 

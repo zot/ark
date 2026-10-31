@@ -58,8 +58,11 @@ Opened by Bill, 2026-10-22.
       fence around ark's system files and a noise filter for interactive search,
       split into settings. It also decides what is embedded, which is
       [chat-embeddings.md](chat-embeddings.md). `/mini-spec`. See Item 14.
-- [ ] **Item 15 — chasing a promising chat.** **OPEN (not queued).** The judgment
-      belongs to the caller, not the Haiku secretary. See Item 15.
+- [x] ~~**Item 15 — chasing a promising chat.**~~ **LANDED (2026-10-31 — `#193`.)** The judgment
+      belongs to the caller, not the Haiku secretary. Shape DECIDED (Bill,
+      2026-10-30): keep the hunt's task doc until the caller's next finding, so
+      the caller can read the seed itself. `/mini-spec` plus a skill edit. See
+      Item 15.
 
 ## Item 1
 
@@ -735,9 +738,46 @@ in the seed looks promising" is a judgment the secretary cannot be trusted
 with: every secretary is Haiku, pool secretaries included, and Bill expects one
 told to peek at chats would wade through reams of them (2026-10-24). So the chase
 belongs to the caller, the Opus or Fable assistant that reads the finding.
-Proposed, not decided: leave the crank handle's chat trigger as it is, make a
+Proposed 2026-10-24: leave the crank handle's chat trigger as it is, make a
 seed or finding's chat hits recognizable as leads, and teach the caller in the
-bloodhound skill when to open one. Skill and builder edits; scope not settled.
+bloodhound skill when to open one.
+
+**Measured 2026-10-30.** The caller never sees the seed. It is rendered into the
+secretary's task doc, `tmp://ARK-BLOODHOUND/task-<session>-<bid>`
+(`buildSearchTask`), and `closeBloodhound` removes that doc right after writing
+the finding, so it is gone before the caller receives the finding. A seed chat
+hit reaches the caller only if the secretary keeps it as a `-loc` item, and when
+the chat pass does not run the secretary has no reason to. The tools for the
+chase already exist: `ark chunks <loc> --before N --after N` opens a chat
+chunk's neighbourhood and `ark chats` renders the transcript. The bloodhound
+skill's "Reading the return" says nothing about chat locations.
+
+**DECIDED (Bill, 2026-10-30): keep the task doc for the caller.** Rather than
+copying chat hits into the finding (a "chat leads" section was considered), the
+task doc, seed included, stays readable until the caller moves on. Nothing
+enters the caller's context unless it asks, and it reads the doc with
+`ark fetch tmp://…`, piped through grep or sed for the parts it wants; no copy on
+disk is needed.
+
+- **Retired by the next delivery.** When `listen` hands the caller a hunt's
+  finding, the task doc of the hunt delivered before it is removed and this
+  one's is kept. Keyed per session, so with several hunts in flight the kept doc
+  is always the one behind the finding just read; at most one per session.
+- **The finding points at it.** One line at its foot names the doc and the
+  `ark fetch` command, and says it is kept until the next finding. Without the
+  line no caller will look.
+- **A hunt that delivers nothing removes its doc at close**, as today (silent
+  close, no subscriber), since nothing will retrieve it.
+- **A kept doc may linger** until the server restarts (`tmp://` does not survive
+  a bounce): one small doc per session, no sweep.
+- **The skill teaches the chase.** A paragraph in "Reading the return": a
+  `.jsonl` location in the seed or finding is a session, and when it looks like
+  the thread being chased, open its neighbourhood with `ark chunks` rather than
+  starting a fresh search.
+
+The secretary's crank handle is unchanged. Not yet checked: whether hunts served
+by the Luhmann pool share this task-doc path and close; if not, the rule needs a
+second home there.
 
 ## Overlaps
 

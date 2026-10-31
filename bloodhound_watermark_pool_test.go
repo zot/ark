@@ -3,6 +3,7 @@ package ark
 // CRC: crc-RecallWatcher.md | Test: test-BloodhoundWatermarkPool.md
 
 import (
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -670,5 +671,287 @@ func TestUnheardWatermarkIsLoggedNotRecognized(t *testing.T) {
 	}
 	if n := len(w.bloodhoundCounters); n != 0 {
 		t.Errorf("logging allocated %d hunt counters; logging is not recognition", n)
+	}
+}
+
+// keptBuilder is a builder over a pool watcher's live DB with a finding
+// subscriber for sess, its monitoring log in a temp dir.
+func keptBuilder(t *testing.T, sess string) (*RecallWatcher, *RecallAgentBuilder) {
+	t.Helper()
+	w := newPoolWatcher(t, &fakeLuhmannHub{owner: "L"})
+	subscribeFinding(t, w.db, sess)
+	b := NewRecallAgentBuilder(w.db)
+	b.monitorPath = filepath.Join(t.TempDir(), "recall.jsonl")
+	b.fumblePath = filepath.Join(t.TempDir(), "fumbles.jsonl")
+	w.builder = b
+	return w, b
+}
+
+// huntWithFinding opens hunt bid for sess, adds one -answer finding, and closes it.
+func huntWithFinding(t *testing.T, b *RecallAgentBuilder, sess string, bid uint64) {
+	t.Helper()
+	if err := b.RecallBloodhoundOpen(sess, bid, bloodhoundReq{payload: "clue " + strconv.FormatUint(bid, 10)}, ""); err != nil {
+		t.Fatal(err)
+	}
+	cookie := bloodhoundToken(sess, bid)
+	if err := b.FindingItem(cookie, "", "an answer", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.closeBloodhound(cookie, sess, bid, 1); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func tmpExists(db *DB, path string) bool {
+	_, err := db.TmpContent(path)
+	return err == nil
+}
+
+// TestCloseKeepsTaskDocBehindFinding: a close that delivered a finding keeps
+// its task doc, recorded behind the finding; a silent close keeps nothing.
+// Test: test-BloodhoundWatermarkPool.md | R3733
+func TestCloseKeepsTaskDocBehindFinding(t *testing.T) {
+	const sess = "sess-K"
+	w, b := keptBuilder(t, sess)
+	huntWithFinding(t, b, sess, 1)
+	if !tmpExists(w.db, bloodhoundTaskPath(sess, 1)) {
+		t.Error("task doc removed although a finding was delivered")
+	}
+	if got := b.keptBehind[bloodhoundFindingPath(sess, 1)]; got != bloodhoundTaskPath(sess, 1) {
+		t.Errorf("keptBehind = %q, want the task doc", got)
+	}
+	if err := b.RecallBloodhoundOpen(sess, 2, bloodhoundReq{payload: "nothing"}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.closeBloodhound(bloodhoundToken(sess, 2), sess, 2, 1); err != nil {
+		t.Fatal(err)
+	}
+	if tmpExists(w.db, bloodhoundTaskPath(sess, 2)) {
+		t.Error("silent close left its task doc behind")
+	}
+	if _, ok := b.keptBehind[bloodhoundFindingPath(sess, 2)]; ok {
+		t.Error("silent close recorded a kept doc")
+	}
+	// A finding with no subscriber is never delivered, so nothing keeps its doc
+	// (found silent by a past-the-list probe, 2026-10-31).
+	huntWithFinding(t, b, "sess-gone", 3)
+	if tmpExists(w.db, bloodhoundTaskPath("sess-gone", 3)) {
+		t.Error("no-subscriber close left its task doc behind")
+	}
+}
+
+// TestListenFindingDeliverySwapsKeptDoc: each finding delivery retires the
+// previous delivery's doc and names its own; an ambient delivery touches neither.
+// Test: test-BloodhoundWatermarkPool.md | R3734, R3735
+func TestListenFindingDeliverySwapsKeptDoc(t *testing.T) {
+	const sess = "sess-L"
+	w, b := keptBuilder(t, sess)
+	huntWithFinding(t, b, sess, 1)
+	huntWithFinding(t, b, sess, 2)
+	deliver := func(tag, path string) string {
+		return b.recallListenPrompt(sess, []Event{{Tag: tag, Path: path}})
+	}
+	task1, task2 := bloodhoundTaskPath(sess, 1), bloodhoundTaskPath(sess, 2)
+
+	out := deliver(bloodhoundResultTag, bloodhoundFindingPath(sess, 1))
+	if !tmpExists(w.db, task1) {
+		t.Error("first delivery removed its own task doc")
+	}
+	for _, want := range []string{"~/.ark/ark fetch " + task1, "kept until your next finding", "~/.ark/ark chunks"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("first delivery prompt missing %q:\n%s", want, out)
+		}
+	}
+
+	out = deliver(bloodhoundResultTag, bloodhoundFindingPath(sess, 2))
+	if tmpExists(w.db, task1) {
+		t.Error("hunt 1's task doc survived the next finding delivery")
+	}
+	if !tmpExists(w.db, task2) || !strings.Contains(out, "~/.ark/ark fetch "+task2) {
+		t.Errorf("second delivery should keep and name hunt 2's doc:\n%s", out)
+	}
+
+	out = deliver(recallResultTag, "tmp://ARK-RECALL/result-"+sess+"-1")
+	if !tmpExists(w.db, task2) {
+		t.Error("an ambient delivery removed the kept doc")
+	}
+	if strings.Contains(out, "ark fetch") {
+		t.Errorf("an ambient delivery printed a pointer line:\n%s", out)
+	}
+}
+
+// TestWatermarkRelayKeepsRequestDoc: the pool path keeps the watermark's
+// request doc behind its finding; no subscriber, or a CLI origin, drops it.
+// Test: test-BloodhoundWatermarkPool.md | R3736
+func TestWatermarkRelayKeepsRequestDoc(t *testing.T) {
+	const sess, bid, id = "sess-R", uint64(4), "wm-sess-R-4"
+	reqDoc := bloodhoundCLIPrefix + id
+	seed := func(w *RecallWatcher) {
+		t.Helper()
+		body := "@" + bloodhoundCLIReturnTag + ": " + id + "\n\n## Raw findings\n\n- a.md:1-2 (1K) — x\n"
+		if err := SyncVoid(w.db, func(db *DB) error {
+			_, e := db.AddTmpFile(reqDoc, "markdown", []byte(body))
+			return e
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	w, b := keptBuilder(t, sess)
+	seed(w)
+	if err := w.relayRawResult(reqDoc, &cliRequest{raw: true, origin: sess, bid: bid, clue: "c"}); err != nil {
+		t.Fatal(err)
+	}
+	if !tmpExists(w.db, reqDoc) {
+		t.Error("watermark request doc dropped although a finding was delivered")
+	}
+	if got := b.keptBehind[bloodhoundFindingPath(sess, bid)]; got != reqDoc {
+		t.Errorf("keptBehind = %q, want the request doc", got)
+	}
+
+	w, _ = keptBuilder(t, sess)
+	seed(w)
+	if err := w.relayRawResult(reqDoc, &cliRequest{raw: true, origin: "sess-gone", bid: bid, clue: "c"}); err != nil {
+		t.Fatal(err)
+	}
+	if tmpExists(w.db, reqDoc) {
+		t.Error("request doc kept with no subscriber to read its finding")
+	}
+
+	w, _ = keptBuilder(t, sess)
+	seed(w)
+	if err := w.relayRawResult(reqDoc, &cliRequest{raw: true}); err != nil {
+		t.Fatal(err)
+	}
+	if tmpExists(w.db, reqDoc) {
+		t.Error("CLI-origin request doc kept")
+	}
+}
+
+// blockActor parks the DB actor until the returned release is called, so a
+// write posted meanwhile cannot run (and cannot publish its event).
+func blockActor(t *testing.T, db *DB) (release func()) {
+	t.Helper()
+	started, rel := make(chan struct{}), make(chan struct{})
+	go SyncVoid(db, func(*DB) error { close(started); <-rel; return nil })
+	<-started
+	return func() { close(rel) }
+}
+
+func keptFor(b *RecallAgentBuilder, findingPath string) string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.keptBehind[findingPath]
+}
+
+// registeredWhileBlocked runs op with the actor parked and reports whether the
+// kept doc for findingPath was recorded before op's write could publish.
+func registeredWhileBlocked(t *testing.T, db *DB, b *RecallAgentBuilder, findingPath string, op func() error) bool {
+	t.Helper()
+	release := blockActor(t, db)
+	done := make(chan error, 1)
+	go func() { done <- op() }()
+	registered := false
+	for deadline := time.Now().Add(time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+		if keptFor(b, findingPath) != "" {
+			registered = true
+			break
+		}
+	}
+	release()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	return registered
+}
+
+// TestKeptDocRecordedBeforeFindingPublishes: the finding write publishes the
+// event listen wakes on, so the kept doc must already be recorded when it runs,
+// or the delivery swap finds nothing behind the finding. Found live 2026-10-31:
+// a pool-served hunt's finding arrived with no pointer line.
+// Test: test-BloodhoundWatermarkPool.md | R3733, R3736
+func TestKeptDocRecordedBeforeFindingPublishes(t *testing.T) {
+	t.Run("session close", func(t *testing.T) {
+		const sess = "sess-O"
+		w, b := keptBuilder(t, sess)
+		if err := b.RecallBloodhoundOpen(sess, 1, bloodhoundReq{payload: "c"}, ""); err != nil {
+			t.Fatal(err)
+		}
+		cookie := bloodhoundToken(sess, 1)
+		if err := b.FindingItem(cookie, "", "an answer", ""); err != nil {
+			t.Fatal(err)
+		}
+		if !registeredWhileBlocked(t, w.db, b, bloodhoundFindingPath(sess, 1), func() error {
+			return b.closeBloodhound(cookie, sess, 1, 1)
+		}) {
+			t.Error("close recorded the kept doc only after publishing the finding")
+		}
+	})
+	t.Run("pool relay", func(t *testing.T) {
+		const sess, bid, id = "sess-P", uint64(5), "wm-sess-P-5"
+		reqDoc := bloodhoundCLIPrefix + id
+		w, b := keptBuilder(t, sess)
+		if err := SyncVoid(w.db, func(db *DB) error {
+			_, e := db.AddTmpFile(reqDoc, "markdown", []byte("@"+bloodhoundCLIReturnTag+": "+id+"\n\n## Raw findings\n\n- a.md:1-2 (1K) — x\n"))
+			return e
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if !registeredWhileBlocked(t, w.db, b, bloodhoundFindingPath(sess, bid), func() error {
+			return w.relayRawResult(reqDoc, &cliRequest{raw: true, origin: sess, bid: bid, clue: "c"})
+		}) {
+			t.Error("relay recorded the kept doc only after publishing the finding")
+		}
+	})
+}
+
+// TestWatermarkCloseKeepsSeedAndRelaysOnlyFindings: a watermark hunt's close
+// keeps the Recall seed in its request doc, with the raw findings last, and the
+// relay still sends the caller only the findings, even when a seed chunk quotes
+// the findings heading. Found live 2026-10-31: the kept request doc had no seed.
+// Test: test-BloodhoundWatermarkPool.md | R3736, R3737
+func TestWatermarkCloseKeepsSeedAndRelaysOnlyFindings(t *testing.T) {
+	const sess, bid = "sess-S", uint64(6)
+	id := watermarkHuntID(sess, bid)
+	reqDoc := bloodhoundCLIPrefix + id
+	w, b := keptBuilder(t, sess)
+	body := "@" + bloodhoundCLIRequestTag + ": " + id + "\n\n## Search task " + id + "\n\nfind the thing\n\n" +
+		"## Recall seed\n\n- chats/s.jsonl:5-5 — a seed chat\n\n## Raw findings\n\nquoted inside a seed chunk\n\nYou are the bloodhound.\n"
+	if err := SyncVoid(w.db, func(db *DB) error {
+		_, e := db.AddTmpFile(reqDoc, "markdown", []byte(body))
+		return e
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.FindingItem(id, "", "the thing is in store.go", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.closeCLIHunt(id, 7); err != nil {
+		t.Fatal(err)
+	}
+	data, err := w.db.TmpContent(reqDoc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(data)
+	if !strings.Contains(got, "## Recall seed") || !strings.Contains(got, "chats/s.jsonl:5-5") {
+		t.Errorf("watermark close cut the seed:\n%s", got)
+	}
+	if !strings.HasSuffix(strings.TrimSpace(got), "the thing is in store.go") {
+		t.Errorf("raw findings are not last:\n%s", got)
+	}
+
+	if err := w.relayRawResult(reqDoc, &cliRequest{raw: true, origin: sess, bid: bid, clue: "c"}); err != nil {
+		t.Fatal(err)
+	}
+	finding, err := w.db.TmpContent(bloodhoundFindingPath(sess, bid))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f := string(finding); !strings.Contains(f, "the thing is in store.go") || strings.Contains(f, "seed chat") || strings.Contains(f, "quoted inside a seed chunk") {
+		t.Errorf("relay sent seed text as findings:\n%s", f)
+	}
+	if !tmpExists(w.db, reqDoc) {
+		t.Error("watermark request doc not kept")
 	}
 }

@@ -1,5 +1,5 @@
 # RecallAgentBuilder
-**Requirements:** R2747, R2748, R2750, R2754, R2755, R2757-2759, R2761-2763, R2772, R2774, R2777, R2807, R2808, R2857, R2858, R2865, R2866, R2869-2873, R2888-2891, R2894, R2896, R2898-2903, R2909, R2937-2940, R2943-2946, R2948, R2950, R3006, R3021, R3025, R3027-3029, R3031, R3032, R3108-3113, R3189, R3194, R3279, R3283, R3294, R3302, R3303, R3305-3307, R3317-3319, R3322, R3593
+**Requirements:** R2747, R2748, R2750, R2754, R2755, R2757-2759, R2761-2763, R2772, R2774, R2777, R2807, R2808, R2857, R2858, R2865, R2866, R2869-2873, R2888-2891, R2894, R2896, R2898-2903, R2909, R2937-2940, R2943-2946, R2948, R2950, R3006, R3021, R3025, R3027-3029, R3031, R3032, R3108-3113, R3189, R3194, R3279, R3283, R3294, R3302, R3303, R3305-3307, R3317-3319, R3322, R3593, R3733-3735, R3737
 
 In-server state machine that owns the curation-doc and result-
 doc builders for the Simple Recall v2 pipeline. Two callers
@@ -203,6 +203,18 @@ for these verbs — `ark serve` must be running.
   fresh doc.
 
 ### Consumer loop — `listen` (CLI-driven)
+- Kept task docs (R3733-R3735): `keptBehind` maps a finding doc's path
+  to the task or request doc that stands behind it, filled by
+  `keepForCaller` from the bloodhound close (R3733) and the watcher's
+  raw relay (R3736); `kept[session]` holds the docs the session's last
+  finding delivery kept. `recallListenPrompt`, on a delivery carrying
+  at least one `@ark-bloodhound-result` event, removes every doc in
+  `kept[session]`, moves the docs behind this delivery's findings out
+  of `keptBehind` into `kept[session]`, and appends one pointer line
+  per kept doc (`~/.ark/ark fetch <path>`, kept until the next finding,
+  the `.jsonl` chase via `ark chunks`) (R3734, R3735). An ambient-only
+  delivery touches neither map. Docs are removed on the DB actor
+  (`SyncVoid` → `RemoveTmpFile`), the maps under `mu`.
 - RecallListen(session, ambient) — the consumer-side loop verb (R2865,
   R2950), the mirror of `RecallNext` run by a user-facing assistant. On
   first call it idempotently subscribes session `<session>` **per
@@ -421,8 +433,11 @@ the shared `@ark-secretary-work` tube; the bloodhound's output is its
   bloodhound it writes `tmp://ARK-BLOODHOUND/finding-<session>-<B>`
   (tag `@ark-bloodhound-result: <session>`, R2945) iff `bloodhounds[cookie]`
   has items — stamping the `## Finding: <clue>` header from
-  `bloodhoundClues[cookie]` (R2946) — else silent-close; removes
-  `task-<session>-<B>`; drops both bloodhound maps; and appends the
+  `bloodhoundClues[cookie]` (R2946) — else silent-close. A close that
+  wrote a finding keeps `task-<session>-<B>` for the caller,
+  recording it with `keepForCaller(findingPath, taskPath)`; one that
+  wrote none (silent close, no subscriber) removes it (R3733). It
+  drops both bloodhound maps and appends the
   same monitor record (no orphan sweep — bloodhound tasks don't
   pile the way curations do). A plain `<session>-<fire>` cookie
   routes to the existing recall close unchanged.
@@ -451,7 +466,9 @@ external output.
   `@ark-bloodhound-cli-return: <id>` (**with colon** — ark only extracts
   `@word:` tags) in one atomic write (R3031), dropping the secretary-facing
   seed + crank handle (cut at `## Recall seed`) so Luhmann curates a clean
-  query + findings. It writes **no** `finding-<S>-<B>` doc and removes
+  query + findings. A watermark hunt (id prefixed `wm-`) is never curated,
+  so its close keeps the seed + crank handle for the caller, with
+  `## Raw findings` still last (R3737). It writes **no** `finding-<S>-<B>` doc and removes
   nothing — the request doc, not a new finding doc, is the return the
   watcher wakes on.
 - **`ark bloodhound add`** (R3027) — Luhmann's **result** stencil, one item

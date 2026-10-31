@@ -1,5 +1,5 @@
 # RecallWatcher
-**Requirements:** R2687-2690, R2692, R2693, R2695, R2696, R2698, R2705, R2706, R2708, R2711-2715, R2728-2736, R2739-2741, R2746-2748, R2753, R2806, R2808, R2867-2869, R2893, R2898, R2901, R2934-2937, R2948, R3006, R3007, R3009, R3019, R3020, R3023-3025, R3030-3034, R3038, R3039, R3041-3045, R3082, R3110, R3112, R3113, R3184, R3188, R3190, R3193, R3194, R3279-3283, R3293, R3294, R3296, R3298-3304, R3552, R3576, R3623, R3624
+**Requirements:** R2687-2690, R2692, R2693, R2695, R2696, R2698, R2705, R2706, R2708, R2711-2715, R2728-2736, R2739-2741, R2746-2748, R2753, R2806, R2808, R2867-2869, R2893, R2898, R2901, R2934-2937, R2948, R3006, R3007, R3009, R3019, R3020, R3023-3025, R3030-3034, R3038, R3039, R3041-3045, R3082, R3110, R3112, R3113, R3184, R3188, R3190, R3193, R3194, R3279-3283, R3293, R3294, R3296, R3298-3304, R3552, R3576, R3623, R3624, R3736
 
 Built-in subsystem of `ark serve` that watches Claude Code JSONL
 sources, detects turn boundaries via the `turn_duration` system
@@ -328,7 +328,11 @@ deterministic Go.
   `relayRawResult` — write the result doc `tmp://BLOODHOUND-CLI-RESULT/<id>`
   directly from the request doc's `## Raw findings` (head tag
   `@ark-bloodhound-cli-result: <id>`, reusing `bloodhoundCLIResultPath`),
-  then drop the request doc. Either way the request's `cliPool.requests`
+  then drop the request doc. A watermark-origin request instead writes
+  the emitting session's finding doc (R3281) and **keeps** its request
+  doc for that caller, registering it with the builder's
+  `keepForCaller` (R3736); with no subscriber it writes nothing and
+  drops the doc. Either way the request's `cliPool.requests`
   entry is cleared. The branch decides *who curates*, never occupancy — the
   secretary was already freed above.
 - **Atomic baton** (R3031): the request → `@ark-secretary-work` re-tag the

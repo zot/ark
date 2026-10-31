@@ -251,7 +251,9 @@ hop** (`@ark-bloodhound-cli-return`) the watcher branches:
 
 - **raw** — write the result doc `tmp://BLOODHOUND-CLI-RESULT/<id>` directly
   from the request doc's `## Raw findings`, flip its tag to
-  `@ark-bloodhound-cli-result: <id>`, drop the request doc, and **skip the
+  `@ark-bloodhound-cli-result: <id>`, drop the request doc (a watermark's is
+  kept for its caller instead: bloodhound.md, "The task doc stays for the
+  caller"), and **skip the
   Luhmann `next` push** entirely. The secretary's findings are already the
   markdown locator lines it wrote (`- path:range (size) — note`), relayed
   verbatim — the Baby Food an agent reads.

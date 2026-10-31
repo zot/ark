@@ -1320,3 +1320,5 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [ ] O243: Schedule parse-error records live only in memory (R3719): if the server stops between indexing a failing value and the error pass, the error is recorded only when its file is next indexed or the index is rebuilt. Accepted (Bill, 2026-10-30) rather than a startup scan; entries already written are unaffected
 - [ ] O244: Error files have one writer today, the schedule error pass, and passes never overlap (R3722). A second subsystem writing error entries needs edits to the shared errors-N.md files serialized through one owner first
 - [ ] O245: An existing ark.toml that lists its own ~/.ark source include patterns lacks `errors/**/*.md` (R3714), so its error files are not indexed until the pattern is added by hand; ark status still lists them, reading the directory
+- T298: R2945 retired by R3733 (2026-10-31 #193: a close that wrote a finding keeps its task doc for the caller)
+- T299: R3039 retired by R3736 (2026-10-31 #193: a watermark-origin raw return keeps its request doc for the caller)
