@@ -12,7 +12,7 @@ Nobody decided that, on this machine. The embedding pass skips any file matching
 excluded rather than missing (R1865). `search_exclude` lists the chat logs
 because their JSONL chunks flood interactive search, so the chats went unembedded
 as a side effect of a noise filter. Found 2026-10-24 while re-measuring
-[bloodhound-fix.md](bloodhound-fix.md) Item 9.1. That carve's Item 14 splits the
+[bloodhound-fix.md](done/bloodhound-fix.md) Item 9.1. That carve's Item 14 splits the
 setting's other two jobs (a fence around ark's system files, and the noise
 filter). This carve owns the third.
 
@@ -139,7 +139,7 @@ answer becomes Item 1's default.
 
 ## Overlaps
 
-- **[bloodhound-fix.md](bloodhound-fix.md) Item 14** splits `search_exclude`'s
+- **[bloodhound-fix.md](done/bloodhound-fix.md) Item 14** splits `search_exclude`'s
   other two jobs. The two carves must agree on the settings' names and on which
   surfaces honor each.
 - **[embedding-review.md](embedding-review.md)** owns which model embeds. A model

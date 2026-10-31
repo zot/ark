@@ -11,8 +11,11 @@ Opened by Bill, 2026-10-22.
 
 ## Status
 
+**FINISHED (Bill, 2026-10-31).** Every part landed; Item 15 was the last
+(`#193`, verified live against Luhmann's pool).
+
 - [x] ~~**Item 1 — a watermark must be in the message to the user.**~~ **LANDED (2026-10-22 — `#152`.)** Skill and doc edits. See Item 1.
-- **Item 2 — paraphrased prose in the transcripts ark indexes.** Decided
+- [x] ~~**Item 2 — paraphrased prose in the transcripts ark indexes.**~~ Decided
       2026-10-25: kept, and marked in the chunk text. See Item 2.
   - [x] ~~**2.1 — thinking and narration marked in chat chunks.**~~ **LANDED (2026-10-25 — `#167`.)** `/mini-spec`.
         The version 2 re-chunk ran once microfts2 made chunk replacement cheap
@@ -22,7 +25,7 @@ Opened by Bill, 2026-10-22.
 - [x] ~~**Item 3 — a multi-paragraph watermark came back as one hunt.**~~ **LANDED (2026-10-22 — `#157`.)** See Item 3.
 - [x] ~~**Item 4 — a finding labels itself ambient recall.**~~ **LANDED (2026-10-22 — `#156`.)** See Item 4.
 - [x] ~~**Item 5 — nothing shows whether a watermark was recognized.**~~ **LANDED (2026-10-26 — `#169`.)** Overlaps the observability carve. See Item 5.
-- **Item 6 — delegation through the Luhmann pool.** Split into the defects
+- [x] ~~**Item 6 — delegation through the Luhmann pool.**~~ Split into the defects
       reported so far. See Item 6.
   - [x] ~~**6.1 — pool-served hunts do not reach the emitting session.**~~ **LANDED (2026-10-22 — `#153`.)** Probably one defect with #106. See Item 6.
   - [x] ~~**6.2 — a stopped Luhmann session leaves its seat process running.**~~ **LANDED (2026-10-24 — `#163`.)**
@@ -35,7 +38,7 @@ Opened by Bill, 2026-10-22.
 - [x] ~~**Item 7 — sweep the trajectory for bloodhound stragglers.**~~ **LANDED (2026-10-22 — `#154`.)** No skill. See Item 7.
 - [x] ~~**Item 8 — one reader for Claude Code transcripts.**~~ **LANDED (2026-10-23 — `#158`.)**
       `/mini-spec`. The vehicle for Item 2. See Item 8.
-- **Item 9 — seeds.** What reaches the secretary before it searches. Both parts
+- [x] ~~**Item 9 — seeds.**~~ What reaches the secretary before it searches. Both parts
       closed 2026-10-24. See Item 9.
   - [x] ~~**9.1 — three seed defects.**~~ **LANDED (2026-10-24 — `#107`.)** The first was not a
         defect (seeds must reach the chats); the other two are fixed (R3576,
@@ -57,7 +60,7 @@ Opened by Bill, 2026-10-22.
 - [x] ~~**Item 14 — `search_exclude` does two jobs.**~~ **LANDED (2026-10-25 — `#165`.)** A
       fence around ark's system files and a noise filter for interactive search,
       split into settings. It also decides what is embedded, which is
-      [chat-embeddings.md](chat-embeddings.md). `/mini-spec`. See Item 14.
+      [chat-embeddings.md](../chat-embeddings.md). `/mini-spec`. See Item 14.
 - [x] ~~**Item 15 — chasing a promising chat.**~~ **LANDED (2026-10-31 — `#193`.)** The judgment
       belongs to the caller, not the Haiku secretary. Shape DECIDED (Bill,
       2026-10-30): keep the hunt's task doc until the caller's next finding, so
@@ -239,7 +242,7 @@ cover a watermark that was never recognized. There is no verb that answers
 "did the watcher see my watermark, and where did it go?". The log has no line
 for it either. HollowRpg reported the same blindness on 2026-10-20, for hunts
 routed to the Luhmann pool. The observability carve's hunt-path testbed
-([observability.md](observability.md) Item 5) is the instrument. This part asks that it cover
+([observability.md](../observability.md) Item 5) is the instrument. This part asks that it cover
 recognition, so that the first question in any lost hunt has an answer.
 
 *Narrowed and landed 2026-10-26 (Bill).* The testbed waits on observability's
@@ -724,7 +727,7 @@ R943) and `specs/cli-commands.md` follow.
 **A third job: what gets embedded.** The embedding pass skips files matching
 `search_exclude` too, so the chat logs have no vectors and recall reaches them
 through the trigram legs only. That question, and the knob that separates it from
-the other two, moved to [chat-embeddings.md](chat-embeddings.md) (2026-10-24).
+the other two, moved to [chat-embeddings.md](../chat-embeddings.md) (2026-10-24).
 The settings split here must leave that knob's behaviour to it: changing what
 interactive search hides must not silently change what is embedded.
 
@@ -781,13 +784,13 @@ second home there.
 
 ## Overlaps
 
-- **[observability.md](observability.md) Item 5**, the hunt-path testbed, is
+- **[observability.md](../observability.md) Item 5**, the hunt-path testbed, is
   the instrument for Items 5 and 6: seat holders, hunts by status, queued hunts
   with what they wait for, listeners, secretaries. It stays there, because it
   is the testbed for the whole state document. This carve owns the defects it
   will show.
-- **[orchestrator-scaling.md](orchestrator-scaling.md)** owns capacity: a second
+- **[orchestrator-scaling.md](../orchestrator-scaling.md)** owns capacity: a second
   Luhmann seat, `pool_max`, bursty load. This carve owns correctness: a hunt
   served at any scale must reach the session that asked.
-- **[messaging-fixes.md](messaging-fixes.md)** has the queue heading about
+- **[messaging-fixes.md](../messaging-fixes.md)** has the queue heading about
   delegating messaging to Luhmann. That is a messaging feature and stays there.

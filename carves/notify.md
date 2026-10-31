@@ -139,5 +139,5 @@ use of ark's scheduler, whose fires today publish to nobody.
   use it") is asking about.
 - **[observability.md](observability.md)** — the state document could list open
   alerts beside seats and hunts.
-- **[bloodhound-fix.md](bloodhound-fix.md)** — Item 8 there builds the transcript
+- **[bloodhound-fix.md](done/bloodhound-fix.md)** — Item 8 there builds the transcript
   reader that Item 6 watches.
