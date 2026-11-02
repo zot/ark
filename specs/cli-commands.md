@@ -1396,7 +1396,7 @@ ark serve [--no-scan] [--force] [--compact]
 |-------------|---------|---------------------------------------------------------------------------------------------------------------------|
 | `--no-scan` | `false` | Skip startup reconciliation                                                                                         |
 | `--force`   | `false` | Accept config changes, clear E records                                                                              |
-| `--compact` | `false` | Compact the database (bbolt `Tx.WriteTo`) before opening. When the flag is supplied (either form), it overrides `auto_compact` in ark.toml; when omitted, falls back to the toml setting (default `false`). See `serve-compact.md`. |
+| `--compact` | `false` | Compact the database (bbolt `Compact`) before opening, when its free pages are at least 15% of the file; otherwise log the estimate and skip. When the flag is supplied (either form), it overrides `auto_compact` in ark.toml; when omitted, falls back to the toml setting (default `false`). See `serve-compact.md`. |
 
 Exits 0 with a stderr message if a server is already running. The
 process holds the file lock on `~/.ark/`, writes a PID file, and

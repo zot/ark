@@ -1,5 +1,5 @@
 # Store
-**Requirements:** R6, R15, R45, R103-106, R119, R121-126, R367, R503-505, R511, R866-868, R871-873, R883-889, R911-913, R927, R928, R932-936, R1099-1103, R1108-1110, R1142-1144, R1275, R1276, R1280-1295, R1309-1314, R1467, R1468, R1532-1538, R1543-1549, R1570-1572, R1599, R1602, R1603, R1605, R1606, R1618-1620, R1720-1725, R1833, R1835-1845, R1873-1889, R1902, R1946, R1947, R1952, R1956, R1958, R1959, R1962, R1963, R1970-1975, R1988-1991, R2010, R2019, R2094, R2095, R2097, R2100, R2114, R2120, R2151-2157, R2159-2161, R2174-2193, R2226, R2227, R2229, R2231, R2344-2351, R2479, R2481, R2648-2653, R2659, R2663-2666, R2669, R2673-2675, R2678-2682, R2765, R2766, R2874-2879, R2881-2887, R2975, R2979, R2980, R2983, R3058-3060, R3065-3067, R3069-3073, R3083, R3214, R3221, R3223, R3252-3254, R3263, R3266, R3276, R3355-3358, R3589, R3660
+**Requirements:** R6, R15, R45, R103-106, R119, R121-126, R367, R503-505, R511, R866-868, R871-873, R883-889, R911-913, R927, R928, R932-936, R1099-1103, R1108-1110, R1142-1144, R1275, R1276, R1280-1295, R1309-1314, R1467, R1468, R1532-1538, R1543-1549, R1570-1572, R1599, R1602, R1603, R1605, R1606, R1618-1620, R1720-1725, R1833, R1835-1845, R1873-1889, R1902, R1946, R1947, R1952, R1956, R1958, R1959, R1962, R1963, R1970-1975, R1988-1991, R2010, R2019, R2094, R2095, R2097, R2100, R2114, R2120, R2151-2157, R2159-2161, R2174-2193, R2226, R2227, R2229, R2231, R2344-2351, R2479, R2481, R2648-2653, R2659, R2663-2666, R2669, R2673-2675, R2678-2682, R2765, R2766, R2874-2879, R2881-2887, R2975, R2979, R2980, R2983, R3058-3060, R3065-3067, R3069-3073, R3083, R3214, R3221, R3223, R3252-3254, R3263, R3266, R3276, R3355-3358, R3589, R3660, R3749-3757
 
 Ark's own `ark` bucket inside microfts2's bbolt database. Manages missing
 files, unresolved files, ark-level settings, and tag tracking.
@@ -360,16 +360,27 @@ is no longer in the DB. See schedule-record-only.md.)
 
 ### Chunk Embedding Records (R1833-R1845)
 - WriteChunkEmbedding(chunkID uint64, vec []float32): write EC[chunkID]
-  record. Key: `EC` + varint(chunkID). Value: float32 vector. Same txn
-  stamps SEC<chunkID-varint> via stampWrite. (R1836, R2182)
+  record. Key: `EC` + varint(chunkID). Value: the int8 encoding
+  (vec_int8.go, R3749, R3755). Same txn stamps SEC<chunkID-varint> via
+  stampWrite. (R1836, R2182)
 - WriteChunkEmbeddingBatch(chunks []ChunkVec): batch write. ChunkVec is
   {ChunkID uint64, Vec []float32}. Single allocSerial at the top of
   the callback; every batch record's SEC<...> entry is stamped with
   that one serial via stampWriteWith. (R1837, R2183)
 - ReadChunkEmbedding(chunkID uint64) ([]float32, error): read one EC
-  record by chunkID. (R1838)
+  record by chunkID, decoding either encoding (R1838, R3754).
 - ReadChunkEmbeddings(chunkIDs []uint64) [][]float32: batch read EC
   records for centroid computation. One View transaction. (R1842)
+- Vector codec (vec_int8.go): encodeChunkVec quantizes a float32 vector to
+  the int8 layout (R3749, R3750); decodeChunkVec returns float32 from either
+  encoding (R3754); chunkVecDim gives a stored value's dimension and whether
+  it is a vector at all, by the length rule (R3751, R3752); cosineFromBytes
+  scores either encoding against a query, int8 through the stored inverse
+  norm (R3753).
+- ConvertChunkEmbeddingsInt8(batch int) (converted int, before, after int64,
+  err error): rewrites every float32 EC value as int8 in batches, one write
+  transaction each, without touching the SEC stamps; values already int8 are
+  skipped, so an interrupted run resumes (R3756).
 - DeleteChunkEmbedding(chunkID uint64): delete one EC record and its
   matching SEC side-index entry in the same txn. (R1839, R2185)
 - DeleteChunkEmbeddingInTxn(txn *bbolt.Tx, chunkID uint64): delete one
@@ -386,7 +397,7 @@ is no longer in the DB. See schedule-record-only.md.)
 - DropChunkEmbeddings(): delete all EC and EF prefix records, and
   delete every SEC* side-index entry alongside the EC sweep. EF
   has no side-index. (R1844, R2193)
-- ScanChunkEmbeddingKeys() map[uint64]int: prefix scan EC keys, returns
+- ScanChunkEmbeddingKeys() map[uint64]int: prefix scan EC keys (dimension by chunkVecDim, R3752), returns
   chunkID → vector dimension. Used by embed validate. (R1845)
 
 ### Vector Freshness Substrate (S records, R2174-R2193)

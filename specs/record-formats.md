@@ -30,7 +30,7 @@ change them, we need to update the CLI code so it's up-to-date.
 | `B`    | Bible book index                | `B` + source + `\x00` + book + `\x00` + chapter                    | file path (string)                                                                 |
 | `D`    | Tag definition                  | `D` + tagname + fileid:8                                           | description bytes                                                                  |
 | `E:`   | Error condition                 | `E:` + name                                                        | JSON                                                                               |
-| `EC`   | Chunk embedding                 | `EC` + chunkID varint                                              | float32 vector (3072 bytes)                                                        |
+| `EC`   | Chunk embedding                 | `EC` + chunkID varint                                              | int8 vector (777 bytes)                                                            |
 | `ED`   | Tag-def embedding               | `ED` + tagname + fileid:8                                          | float32 vector (3072 bytes)                                                        |
 | `EF`   | File centroid                   | `EF` + fileID varint                                               | float32 sum (3072 bytes) + uint32 count                                            |
 | `EV`   | Tag-value embedding             | `EV` + tvid varint                                                 | float32 vector (3072 bytes)                                                        |
@@ -55,9 +55,10 @@ change them, we need to update the CLI code so it's up-to-date.
 Encoding conventions used throughout:
 - **fileid:8** — 8-byte big-endian `uint64`.
 - **varint** — unsigned LEB128 (`encoding/binary.Uvarint`).
-- **Vector size** — 768 dimensions × 4 bytes = 3072 bytes. Tied to
-  the `nomic-embed-text-v1.5` model dimensionality; future model
-  changes update this constant.
+- **Vector size** — 768 dimensions. As float32 (`ED`, `EF`, `EV`, `T`)
+  that is 3072 bytes; as int8 (`EC`) it is 777 bytes with its header.
+  Tied to the `nomic-embed-text-v1.5` model dimensionality; future model
+  changes update these sizes.
 
 ## Tag Records
 
@@ -210,7 +211,12 @@ Encoding conventions used throughout:
 ### EC — Chunk content embeddings
 
 - **Key:** `EC` + chunkID varint.
-- **Value:** float32 vector (3072 bytes for nomic-768).
+- **Value:** the int8 encoding (777 bytes for nomic-768): byte 0 the tag
+  `0xA8`, bytes 1-4 the scale (float32 LE), bytes 5-8 the inverse norm of the
+  int8 values (float32 LE), then one int8 per dimension. A value written
+  before `ec_version` 3 is float32 (3,072 bytes), told apart by length (a
+  multiple of 4) and converted at open; a zero-length value is the tag-only
+  sentinel. See [the int8 migration](migrations/complete/021-ec-int8.md).
 - **Semantic:** one embedding per unique chunk content. microfts2
   deduplicates chunk content — same text gets one C record with a
   unique chunkID, shared across files — so EC has one record per
@@ -405,7 +411,7 @@ during `ark init` and by config-mutating commands.
 
 | Name | Current value | Semantic |
 |------|---------------|----------|
-| `ec_version` | `"2"` | EC record schema version. On `DB.Open`, mismatch triggers drop of all EC + EF records (`db.go:286`). New ones regenerate during the next batch-embed pass; tag search degrades gracefully in the interim. |
+| `ec_version` | `"3"` | EC record schema version. On `DB.Open`, `"2"` (float32 vectors) converts every EC value to int8 in place; any other mismatch drops all EC + EF records, which regenerate during the next batch-embed pass while tag search degrades gracefully. |
 
 ## E: — Persistent error conditions
 
@@ -657,7 +663,9 @@ reader. The record class and its Store methods (`WriteDerivedFreshness` /
 On `DB.Open`, the database checks schema-version markers and reacts
 based on the cost of the mismatch:
 
-1. **`ec_version`** — if missing or != `"2"`, drop all EC and EF
+1. **`ec_version`** — `"2"` converts the float32 EC values to int8 in
+   place, from the stored floats, and sets `"3"` (nothing is re-embedded).
+   If missing or any other value, drop all EC and EF
    records. The next `BatchEmbedChunks` pass regenerates them.
    Search degrades gracefully (FTS still works) until the batch
    completes. This is automatic — the user doesn't see it as an

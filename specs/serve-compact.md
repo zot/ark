@@ -5,8 +5,8 @@ overwrites are reused for new writes, but the file itself never
 shrinks. After months of indexing, reindexing, and removal the
 on-disk size drifts well above what the live data needs.
 
-`Tx.WriteTo` writes a fresh copy of the database containing only
-live pages. The result is a defragmented database byte-equivalent
+bbolt's `Compact` writes a fresh copy of the database containing
+only live data. The result is a defragmented database equivalent
 to the original from the caller's perspective.
 
 `ark serve -compact` runs that compaction as a startup step before
@@ -15,48 +15,69 @@ startup is unchanged.
 
 ## Behavior
 
-When `-compact` is passed:
+When `-compact` is passed (or `auto_compact` is set, below):
 
 1. Acquire the file lock on `~/.ark/` (the same one that prevents
    two `ark serve` instances from running simultaneously). If
    another process holds it, fail with the usual error.
-2. Open the existing database read-only.
-3. Copy via `Tx.WriteTo` into a sibling path (`<dbpath>.compact`).
-4. On success: atomic rename of the compacted file into the
-   live database path, replacing the original. The original is
-   removed.
-5. On failure: leave the original in place, remove the partial
+2. Open the existing database read-only and read its freelist: the
+   bytes in free pages, which bbolt reports without walking the
+   file. The **estimated saving** is those free bytes as a share of
+   the file's size.
+3. **The savings check.** When the estimated saving is under 15%,
+   skip the copy, log why, and proceed with normal startup. Copying
+   the whole database costs about a minute on a 1.6 GB index
+   (measured 2026-11-02), so the copy is made only when it is
+   expected to pay.
+4. Otherwise copy every key and value into a sibling file with
+   bbolt's `Compact`, committing in transactions of at most 64 MB.
+   A single transaction would hold the whole copy's dirty pages in
+   memory until it commits, so the peak would track the database's
+   size.
+5. On success, when the copy is smaller than the original, rename
+   it over the live file atomically. The copy has already been paid
+   for, so any saving is kept.
+6. On failure: leave the original in place, remove the partial
    copy, log the error, and continue startup with the
    uncompacted DB. Compaction is best-effort — a failure here
    must not block service.
-6. Reopen the database and proceed with normal startup.
+7. Open the database and proceed with normal startup.
 
 The compaction window is single-process: server is not yet
 listening, no clients are connected. No write transactions can be
 in flight. Read-only is sufficient for the source database.
 
-Both microfts2 and ark databases are compacted (each is a separate
-`index.db` file under `~/.ark/`).
+The index is one bbolt file, `~/.ark/index.db`, holding both
+microfts2's and ark's records, so there is one database to compact.
+
+The estimate is a lower bound. It counts free pages only, while a
+copy also repacks leaves that writes have split to half full, so
+the real saving can exceed it. Logging both numbers whenever a copy
+runs is how the estimate is checked against what it predicts.
 
 ## Why startup, not on-demand
 
 Compaction is non-trivial — it copies every live page. Doing it
 mid-session would require quiescing writes and is not worth the
 complexity. Startup is the natural moment: the user has already
-chosen to restart, and the additional cost is bounded.
+chosen to restart, and the savings check keeps the cost to the
+startups where it buys something.
 
 ## Reporting
 
-Stdout messages, before the normal `serving on …` line:
+Log lines, before the normal `serving on …` line. A skipped copy
+names the numbers that decided it:
 
 ```
-compacting microfts2: 2.1 GB → 380 MB
-compacting ark: 188 KB → 188 KB
+compact: 98.0 MB free of 1.6 GB (6.1%), under the 15% threshold; skipping
 ```
 
-When the post-compaction size is within 5% of the original, log
-"already compact" and skip the rename for that database. Avoids
-unnecessary I/O on a fresh DB or one compacted recently.
+A copy that ran reports the estimate beside the result:
+
+```
+compact: 412.0 MB free of 1.9 GB (21.2%); compacting
+compacting ark: 1.9 GB → 1.5 GB (estimated 21.2%, actual 23.4%)
+```
 
 ## `auto_compact` in ark.toml
 

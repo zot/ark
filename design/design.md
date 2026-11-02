@@ -227,7 +227,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] crc-Config.md → `config.go`, `ptyhost.go`
 - [x] crc-Matcher.md → `match.go`
 - [ ] crc-TagMatcher.md → `tagmatch.go`
-- [ ] crc-Store.md → `store.go`
+- [x] crc-Store.md → `store.go`, `vec_int8.go`
 - [x] crc-Scanner.md → `scanner.go`, `emptyfiles_test.go`
 - [ ] crc-LinkTable.md → `links.go`
 - [x] crc-Indexer.md → `indexer.go`, `ext.go`, `ext_insert.go`
@@ -277,6 +277,8 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] crc-Uninstaller.md → `cmd/ark/uninstall.go`, `cmd/ark/selfdelete_windows.go`, `cmd/ark/selfdelete_other.go`, `cmd/ark/install_lifecycle.go`
 - [x] crc-StagedUpdate.md → `cmd/ark/staged_update.go`, `cmd/ark/staged_update_unix.go`, `cmd/ark/staged_update_windows.go`, `cmd/ark/update.go`, `cmd/ark/main.go`
 - [x] crc-UpdateBridge.md → `update_bridge.go`, `server.go`
+- [x] test-VecInt8.md → `vec_int8_test.go`
+- [x] test-Compact.md → `compact_test.go`
 - [x] test-StopCommand.md → `cmd/ark/stop_test.go`, `cmd/ark/stop_fallback_unix_test.go`, `cmd/ark/stop_fallback_windows_test.go`, `shutdown_race_test.go`
 - [x] test-PtyHost.md → `ptyhost_test.go`
 - [x] test-PtyBrowser.md → `pty_browser_test.go`
@@ -1323,3 +1325,5 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - T298: R2945 retired by R3733 (2026-10-31 #193: a close that wrote a finding keeps its task doc for the caller)
 - T299: R3039 retired by R3736 (2026-10-31 #193: a watermark-origin raw return keeps its request doc for the caller)
 - T300: R2797 retired by R3743 (2026-10-31: context_limit default lowered from 150000 to 80000, under Haiku 5.5's 100K price step)
+- T301: R2090 retired by R3748 (2026-11-02 compaction savings check: the decision moved before the copy (R3744, R3745); a copy already made is kept whenever smaller)
+- T302: R2153 retired by R3757 (2026-11-02 ec-int8: EC moved to int8, ED stays float32)

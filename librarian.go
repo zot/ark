@@ -659,7 +659,7 @@ func (l *Librarian) SearchChunksMulti(reqs []AboutRequest) ([]AboutResult, error
 			return nil, fmt.Errorf("about request %d: empty query vector", i)
 		}
 		if dim == 0 {
-			dim = len(r.QueryVec) * 4
+			dim = len(r.QueryVec)
 		}
 		var ns float64
 		for _, x := range r.QueryVec {
@@ -672,7 +672,7 @@ func (l *Librarian) SearchChunksMulti(reqs []AboutRequest) ([]AboutResult, error
 	}
 
 	err := l.db.store.ViewChunkEmbeddings(func(txn *bbolt.Tx, chunkID uint64, raw []byte) (bool, error) {
-		if len(raw) != dim {
+		if d, ok := chunkVecDim(raw); !ok || d != dim { // R3752
 			return true, nil
 		}
 		for i, r := range reqs {
@@ -931,7 +931,7 @@ func (l *Librarian) ChunksForTagDef(tag string, fileid uint64, k int) ([]ChunkSu
 // ChunksForTagDef (single def).
 // CRC: crc-Librarian.md | R2196, R2197, R2198, R2199, R2200, R2201, R2202
 func (l *Librarian) chunksForDefs(defs []TagDefEmbedding, k int) ([]ChunkSuggestion, error) {
-	dimBytes := len(defs[0].Vec) * 4
+	dim := len(defs[0].Vec)
 	queryNorms := make([]float64, len(defs))
 	for i, d := range defs {
 		var ns float64
@@ -945,7 +945,7 @@ func (l *Librarian) chunksForDefs(defs []TagDefEmbedding, k int) ([]ChunkSuggest
 	heap.Init(h)
 
 	err := l.db.store.ViewChunkEmbeddings(func(_ *bbolt.Tx, chunkID uint64, raw []byte) (bool, error) {
-		if len(raw) != dimBytes {
+		if d, ok := chunkVecDim(raw); !ok || d != dim { // R3752
 			return true, nil
 		}
 		perDef := make([]float64, len(defs))
@@ -1792,7 +1792,7 @@ func (l *Librarian) computeTagTopK(defs []TagDefEmbedding) ([]HotCorrelation, er
 	if len(defs) == 0 {
 		return nil, nil
 	}
-	dimBytes := len(defs[0].Vec) * 4
+	dim := len(defs[0].Vec)
 	queryNorms := make([]float64, len(defs))
 	for i, d := range defs {
 		queryNorms[i] = vecNorm(d.Vec)
@@ -1802,7 +1802,7 @@ func (l *Librarian) computeTagTopK(defs []TagDefEmbedding) ([]HotCorrelation, er
 	heap.Init(h)
 
 	err := l.db.store.ViewChunkEmbeddings(func(_ *bbolt.Tx, chunkID uint64, raw []byte) (bool, error) {
-		if len(raw) != dimBytes {
+		if d, ok := chunkVecDim(raw); !ok || d != dim { // R3752
 			return true, nil
 		}
 		var maxScore float64
@@ -1837,24 +1837,6 @@ func (l *Librarian) computeTagTopK(defs []TagDefEmbedding) ([]HotCorrelation, er
 		out[len(out)-1-j] = HotCorrelation{ChunkID: c.chunkID, Score: c.score}
 	}
 	return out, nil
-}
-
-// cosineFromBytes computes cosine similarity between a query vector
-// and a packed []float32 stored in LMDB byte form, without allocating
-// an intermediate float32 slice.
-func cosineFromBytes(raw []byte, query []float32, queryNorm float64) float64 {
-	var dot, normSq float64
-	for i, q := range query {
-		bits := binary.LittleEndian.Uint32(raw[i*4:])
-		x := float64(math.Float32frombits(bits))
-		dot += x * float64(q)
-		normSq += x * x
-	}
-	denom := queryNorm * math.Sqrt(normSq)
-	if denom == 0 {
-		return 0
-	}
-	return dot / denom
 }
 
 // EmbedQuery embeds a text string using the warm model.

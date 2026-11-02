@@ -2786,7 +2786,7 @@ func cmdServe(args []string) {
 	fs := flag.NewFlagSet("serve", flag.ExitOnError)
 	noScan := fs.Bool("no-scan", false, "skip startup reconciliation")
 	force := fs.Bool("force", false, "accept config changes, clear error conditions")
-	compact := fs.Bool("compact", false, "compact LMDB via mdb_env_copy2 before opening (overrides ark.toml auto_compact)")
+	compact := fs.Bool("compact", false, "compact the bbolt index before opening (overrides ark.toml auto_compact)")
 	fs.Parse(args)
 
 	// CRC: crc-StagedUpdate.md | Seq: seq-install.md#5 | R3532
@@ -2988,7 +2988,7 @@ func cmdStatus(args []string) {
 	filterFiles, excludeFiles, rest := parsePathFilterStack("ark status", args)
 
 	fs := flag.NewFlagSet("status", flag.ExitOnError)
-	showDB := fs.Bool("db", false, "show LMDB record counts by type")
+	showDB := fs.Bool("db", false, "show index record counts by type")
 	showChunks := fs.Bool("chunks", false, "show chunk size statistics")
 	tokenize := fs.Bool("tokenize", false, "measure in tokens (requires tag_model)")
 	heapFile := fs.String("heap", "", "write the running server's Go heap profile to FILE (go tool pprof)")

@@ -9,19 +9,64 @@ import (
 	"go.etcd.io/bbolt"
 )
 
-// CRC: crc-DB.md | R2086, R2087, R2088, R2090, R2981
+// compactTxMaxSize bounds each write transaction of the compaction copy.
+// bbolt.Compact with 0 copies the whole database in one transaction, whose
+// dirty pages stay in the Go heap until commit, so the peak heap tracks the
+// database size. Committing every compactTxMaxSize bytes keeps it bounded.
+// R3747
+const compactTxMaxSize = 64 << 20
+
+// compactMinSavings is the estimated saving, as a share of the file, below
+// which the copy is skipped: copying a 1.6 GB index costs about a minute
+// (measured 2026-11-02), so it is made only when expected to pay. R3745
+const compactMinSavings = 0.15
+
+// compactDecision estimates the saving from free-page bytes over the file
+// size and says whether it reaches compactMinSavings.
+// CRC: crc-DB.md | R3744, R3745
+func compactDecision(free, size int64) (share float64, run bool) {
+	if size <= 0 {
+		return 0, false
+	}
+	share = float64(free) / float64(size)
+	return share, share >= compactMinSavings
+}
+
+// CRC: crc-DB.md | R2087, R2088, R2981, R3744, R3745, R3746, R3747, R3748
 //
-// CompactDB rewrites microfts2's bbolt database at IndexPath(dbPath) using
-// bolt.Compact, which copies every key/value into a fresh file and so drops
-// the free pages bbolt does not reclaim in place. The compacted copy replaces
-// the live file on success. Must run before the file is opened by
-// microfts2/store. Failure is logged and ignored — startup continues with the
-// uncompacted DB. (R2981)
+// CompactDB rewrites the bbolt index at IndexPath(dbPath) using
+// bbolt.Compact, which copies every key/value into a fresh file and so drops
+// the free pages bbolt does not reclaim in place. It first estimates the
+// saving from the freelist and skips the copy when it is under
+// compactMinSavings. A copy that ran replaces the live file whenever it is
+// smaller. Must run before the file is opened by microfts2/store. Failure is
+// logged and ignored — startup continues with the uncompacted DB.
 func CompactDB(dbPath string) error {
 	live := IndexPath(dbPath)
-	if _, err := os.Stat(live); err != nil {
+	oldSize, err := fileSize(live)
+	if err != nil {
 		return nil // nothing to compact yet (fresh install)
 	}
+
+	// A read-only open loads the freelist only when asked, and Stats().FreeAlloc
+	// is filled in by a write commit, so the free bytes come from the page
+	// count the load sets.
+	src, err := bbolt.Open(live, 0644, &bbolt.Options{ReadOnly: true, PreLoadFreelist: true})
+	if err != nil {
+		return fmt.Errorf("open live db: %w", err)
+	}
+	// Close is idempotent: the deferred call covers early returns, and the
+	// explicit one after the copy releases src before the rename.
+	defer src.Close()
+	free := int64(src.Stats().FreePageN) * int64(src.Info().PageSize)
+	share, run := compactDecision(free, oldSize)
+	if !run {
+		log.Printf("compact: %s free of %s (%.1f%%), under the %.0f%% threshold; skipping",
+			formatBytesInternal(free), formatBytesInternal(oldSize), share*100, compactMinSavings*100)
+		return nil
+	}
+	log.Printf("compact: %s free of %s (%.1f%%); compacting",
+		formatBytesInternal(free), formatBytesInternal(oldSize), share*100)
 
 	compactDir := filepath.Join(dbPath, ".compact-tmp")
 	if err := os.RemoveAll(compactDir); err != nil {
@@ -33,38 +78,25 @@ func CompactDB(dbPath string) error {
 	defer os.RemoveAll(compactDir)
 
 	compacted := filepath.Join(compactDir, IndexFileName)
-
-	src, err := bbolt.Open(live, 0644, &bbolt.Options{ReadOnly: true})
-	if err != nil {
-		return fmt.Errorf("open live db: %w", err)
-	}
 	dst, err := bbolt.Open(compacted, 0644, nil)
 	if err != nil {
-		src.Close()
 		return fmt.Errorf("open compact db: %w", err)
 	}
-	if err := bbolt.Compact(dst, src, 0); err != nil {
-		dst.Close()
-		src.Close()
-		return fmt.Errorf("compact: %w", err)
-	}
+	err = bbolt.Compact(dst, src, compactTxMaxSize)
 	dst.Close()
 	src.Close()
-
-	oldSize, err := fileSize(live)
 	if err != nil {
-		return fmt.Errorf("stat live db: %w", err)
+		return fmt.Errorf("compact: %w", err)
 	}
+
 	newSize, err := fileSize(compacted)
 	if err != nil {
 		return fmt.Errorf("stat compacted db: %w", err)
 	}
-
-	log.Printf("compacting ark: %s → %s", formatBytesInternal(oldSize), formatBytesInternal(newSize))
-
-	// R2090: skip rename if size reduction under 5%
-	if newSize >= oldSize-(oldSize/20) {
-		log.Printf("compact: already compact (%.1f%% of original), skipping rename", float64(newSize)/float64(oldSize)*100)
+	actual := 1 - float64(newSize)/float64(oldSize)
+	log.Printf("compacting ark: %s → %s (estimated %.1f%%, actual %.1f%%)",
+		formatBytesInternal(oldSize), formatBytesInternal(newSize), share*100, actual*100)
+	if newSize >= oldSize {
 		return nil
 	}
 

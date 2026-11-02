@@ -3648,8 +3648,13 @@ implementation, not a separate format break.
 - **R2087:** Compaction copies into a sibling path (`<dbpath>.compact`); on success the original is replaced via atomic rename. On failure, the original is left in place, the partial copy is removed, and the error is logged.
 - **R2088:** Compaction failure must not block service. Startup continues with the uncompacted database.
 - **R2089:** Compaction occurs while the file lock on `~/.ark/` is held and the server is not yet listening; no read-only or read-write transactions are in flight from clients.
-- **R2090:** When the post-compaction size of an environment is within 5% of the original size, the rename is skipped and the message "already compact" is logged. (inferred — avoids unnecessary I/O on a fresh DB or one compacted recently.)
+- **~~R2090:~~** (Retired T301 — see R3748) When the post-compaction size of an environment is within 5% of the original size, the rename is skipped and the message "already compact" is logged. (inferred — avoids unnecessary I/O on a fresh DB or one compacted recently.)
 - **R2091:** Compaction emits a stdout line per environment of the form `compacting <env>: <oldSize> → <newSize>` before the normal `serving on …` message.
+- **R3744:** Before copying, compaction opens the database read-only and estimates the saving as the free-page bytes its freelist reports, as a share of the file's size, without walking the file's pages.
+- **R3745:** When the estimated saving is under 15%, the copy is skipped and a log line names the free bytes, the file size, the estimated share, and the threshold.
+- **R3746:** When the estimated saving is 15% or more, a log line names the estimate before the copy starts, and the result line reports the old size, the new size, the estimated share, and the actual share.
+- **R3747:** The compaction copy commits in write transactions of at most 64 MB, so its peak memory does not track the database's size.
+- **R3748:** After a copy, the compacted file replaces the original whenever it is smaller.
 
 ## Feature: ark tag verify
 **Source:** specs/tag-verify.md
@@ -3707,6 +3712,19 @@ implementation, not a separate format break.
 - **R2122:** `Rebuild` populates `routedTagsByTvidExt` while scanning X records: for each X record's routed_tvids list, decode each tvid via `TvidMap.Resolve` to (tag, value) and accumulate into the map under the tvid_ext key. Multiple X records sharing the same tvid_ext write the same routed list (routed-tags are a property of the tvid_ext, not the target_chunkid), so later writes are idempotent.
 - **R2123:** `applyIndexExt` and `applyReresolve` keep `routedTagsByTvidExt` current alongside the other maps — Adds populate the entry, the Empty-new-set branch drops it. `CleanupSource` drops the entry when the tvid_ext is evicted from the other ExtMap maps.
 - **R2124:** `ExtMap.ExtTagFiles(tags []string)` returns `[]TagFileRecord` for every (tvid_ext, target_chunkid) pair where the cached routed-tag set intersects the requested tags. `ExtMap.ExtTagValueChunks(tag, value string)` returns `[]uint64` of target chunkids when `routedTagsByTvidExt[tvid_ext]` contains a matching (tag, value) pair. Both accessors walk persistent and overlay routings in a single pass under one RLock — they replace the historical `OverlayTagFiles` / `OverlayTagValueFiles` pair which only saw overlay routings.
+
+## Feature: int8 chunk vectors
+**Source:** specs/migrations/complete/021-ec-int8.md
+
+- **R3749:** An `EC` value in the int8 encoding is: byte 0 the tag `0xA8`; bytes 1-4 the scale, float32 little-endian; bytes 5-8 the inverse norm, float32 little-endian; then one int8 per dimension (777 bytes for 768 dimensions).
+- **R3750:** Quantization is per vector and symmetric: scale is the largest absolute component over 127, each component is the nearest integer to component over scale, and the inverse norm is one over the Euclidean norm of the int8 values. An all-zero vector stores scale 0 and inverse norm 0.
+- **R3751:** A reader tells the encodings apart by length: a zero-length value is the tag-only sentinel, a length that is a multiple of 4 is float32, and any other length is int8 only if its first byte is the tag; anything else is not a vector.
+- **R3752:** A stored vector's dimension is its length over 4 for float32 and its length minus 9 for int8. Every check that derives a dimension from a value's length, or compares a value's length with an expected size, uses this rule.
+- **R3753:** Vector scans score both encodings: float32 by cosine as before, int8 as the dot product of the query with the int8 values, times the stored inverse norm, over the query's norm.
+- **R3754:** Reading an `EC` value as a float32 vector decodes either encoding; an int8 value decodes to its values times its scale.
+- **R3755:** Every new `EC` write uses the int8 encoding.
+- **R3756:** When the database opens with `ec_version` 2, every float32 `EC` value is converted to int8 in place from the stored float32, in batches each written in its own transaction, without re-stamping the records; progress and the bytes before and after are logged, and `ec_version` is set to 3 when the conversion finishes. A conversion interrupted part way resumes at the next open. A fresh database starts at `ec_version` 3.
+- **R3757:** The `ED`, `EF` and `EV` vector records stay float32; only `EC` uses the int8 encoding.
 
 ## Feature: auto_compact in ark.toml
 **Source:** specs/serve-compact.md, specs/cli-commands.md
@@ -3769,7 +3787,7 @@ implementation, not a separate format break.
 
 - **R2151:** Each tag-definition (D record) has a parallel ED record holding a float32 vector embedding of the definition's description text. One ED per (tag, fileid), keyed `ED` + tagname + fileid:8.
 - **R2152:** ED embeds the description text alone — not the tag name. The chunk → tag-name query direction makes the name's lexical surface bias the vector against the description's meaning, so the name is excluded.
-- **R2153:** ED uses the same float32 vector format and dimensionality as EV and EC (3072 bytes for nomic-768).
+- **~~R2153:~~** (Retired T302 — see R3757) ED uses the same float32 vector format and dimensionality as EV and EC (3072 bytes for nomic-768).
 - **R2154:** When a fileid's D records are replaced (`Store.UpdateTagDefs`), the fileid's ED records are dropped in the same transaction. Mirrors D's R505 lifecycle.
 - **R2155:** When a fileid's D records are removed (`Store.RemoveTagDefs`), the fileid's ED records are dropped in the same transaction.
 - **R2156:** When D records are appended (`Store.AppendTagDefs`), no ED writes occur synchronously — newly added (tag, fileid) pairs are picked up by the next batch-embed pass via `Store.MissingTagDefEmbeddings`. Mirrors D's R511 append path.

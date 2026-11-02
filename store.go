@@ -3247,7 +3247,7 @@ type ChunkVec struct {
 func (s *Store) WriteChunkEmbedding(chunkID uint64, vec []float32) error {
 	return s.bolt.Update(func(txn *bbolt.Tx) error {
 		key := chunkEmbedKey(chunkID)
-		if err := bPut(txn, key, float32ToBytes(vec)); err != nil {
+		if err := bPut(txn, key, encodeChunkVec(vec)); err != nil { // R3755
 			return err
 		}
 		return s.stampWrite(txn, []byte(prefixEmbedChunk), key[len(prefixEmbedChunk):])
@@ -3269,7 +3269,7 @@ func (s *Store) WriteChunkEmbeddingBatch(chunks []ChunkVec) error {
 		}
 		for _, c := range chunks {
 			key := chunkEmbedKey(c.ChunkID)
-			if err := bPut(txn, key, float32ToBytes(c.Vec)); err != nil {
+			if err := bPut(txn, key, encodeChunkVec(c.Vec)); err != nil { // R3755
 				return err
 			}
 			if err := stampWriteWith(txn, []byte(prefixEmbedChunk), key[len(prefixEmbedChunk):], serial); err != nil {
@@ -3289,9 +3289,7 @@ func (s *Store) ReadChunkEmbedding(chunkID uint64) ([]float32, error) {
 		if err != nil {
 			return err
 		}
-		data := make([]byte, len(v))
-		copy(data, v)
-		vec = bytesToFloat32(data)
+		vec = decodeChunkVec(v) // R3754: copies out of the mmap
 		return nil
 	})
 	if isNotFound(err) {
@@ -3310,9 +3308,7 @@ func (s *Store) ReadChunkEmbeddings(chunkIDs []uint64) [][]float32 {
 			if err != nil {
 				continue
 			}
-			data := make([]byte, len(v))
-			copy(data, v)
-			result[i] = bytesToFloat32(data)
+			result[i] = decodeChunkVec(v) // R3754: copies out of the mmap
 		}
 		return nil
 	})
@@ -3488,6 +3484,62 @@ func (s *Store) ViewChunkEmbeddings(fn func(txn *bbolt.Tx, chunkID uint64, vec [
 	return err
 }
 
+// ConvertChunkEmbeddingsInt8 rewrites every float32 EC value in the int8
+// encoding, batch values at a time, each batch read in one View and written
+// in its own Update so memory stays bounded. The SEC stamps are left alone:
+// the vectors mean what they meant. Values already int8 (or the tag-only
+// sentinel) are skipped, so an interrupted run resumes where it stopped.
+// It reports the running count to progress after each batch, and returns
+// how many values it converted and their bytes before and after.
+// CRC: crc-Store.md | R3756
+func (s *Store) ConvertChunkEmbeddingsInt8(batch int, progress func(converted int)) (converted int, before, after int64, err error) {
+	prefix := []byte(prefixEmbedChunk)
+	next := prefix
+	for next != nil {
+		var keys, vals [][]byte
+		var resume []byte
+		err = s.bolt.View(func(txn *bbolt.Tx) error {
+			c := txn.Bucket(arkBucketName).Cursor()
+			for k, v := c.Seek(next); k != nil && bytes.HasPrefix(k, prefix); k, v = c.Next() {
+				if len(keys) == batch {
+					resume = bytes.Clone(k)
+					return nil
+				}
+				if len(v) == 0 || len(v)%4 != 0 {
+					continue
+				}
+				keys = append(keys, bytes.Clone(k))
+				vals = append(vals, encodeChunkVec(bytesToFloat32(v)))
+				before += int64(len(v))
+			}
+			return nil
+		})
+		if err != nil {
+			return converted, before, after, err
+		}
+		if len(keys) > 0 {
+			err = s.bolt.Update(func(txn *bbolt.Tx) error {
+				for i, k := range keys {
+					if err := bPut(txn, k, vals[i]); err != nil {
+						return err
+					}
+					after += int64(len(vals[i]))
+				}
+				return nil
+			})
+			if err != nil {
+				return converted, before, after, err
+			}
+			converted += len(keys)
+			if progress != nil {
+				progress(converted)
+			}
+		}
+		next = resume
+	}
+	return converted, before, after, nil
+}
+
 // ScanChunkEmbeddingKeys scans all EC records, returning chunkID → vector dimension. R1845
 func (s *Store) ScanChunkEmbeddingKeys() (map[uint64]int, error) {
 	result := make(map[uint64]int)
@@ -3495,7 +3547,7 @@ func (s *Store) ScanChunkEmbeddingKeys() (map[uint64]int, error) {
 		return scanPrefix(txn, []byte(prefixEmbedChunk), func(k, v []byte) error {
 			rest := k[len(prefixEmbedChunk):]
 			chunkID, _ := binary.Uvarint(rest)
-			result[chunkID] = len(v) / 4
+			result[chunkID], _ = chunkVecDim(v) // R3752
 			return nil
 		})
 	})

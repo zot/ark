@@ -1,0 +1,359 @@
+# Storage
+
+ark keeps its whole index in one bbolt file, `~/.ark/index.db`, holding both
+microfts2's buckets and ark's. On 2026-11-02 that file was 1.9 GB, and the
+vector records (`EC`, `ED`, `EF`, `EV`) were about 500 MB of its 1.1 GB of
+key and value data, the largest group in it. This carve asks how to make that
+storage smaller and cheaper to maintain without slowing queries much: by
+measuring where the bytes go, by encoding the big buckets more tightly, and by
+splitting the file, starting with the vectors.
+
+It matters most on small machines. Bill's Steam Deck runs against its memory
+limit, which is why he runs `auto_compact`; the index is mmap'd, so a smaller
+file is a smaller working set for the page cache to hold.
+
+Opened by Bill, 2026-11-02, from the observability carve's look at startup
+time, as `db-split`; renamed `storage` the same day when the profiling pass
+(Item 3) made splitting one tool among several.
+
+## Status
+
+- [ ] **Item 1 — the vector store in its own file.** **OPEN (not queued.)** See
+      Item 1.
+- [ ] **Item 2 — incremental compaction.** **OPEN (not queued.)** Whether bbolt
+      can be compacted in pieces instead of by a full copy. See Item 2.
+- [ ] **Item 3 — the storage profile.** **OPEN (not queued.)** Measure where the
+      bytes go per bucket and what each lever would save and cost, before
+      choosing any. See Item 3.
+- [ ] **Item 4 — the storage engine.** **OPEN (not queued.)** Whether bbolt is
+      still the right engine; SQLite is the candidate Bill raised. See Item 4.
+- [ ] **Item 5 — minified and generated files.** **OPEN (not queued.)** Detect
+      them, keep them out of the index, and record each in its source's
+      exclude list. See Item 5.
+- [x] ~~**Item 6 — the compaction savings check.**~~ **LANDED (2026-11-02 — `#194`.)** Copy
+      only when the freelist promises 15%. See Item 6.
+- [x] ~~**Item 7 — int8 vectors.**~~ **LANDED (2026-11-02 — `#195`.)** Store chunk vectors as
+      int8, a quarter of today's size, with ranking effectively unchanged. See
+      Item 7.
+
+<a id="problem"></a>
+## The problem
+
+Found 2026-11-02: with `auto_compact = true`, startup spent 62 s (process start
+11:59:03, the compaction line 12:00:05) copying 1.5 GB through `bbolt.Compact`,
+found the copy only 2.3% smaller, and discarded it under R2090's 5% rule. The
+copy is all-or-nothing because the file is: every record is copied to learn
+whether any space can be won. That was cheap under LMDB, where compaction was
+fast and the index much smaller.
+
+Compaction is opt-in (R2085, R2125), so a default install does not pay this.
+The question the split raises is wider than startup, though.
+
+<a id="model"></a>
+## Why the vectors first
+
+These are reasons, not measurements; nothing here has been timed.
+
+- **They are already eventually consistent.** A vector is computed after its
+  chunk is stored, by a later pass, and search tolerates a chunk with no vector
+  yet. Nothing requires one transaction to commit a chunk and its vector
+  together, so a separate file loses no guarantee ark relies on today. A vector
+  orphaned by a deleted file is a sweep's job, as a missing one already is.
+- **They churn.** Every re-embed pass rewrites them, which is what fragments a
+  file, so separating them keeps the churn where it can be compacted or simply
+  rebuilt.
+- **bbolt allows one writer per file.** Today an embedding pass's write
+  transaction and an indexing write exclude each other. Two files means two
+  writers. Whether that contention matters is unmeasured; a goroutine dump
+  during a busy embed would say.
+- **Rebuilding vectors becomes deleting a file**, without touching the FTS index.
+
+What it costs: `EC` is keyed by chunk id, which microfts2's `C` records own, so
+references cross files; a second open, close and lock; the write actor
+([architecture.md](../specs/architecture.md)) owning two transactions; and
+updates to [record-formats.md](../specs/record-formats.md), `ark status -db`,
+and `ark rebuild`.
+
+## Parts
+
+**Item 1.** Move the vector records into a file of their own. To settle in
+design: which buckets move (the four `E*` vector classes for certain; whether
+the recall and tag-total records follow), how the write actor serialises
+writes to two files, how orphans are swept, how `ark rebuild` and
+`ark status -db` see two files, and the migration of an existing index.
+
+**Item 2.** Incremental compaction. bbolt has no API for it, and never
+shrinks its file: it truncates only to grow (`db.go`, and `bolt_windows.go`
+for the mmap size), and the meta page's high-water mark never decreases.
+`bbolt.Compact`'s `txMaxSize` only splits the copy into several commits; it is
+still a full copy.
+
+A partial trick exists, read from bbolt v1.4.3's source on 2026-11-02 and not
+tried. The default freelist (`FreelistArrayType`, `db.go:1356`) allocates the
+*lowest* contiguous free run (`internal/freelist/array.go`, `Allocate`), and
+bbolt is copy-on-write, so rewriting a key moves its leaf and branch path into
+the lowest free pages. Rewriting the records that sit in high pages, a little
+at a time in small transactions while serving, would therefore pack the live
+data toward the front of the file. It cannot shrink the file, since nothing
+lowers the high-water mark; that would mean editing the meta pages and freelist
+by hand while the file is closed. The hashmap freelist does not allocate
+lowest-first, so the trick depends on the array type.
+
+What incremental compaction would buy is mostly disk space: free pages inside
+the file are reused anyway. With the vectors in their own file, "compact" for
+that file can simply be "rebuild", which may make this item unnecessary.
+
+**Item 3.** A profiling pass over the index, measurement first. From
+`ark status -db` on 2026-11-02 (values only, keys are small):
+
+| bucket | values | lever to measure |
+|---|---|---|
+| `EC` chunk-embeds | 447 MB over 154,375 records, about 2.9 KB each | apparently float32 at 768 dims; int8 quantization is a quarter of that, and nomic-embed v1.5 is Matryoshka-trained, so truncation to 512 or 256 dims is possible. Cost: recall, to be measured on real queries. |
+| `C` chunks | 326 MB | how well chunk values compress, and at what read cost |
+| `T` trigrams | 158 MB | posting-list encoding |
+| `F` files | 114 MB over 9,804 records, about 11.6 KB each | large for per-file metadata; first find out what it holds |
+
+**Quantizing the vectors, and what to compare.** Two kinds of "ternary" turn
+up when this is researched, and only one of them saves storage. Ternary
+*weights* (BitNet-style models, and the ternary-weight embedding models built
+on them) make the model smaller and faster to run, but still emit float
+vectors, so `EC` would not shrink; their benefit would be cheaper embedding
+passes, a separate question, and adopting one means re-embedding the corpus.
+Ternary *vectors* quantize the output, and can be applied to the vectors ark
+already has. The offline comparison, using stored chunk vectors as stand-in
+queries so no model runs: top-20 agreement with float32 for int8 (768 bytes),
+int8 at 512 dimensions (Matryoshka), ternary (2 bits a dimension, 192 bytes),
+and binary (96 bytes). Bill raised ternary on 2026-11-02, from a Gemini
+survey; the survey mixed weight and vector quantization, and its figures are
+not evidence here.
+
+**Measured 2026-11-02** on a copy of the index: 152,777 vectors (3,072-byte
+`EC` values, little-endian float32, stored unnormalized with norms 12.6 to
+24.1, harmless since ark scores by cosine; plus 1,654 empty values, the
+tag-only sentinel), 100 stored vectors as queries with seed 20261102, each
+scheme's top-K compared with float32 cosine's. Probe source:
+`~/storage-probe-20261102/quant/`.
+
+| scheme (cosine-corrected) | bytes | recall@10 mean / min | float top-1 in top-10 |
+|---|---|---|---|
+| int8 | 768 | 0.994 / 0.90 | 100% |
+| int8, first 512 dims | 512 | 0.843 / 0.50 | 100% |
+| ternary, float query | 192 | 0.791 / 0.50 | 100% |
+| ternary, both quantized | 192 | 0.728 / 0.30 | 99% |
+| binary, float query | 96 | 0.692 / 0.30 | 97% |
+| binary, both quantized | 96 | 0.569 / 0.10 | 97% |
+
+- **int8 is effectively lossless**, provided the score divides by the stored
+  quantized vector's norm; a literal dot over int8 values ranks badly (0.18),
+  since each vector's scale differs.
+- **Ternary beats binary by about 10 points** with a float query and 16 with
+  both sides quantized, for twice binary's bytes; 43% of its values were zero
+  at the threshold used (0.7 × mean |x|), which was not tuned.
+- **The 512-dimension row does not test Matryoshka.** The stored vectors are
+  not the normalized output nomic's procedure truncates (it applies layer
+  norm first), so this is a naive truncation, not the trained one.
+- **Caveat on all rows:** the queries are stored chunk vectors, not the short
+  search-query embeddings ark's searches use, so real queries may behave
+  differently.
+
+The table is the starting point, not the result: each lever needs its own
+measurement of bytes saved and of query time before and after. Each row is a
+precise question, so the counting can be delegated (one `measurer` per
+question); what the numbers mean is decided here.
+
+**The first measurement: how fast the file grows after a compaction.** Two
+readings on 2026-11-02 suggest it gives the space back quickly. The size
+formatter uses binary units, so "1.5 GB" is at most 1.664 × 10⁹ bytes; the
+12:00:05 compaction left the file about there, and at 12:19 it was
+1,883,201,536 bytes, at least 219 MB more after 19 minutes of light use. After
+the 12:47:51 compaction it was 1,670,377,472 bytes by 12:49:41.
+
+The hour after that compaction was sampled (12:54 to 13:54, every 2 minutes,
+`.scratch/storage-probe/growth-20261102.tsv`): one step of 23.5 MB in the first
+interval, alongside 16 file events, then **no growth at all** for 58 minutes
+and 20 more events, the free pages absorbing every write. So the file does not
+creep under light load. That hour was nearly idle, though (32 chat-log events
+in all), so it did not test the busy append cycle below. Both jumps seen so far
+followed a startup or heavy work (reconcile, embedding passes, rebuilt
+bundles): growth looks bursty, not steady. The next sample should cover a busy
+working session, starting at a restart.
+
+Bill named the likely driver (2026-11-02): a constant cycle in which Claude
+appends lines to its JSONL chat logs, ark gets a file event, and ark updates
+the index for that file. It runs all the time, about 12,900 `watch: file
+changed` lines in the current log. Two unproven explanations for why it would
+grow the file rather than reuse pages:
+
+- **Pinned pages.** bbolt cannot reuse a page freed by a write while any read
+  transaction older than that write is open. The operation snapshots
+  ([architecture.md](../specs/architecture.md)) are read transactions; a
+  long-lived one makes every write in the meantime allocate at the end of the
+  file. bbolt's `Stats().OpenTxN` and the freelist's pending count would say,
+  and neither is exposed by ark today.
+- **Large rewrites per append.** If a file's record grows with its chunk
+  count, each append to a long chat log rewrites a large value. `F` averages
+  11.6 KB per file, and chat logs are the longest files ark indexes.
+
+The time series (file size and watcher events, sampled through an hour) and an
+offline look at a copy of the file (free pages, the largest `F` values) come
+first; the probe and its reasons are in `.scratch/storage-probe/`.
+
+**Measured on a copy, 2026-11-02** (txid 11880, about seven minutes after the
+12:47:51 compaction; probe sources in `~/storage-probe-20261102/`, outside the
+repo):
+
+- **Free pages: 25,692 of 407,807 (6.3%, 105 MB)** already. Free and pending
+  could not be told apart from outside.
+- **Page fill.** `ark` allocates 716 MB of pages for 545 MB in use (76%); `fts`
+  841 MB for 704 MB (84%). Nearly half of all pages (184,612) are leaf
+  overflow pages.
+- **The vectors fit 4 KB pages badly.** The `E` prefixes hold 172,694 values
+  averaging 3,043 bytes. None exceeds a page alone, but a leaf holding two of
+  them spills into an overflow page, so they occupy about 8 KB per 6 KB of
+  data. That is the 76%. A smaller vector encoding (Item 3's quantization)
+  would pack several per page and win on both counts.
+- **The largest `F` records are minified JavaScript, not chat logs.** 0 of the
+  top 20 are `.jsonl`. They are ark's own build outputs, each indexed twice
+  (`markdown-editor/dist/ark-markdown-editor.js` and its `cache/html/` copy,
+  1.78 MB each; `pdf-chunk-element.worker.js` and its copy, 1.07 MB each),
+  and eight saved web pages under `bill/GitHubListings/`, each carrying the
+  same `main.js` (1.28 MB) and `vendor.js` (732 KB). A build rewrites the dist
+  copies, and a rewrite of one of these rewrites a 1.8 MB `F` value plus its
+  chunks.
+- **Chat logs:** 2,958 of 9,806 `F` records, 39.5 MB together (about 13 KB
+  each). Not measured: the `F` size of the few live session logs that are
+  appended every few seconds.
+
+Compaction's own memory use belongs with this item. Startup compaction copied
+the database in one bbolt write transaction (`txMaxSize` 0), whose dirty pages
+stay in the Go heap until commit; bbolt's own comment on `Compact` warns that
+this runs out of memory on large datasets. Bounded to 64 MB per transaction on
+2026-11-02. The peak before and after was not measured.
+
+**The savings check landed 2026-11-02** (`specs/serve-compact.md`, R3744 to
+R3748, retiring R2090's after-the-fact 5% rule). Startup compaction now reads
+the freelist first and copies only when free pages are at least 15% of the
+file, logging the estimate either way and the actual saving when it copies.
+The estimate is a lower bound (it cannot see leaves that writes have split to
+half full), and the logged pairs are how to learn by how much.
+
+**Item 4.** The storage engine. Bill is not attached to bbolt (2026-11-02) and
+raised SQLite as possibly better on RAM. Nothing is measured; these are the
+considerations to test:
+
+- **It has what bbolt lacks.** `auto_vacuum=INCREMENTAL` with
+  `PRAGMA incremental_vacuum(N)` returns free pages in small steps while
+  serving (Item 2 as a built-in), and `VACUUM INTO` is the full copy.
+- **Memory is bounded by configuration, not file size.** SQLite reads through a
+  page cache of a set size; bbolt maps the whole file. Mapped pages are clean
+  and reclaimable, so how much of bbolt's footprint is real pressure is itself
+  a measurement (anonymous against file-backed RSS on the Deck).
+- **It does not cure a pinned-page pattern.** In WAL mode a long-lived reader
+  stalls checkpointing and the WAL grows instead. If Item 3 finds the growth
+  comes from how ark holds read transactions, that moves with us to any
+  engine, so Item 3 comes first.
+- **CGO-free stays possible** with `modernc.org/sqlite` (pure Go, slower than
+  the cgo build), which keeps the single static binary and Windows builds.
+- **The cost is large.** microfts2's trigram index is built directly on bbolt,
+  and the LMDB to bbolt move only finished at v0.5.0. SQLite's FTS5 has a
+  trigram tokenizer, which could take over part of microfts2's work rather
+  than merely host it; that changes what microfts2 is, and is Bill's call.
+
+**Item 5.** Minified and generated files. Trigrams over minified JavaScript
+are useless (Bill, 2026-11-02): nobody searches a bundle, and each one costs a
+large `F` record, many chunks and their postings. Bill's direction: detect
+them, and add each to an exclude list in its source as it is found.
+
+A candidate signal, measured 2026-11-02 over the 674 indexed `.js`, `.css` and
+`.json` files: the share of a file's bytes that sit in lines longer than 500
+characters (probe output in `~/storage-probe-20261102/longlines.tsv`).
+
+| share | files | bytes |
+|---|---|---|
+| ≥ 0.9 | 197 | 36.0 MB |
+| 0.5 to 0.9 | 18 | 6.6 MB |
+| 0.1 to 0.5 | 13 | 12.4 MB |
+| < 0.1 | 446 | 2.8 MB |
+
+The top band is 153 `.js`, 34 `.css` and 10 `.json`: 152 are the saved
+GitHub job pages' assets (`bill/GitHubListings/*_files/`), most of the rest are
+copies of the same `html/` bundles in a dozen trees (`.ui`, `.ui-bak`, `cache`,
+`install`, `TMP`, `site`, `demo`), plus single-line JSON data under
+job-tracker storage and SBOMs inside a Python `.venv`. What the signal misses
+matters as much: ark's own esbuild bundles (`ark-markdown-editor.js`,
+`pdf-chunk-element.worker.js`, `luhmann-terminal-element.js`, each indexed
+twice, in `dist/` and `cache/html/`) score only 0.12 to 0.24, because esbuild's
+output is not minified. They are generated, not minified, and line length
+cannot see that.
+
+To settle in design: the threshold; whether single-line JSON data counts
+(probably not, it is data a person may search); exempting `.jsonl`, whose long
+lines are the chat-log format; whether a detected file is skipped with a `U`
+record (reason `minified`, so it stays visible in `ark files --unresolved`)
+or indexed and flagged; whether ark appends the exclude itself or proposes it
+for a person to accept; and what catches generated-but-readable bundles
+(build directories such as `dist/` and `cache/`, a `sourceMappingURL` trailer,
+or a duplicate-content check, since every one of them appears twice).
+
+**Proposals are comments in `ark.toml`** (decided below). ark writes each
+proposed exclude as a commented-out line in the source it belongs to, and a
+person accepts it by uncommenting. That needs one thing first: today ark cannot
+write `ark.toml` without deleting its comments. `Config.SaveConfig`
+(`config.go`) re-encodes the whole struct with `toml.NewEncoder` and replaces
+the file, and every config write goes through it (five call sites, including
+adding a source). So the first `ark config` change after a proposal would erase
+it, and erase anything a person wrote there. The prerequisite is a lossless
+`ark.toml` writer in the simple-dom style: model only what ark edits (top-level
+keys, `[[source]]` tables and their keys) and re-emit every other byte as it
+was, comments included.
+
+**Item 6.** The compaction savings check: startup compaction reads the
+freelist first and copies only when free pages are at least 15% of the file,
+logging the estimate either way and the actual saving when it copies. Grew out
+of Item 3's finding that the copy cost a minute and usually won little. Its
+behaviour lives in `specs/serve-compact.md`.
+
+**Item 7.** int8 vectors. Item 3's measurement found int8 effectively lossless
+(recall@10 0.994 against float32, worst query 0.90) at a quarter of the bytes:
+768 a vector instead of 3,072, so the chunk vectors drop from about 447 MB to
+about 115 MB and pack five to a 4 KB page instead of wasting a quarter of each.
+Bill wants to see the saving (2026-11-02).
+
+What the measurement fixed about the encoding: the score must divide by each
+stored vector's own norm. A plain dot product over int8 values ranked badly
+(recall 0.18), because each vector's scale differs. So a stored vector carries
+its quantized values and enough to recover its norm.
+
+**Landed and measured on the live index, 2026-11-02.** The first restart's
+conversion turned 152,827 vectors from 447.7 MB into 113.2 MB in 13 seconds;
+the savings check that start found 9.7% free and skipped the copy. The second
+restart's check found 27.4% free and compacted: 1.6 GB to 1023 MB, an actual
+saving of 38.3%, so the free-page estimate ran 11 points under, as a lower
+bound should. The index went from 1.8 GB that morning to 1.0 GB. The format is
+in `specs/record-formats.md`; the migration is
+`specs/migrations/complete/021-ec-int8.md`.
+
+The existing vectors can be converted in place, with no re-embedding: int8 is
+computed from the float32 already stored. To settle in design: whether the
+smaller vector classes (`ED`, `EF`, `EV`, about 54 MB together) convert too or
+only `EC`; how the conversion runs on an existing index (a migration at
+startup, or as records are next written); and how a reader tells the two
+encodings apart while both exist.
+
+## Decisions
+
+- DECIDED (Bill, 2026-11-02): the split is its own carve, apart from
+  observability, since it is storage, not visibility.
+- DECIDED (Bill, 2026-11-02): the carve is `storage`, not `db-split`, and holds
+  the profiling pass (Item 3) beside the split.
+- DECIDED (Bill, 2026-11-02): detected minified and generated files are
+  proposed, not excluded silently. Each proposal is recorded as a comment in
+  `ark.toml`, in the source it belongs to, for a person to accept by
+  uncommenting. This requires comment-preserving `ark.toml` writes first
+  (Item 5).
+
+## Open questions
+
+@undecided: which buckets beyond the four vector classes move with Item 1; settled in Item 1's design.
+@undecided: whether Item 2 is still worth doing once vectors can be rebuilt by deleting their file; settled after Item 1 lands.
+@undecided: bbolt or SQLite (or another engine); settled after Item 3's measurements say whether the growth is the engine's or our usage's.

@@ -152,7 +152,7 @@ again, the state of things>
 
 *The heading was added 2026-08-18, after a reset verb deleted 320 lines of standing
 context from a live current file.* Before it the active item was defined as **everything
-after the `---` rule**, so a verb honouring that definition deletes whatever else is down
+after the `---` rule**, so a verb honoring that definition deletes whatever else is down
 there — correctly targeted against a wrong model of the document. A named region can be
 found; a region defined as *the rest of the file* can only be assumed. A file with no
 `## Active` is legacy: add the heading beneath the rule, above the placeholder.

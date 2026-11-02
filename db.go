@@ -33,6 +33,14 @@ var Version = "dev"
 // CRC: crc-DB.md | R1924, R1925 — microvec is no longer a dependency.
 // Any pre-existing microvec records inside the LMDB env are orphaned
 // blobs reclaimed on the next `ark init` / rebuild.
+// ecVersion is the current EC record format: chunkID keys (2) holding int8
+// vectors (3). ecConvertBatch bounds each conversion transaction.
+// CRC: crc-DB.md | R3756
+const (
+	ecVersion      = "3"
+	ecConvertBatch = 4096
+)
+
 var _ = Version // anchor for the migration's removal Rn refs
 
 // DB is the main ark facade. It coordinates microfts2, the
@@ -287,7 +295,7 @@ func Init(dbPath string, opts InitOpts) error {
 
 	// CRC: crc-DB.md | R1879, R1882
 	// Schema markers for fresh DB.
-	if err := store.IPut("ec_version", "2"); err != nil {
+	if err := store.IPut("ec_version", ecVersion); err != nil { // R3756
 		return fmt.Errorf("write ec_version: %w", err)
 	}
 	if err := store.IPut("tag_store_version", "1"); err != nil {
@@ -458,11 +466,27 @@ func OpenWithTimeout(dbPath string, timeout time.Duration) (*DB, error) {
 		log.Printf("ERROR: %v", err)
 	}
 
-	// R1859, R1860: migrate EC records from (fileID, chunkIdx) to chunkID key format
-	if v, _ := store.IGet("ec_version"); v != "2" {
-		log.Println("migrate: dropping old EC/EF records (ec_version upgrade to 2)")
+	// R1859, R1860: migrate EC records from (fileID, chunkIdx) to chunkID key format.
+	// R3756: version 2 holds float32 vectors, converted in place to int8 (3).
+	switch v, _ := store.IGet("ec_version"); v {
+	case ecVersion:
+	case "2":
+		log.Println("migrate: converting EC vectors to int8 (ec_version 2 to 3)")
+		n, before, after, err := store.ConvertChunkEmbeddingsInt8(ecConvertBatch, func(n int) {
+			if n%(ecConvertBatch*8) == 0 {
+				log.Printf("migrate: int8 vectors: %d converted", n)
+			}
+		})
+		if err != nil {
+			log.Printf("migrate: int8 vectors: stopped after %d: %v (resumes at next open)", n, err)
+			break
+		}
+		log.Printf("migrate: int8 vectors: %d converted, %s → %s", n, formatBytesInternal(before), formatBytesInternal(after))
+		store.IPut("ec_version", ecVersion)
+	default:
+		log.Printf("migrate: dropping old EC/EF records (ec_version upgrade to %s)", ecVersion)
 		store.DropChunkEmbeddings()
-		store.IPut("ec_version", "2")
+		store.IPut("ec_version", ecVersion)
 	}
 
 	// R1879, R1880: refuse to start on a stale tag store schema. Init writes "1"

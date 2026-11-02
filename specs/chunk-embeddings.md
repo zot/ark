@@ -161,8 +161,10 @@ EC/EF records are stale and should be dropped on next reconcile
 ## Scale
 
 - ~131K chunks currently, growing with sources
-- 768 dims x 4 bytes = 3072 bytes per vector
-- Full EC storage: ~400MB in the index
+- 768 int8 values + 9 header bytes = 777 bytes per vector (float32 was
+  3,072; see [the int8 migration](migrations/complete/021-ec-int8.md))
+- Full EC storage: ~115MB in the index for ~150K vectors (was ~447MB as
+  float32, 2026-11-02)
 - EF storage: ~4K files x 3076 bytes ≈ 12MB
 - Full rebuild: variable by tier, ~25-55 minutes on Steam Deck
   depending on chunk size distribution

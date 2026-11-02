@@ -554,7 +554,7 @@ Invoke the `code-simplifier` agent on the recently modified code. This refines c
 
 **This phase is where the fire alarms get pulled, and that is why the pull waits for it.**
 A refactor is *precisely* when a property moves: it is licensed to change structure while
-preserving behaviour, and "preserving behaviour" is adjudicated by the very tests whose
+preserving behavior, and "preserving behavior" is adjudicated by the very tests whose
 adequacy the alarm was proving. A simplification pass will happily restructure the function
 **and** tighten its test in one go, which is exactly the pair that voids a proof — and
 nothing about it turns anything red. The suite stays green, the injection becomes a memory,
@@ -959,6 +959,12 @@ of queue items decides it: a one-item document can be carved on the expectation
 of more, and a two-item one can stay a working note if nobody needs the name.
 Keep the number of live carves small; they are a management tool, and a directory
 full of them stops being one.
+
+**With several live carves, rank them in a carve of carves**, `.carves/priorities.md` — one private carve whose items are
+the carves, in the order the user means to work them, so *which problem is next* has an answer
+the way *which part is next* does. Start a session there and take the top open item's carve
+unless the user names another; add every new carve to it when it opens. The shape is in
+`trajectory-format.md`, *The carve of carves*.
 
 **An agent proposes; it does not decide.** Raise it once a document has spawned a
 second item — that is the prompt to ask, not a rule that fires. Below that,
