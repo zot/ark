@@ -35,6 +35,11 @@ time, as `db-split`; renamed `storage` the same day when the profiling pass
 - [x] ~~**Item 7 — int8 vectors.**~~ **LANDED (2026-11-02 — `#195`.)** Store chunk vectors as
       int8, a quarter of today's size, with ranking effectively unchanged. See
       Item 7.
+- [x] ~~**Item 8 — embedding-model bake-off.**~~ **LANDED (2026-11-02 — `#196`.)** Can a
+      ternary BitNet embedder replace nomic on the Deck? See Item 8.
+- [x] ~~**Item 9 — vector scan speed.**~~ **LANDED (2026-11-02 — `#197`.)** A query's vector
+      scan looked like ~160 ms of single-core arithmetic; measure ark's own,
+      then parallelize and two-pass. See Item 9.
 
 <a id="problem"></a>
 ## The problem
@@ -135,13 +140,13 @@ scheme's top-K compared with float32 cosine's. Probe source:
 `~/storage-probe-20261102/quant/`.
 
 | scheme (cosine-corrected) | bytes | recall@10 mean / min | float top-1 in top-10 |
-|---|---|---|---|
-| int8 | 768 | 0.994 / 0.90 | 100% |
-| int8, first 512 dims | 512 | 0.843 / 0.50 | 100% |
-| ternary, float query | 192 | 0.791 / 0.50 | 100% |
-| ternary, both quantized | 192 | 0.728 / 0.30 | 99% |
-| binary, float query | 96 | 0.692 / 0.30 | 97% |
-| binary, both quantized | 96 | 0.569 / 0.10 | 97% |
+|---------------------------|-------|----------------------|-----------------------|
+| int8                      | 768   | 0.994 / 0.90         | 100%                  |
+| int8, first 512 dims      | 512   | 0.843 / 0.50         | 100%                  |
+| ternary, float query      | 192   | 0.791 / 0.50         | 100%                  |
+| ternary, both quantized   | 192   | 0.728 / 0.30         | 99%                   |
+| binary, float query       | 96    | 0.692 / 0.30         | 97%                   |
+| binary, both quantized    | 96    | 0.569 / 0.10         | 97%                   |
 
 - **int8 is effectively lossless**, provided the score divides by the stored
   quantized vector's norm; a literal dot over int8 values ranks badly (0.18),
@@ -149,12 +154,31 @@ scheme's top-K compared with float32 cosine's. Probe source:
 - **Ternary beats binary by about 10 points** with a float query and 16 with
   both sides quantized, for twice binary's bytes; 43% of its values were zero
   at the threshold used (0.7 × mean |x|), which was not tuned.
-- **The 512-dimension row does not test Matryoshka.** The stored vectors are
-  not the normalized output nomic's procedure truncates (it applies layer
-  norm first), so this is a naive truncation, not the trained one.
+- **The 512-dimension row is a fair Matryoshka test after all.** It was first
+  read as naive, since nomic's procedure applies layer norm before truncating.
+  Measured the same day (below): the stored vectors already have near-zero
+  mean (|mean|/rms 0.005 on average), so layer norm only rescales them and
+  changes no ranking.
 - **Caveat on all rows:** the queries are stored chunk vectors, not the short
   search-query embeddings ark's searches use, so real queries may behave
   differently.
+
+**Matryoshka truncation and scan time, measured 2026-11-02** on a copy of the
+int8 index (152,844 vectors, 100 queries, seed 20261102; probe in
+`~/storage-probe-20261102/mrl/`). Recall@10 against today's ranking: 512 dims
+0.85 (worst 0.60), 256 dims 0.74 (0.30), 128 dims 0.63 (0.20), identical with
+or without layer norm. Published MTEB averages (61.04 at 256 against 62.28 at
+768) do not carry over to exact top-10 agreement, so truncation is not worth
+it for storage. A two-pass search, 256 dims for the top 100 rescored at 768,
+kept 0.99 (worst 0.70).
+
+One query's scan takes about 158 ms single-threaded through bbolt, 150 ms
+from memory: it is bound by arithmetic, not by the database. A 256-dim scan
+takes 74 ms. So the two-pass halves the scan at 0.99 recall, and can read the
+first 256 values of the stored int8 vector given 4 more bytes for that
+prefix's norm; spreading the scan across the Deck's 8 cores is the larger
+lever, and the two compose. The probe's loop is not ark's
+`SearchChunksMulti`; ark's own per-query cost is the next measurement.
 
 The table is the starting point, not the result: each lever needs its own
 measurement of bytes saved and of query time before and after. Each row is a
@@ -340,12 +364,83 @@ only `EC`; how the conversion runs on an existing index (a migration at
 startup, or as records are next written); and how a reader tells the two
 encodings apart while both exist.
 
+**Item 8.** An embedding-model bake-off, started 2026-11-02 at Bill's request:
+how possible is it to replace nomic-embed-text-v1.5 (137M parameters, Q8_0,
+146 MB) with Microsoft's ternary BitNet embedders
+(`microsoft/bitnet-embedding-270m` and `-0.6b`, 2026, MIT, 32K context,
+ternary weights trained in, output vectors trained to survive 2-bit
+quantization). Their published speedups compare each model with its own FP16
+version, and even the 270m has twice nomic's parameters, so whether either
+beats nomic on the Deck is unknown. The speedup needs Microsoft's `bitnet.cpp`
+fork and its `I2_S` weights; ark runs mainline llama.cpp through yzma, so
+adoption would mean shipping a second llama.cpp build. First question:
+feasibility and throughput on the Deck, nomic and BitNet in the same binary.
+Second: retrieval quality on ark's own queries. The rig and its reasons are in
+`.scratch/embed-bakeoff/`.
+
+**Measured on the Deck, 2026-11-02**, all three models in one build of
+Microsoft's fork (`llama-bench --embeddings 1`, 8 threads, batch and
+micro-batch 2,048, five runs, a quiet machine), tokens per second:
+
+|                   | 128      | 512      | 2,048    | file    |
+|-------------------|----------|----------|----------|---------|
+| nomic Q8_0 (137M) | 453 ± 68 | 622 ± 55 | 445 ± 17 | 139 MiB |
+| BitNet 270m       | 303 ± 40 | 328 ± 8  | 254 ± 22 | 350 MiB |
+| BitNet 0.6b       | 180 ± 37 | 181 ± 7  | 119 ± 11 | 408 MiB |
+
+nomic is about 1.8 times as fast as the 270m and about 3 times the 0.6b. The
+ternary weights make BitNet faster than its own FP16 version, as published,
+but it remains a model two to four times nomic's size, and nomic's Q8_0 is
+already cheap. With larger files and 200 to 270 MB more RAM while loaded,
+BitNet loses on speed, size and memory on this machine. What it keeps is output
+trained to survive 2-bit storage, worth at most about 90 MB of vectors here.
+The quality comparison (question 3) was not run, since it could only matter
+if it overturned all of that.
+
+**Item 9.** Vector scan speed. The Matryoshka probe (Item 3) timed one query's
+scan over every chunk vector at about 158 ms single-threaded, nearly all of it
+arithmetic (150 ms from memory, so bbolt traversal is about 8 ms), on one of
+the Deck's 8 cores. That was the probe's loop, not ark's. First measure ark's
+own `SearchChunksMulti` on the live server: wall time of `ark search -about`
+queries, and a CPU profile (`ark status --cpu`) splitting query embedding from
+the scan. Then the levers, in the order the numbers favour: spreading the
+scan across cores, and a two-pass scan that reads the first 256 int8 values
+for the top 100 and rescores those at 768 (0.99 recall@10 measured, half the
+arithmetic, 4 more bytes a vector for the prefix's norm).
+
+**Measured on the live server, 2026-11-02:** a warm `ark search -about` took
+270 to 320 ms end to end. A 20-second CPU profile (`ark status --cpu`) over 56
+such searches put about 155 ms of each in the `ViewChunkEmbeddings` walk, 142
+ms of it in `cosineFromBytes` and about 11 ms in bbolt traversal; embedding the
+query took about 13 ms; the remaining ~150 ms was outside the scan (the CLI
+process, the proxy, resolving results, GC). The server used 13.35 s of CPU in
+the 20 s, two-thirds of one core. So the scan is half of every vector search
+and runs on one core of eight. Projected, not measured: across 8 cores it
+would take roughly 25 to 30 ms, and the two-pass about half that again.
+
+**The parallel scan landed and was measured live, 2026-11-02** (the same
+20-second profile over a loop of `-about` searches). Searches completed in 18
+seconds went from 56 to 109, and end-to-end time per search from about 321 ms
+to about 165 ms; warm single searches took 158 to 232 ms, against 265 to 308.
+But CPU in `cosineFromBytes` per search went from about 142 ms to about 282
+ms, and the server used 193% of a core over the 20 seconds against 67%. The
+Deck has 4 cores with 2 threads each (`lscpu`), so 8 workers put two on each
+core, where each runs at about half speed: wall time fell while CPU time
+doubled. Measured with the cap at 4 (the physical cores): about 189 ms per
+search, 216 ms of scan CPU, 132% of a core over the 20 seconds; so 4 workers
+got about 85% of the speedup for about half the extra CPU. Bill heard no fan
+during either run or during startup, so the extra CPU of 8 workers costs
+nothing he notices; the cap stays at 8 (Bill, 2026-11-02).
+
 ## Decisions
 
 - DECIDED (Bill, 2026-11-02): the split is its own carve, apart from
   observability, since it is storage, not visibility.
 - DECIDED (Bill, 2026-11-02): the carve is `storage`, not `db-split`, and holds
   the profiling pass (Item 3) beside the split.
+- DECIDED (Bill, 2026-11-02): nomic-embed-text-v1.5 stays ark's embedder.
+  BitNet was slower, larger and hungrier on the Deck (Item 8), and neither
+  ternary output nor Matryoshka truncation kept enough of the top 10 (Item 3).
 - DECIDED (Bill, 2026-11-02): detected minified and generated files are
   proposed, not excluded silently. Each proposal is recorded as a comment in
   `ark.toml`, in the source it belongs to, for a person to accept by

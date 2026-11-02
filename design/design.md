@@ -278,6 +278,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] crc-StagedUpdate.md → `cmd/ark/staged_update.go`, `cmd/ark/staged_update_unix.go`, `cmd/ark/staged_update_windows.go`, `cmd/ark/update.go`, `cmd/ark/main.go`
 - [x] crc-UpdateBridge.md → `update_bridge.go`, `server.go`
 - [x] test-VecInt8.md → `vec_int8_test.go`
+- [x] test-Scan.md → `scan_test.go`
 - [x] test-Compact.md → `compact_test.go`
 - [x] test-StopCommand.md → `cmd/ark/stop_test.go`, `cmd/ark/stop_fallback_unix_test.go`, `cmd/ark/stop_fallback_windows_test.go`, `shutdown_race_test.go`
 - [x] test-PtyHost.md → `ptyhost_test.go`

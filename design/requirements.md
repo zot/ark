@@ -3713,6 +3713,14 @@ implementation, not a separate format break.
 - **R2123:** `applyIndexExt` and `applyReresolve` keep `routedTagsByTvidExt` current alongside the other maps — Adds populate the entry, the Empty-new-set branch drops it. `CleanupSource` drops the entry when the tvid_ext is evicted from the other ExtMap maps.
 - **R2124:** `ExtMap.ExtTagFiles(tags []string)` returns `[]TagFileRecord` for every (tvid_ext, target_chunkid) pair where the cached routed-tag set intersects the requested tags. `ExtMap.ExtTagValueChunks(tag, value string)` returns `[]uint64` of target chunkids when `routedTagsByTvidExt[tvid_ext]` contains a matching (tag, value) pair. Both accessors walk persistent and overlay routings in a single pass under one RLock — they replace the historical `OverlayTagFiles` / `OverlayTagValueFiles` pair which only saw overlay routings.
 
+## Feature: parallel vector search
+**Source:** specs/chunk-embeddings.md
+
+- **R3758:** A vector search walks the `EC` records once, in batches, on one goroutine inside one read transaction; every read through that transaction, including each request's admit check, happens on the walking goroutine.
+- **R3759:** Each batch's scoring is divided among workers, one per available CPU up to a fixed cap, each keeping its own top K per request; the walk waits for a batch to be scored before reading the next, so no record's bytes are used after its transaction has closed.
+- **R3760:** After the walk, the workers' top-K lists merge into each request's top K, giving the same chunks and scores as scoring one record at a time; which of several chunks tied exactly at the K-th score is kept is unspecified.
+- **R3761:** The store offers a batched walk of the `EC` records that hands each batch, the last partial one included, to its caller inside the read transaction.
+
 ## Feature: int8 chunk vectors
 **Source:** specs/migrations/complete/021-ec-int8.md
 

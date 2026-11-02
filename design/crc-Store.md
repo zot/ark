@@ -1,5 +1,5 @@
 # Store
-**Requirements:** R6, R15, R45, R103-106, R119, R121-126, R367, R503-505, R511, R866-868, R871-873, R883-889, R911-913, R927, R928, R932-936, R1099-1103, R1108-1110, R1142-1144, R1275, R1276, R1280-1295, R1309-1314, R1467, R1468, R1532-1538, R1543-1549, R1570-1572, R1599, R1602, R1603, R1605, R1606, R1618-1620, R1720-1725, R1833, R1835-1845, R1873-1889, R1902, R1946, R1947, R1952, R1956, R1958, R1959, R1962, R1963, R1970-1975, R1988-1991, R2010, R2019, R2094, R2095, R2097, R2100, R2114, R2120, R2151-2157, R2159-2161, R2174-2193, R2226, R2227, R2229, R2231, R2344-2351, R2479, R2481, R2648-2653, R2659, R2663-2666, R2669, R2673-2675, R2678-2682, R2765, R2766, R2874-2879, R2881-2887, R2975, R2979, R2980, R2983, R3058-3060, R3065-3067, R3069-3073, R3083, R3214, R3221, R3223, R3252-3254, R3263, R3266, R3276, R3355-3358, R3589, R3660, R3749-3757
+**Requirements:** R6, R15, R45, R103-106, R119, R121-126, R367, R503-505, R511, R866-868, R871-873, R883-889, R911-913, R927, R928, R932-936, R1099-1103, R1108-1110, R1142-1144, R1275, R1276, R1280-1295, R1309-1314, R1467, R1468, R1532-1538, R1543-1549, R1570-1572, R1599, R1602, R1603, R1605, R1606, R1618-1620, R1720-1725, R1833, R1835-1845, R1873-1889, R1902, R1946, R1947, R1952, R1956, R1958, R1959, R1962, R1963, R1970-1975, R1988-1991, R2010, R2019, R2094, R2095, R2097, R2100, R2114, R2120, R2151-2157, R2159-2161, R2174-2193, R2226, R2227, R2229, R2231, R2344-2351, R2479, R2481, R2648-2653, R2659, R2663-2666, R2669, R2673-2675, R2678-2682, R2765, R2766, R2874-2879, R2881-2887, R2975, R2979, R2980, R2983, R3058-3060, R3065-3067, R3069-3073, R3083, R3214, R3221, R3223, R3252-3254, R3263, R3266, R3276, R3355-3358, R3589, R3660, R3749-3757, R3761
 
 Ark's own `ark` bucket inside microfts2's bbolt database. Manages missing
 files, unresolved files, ark-level settings, and tag tracking.
@@ -397,6 +397,7 @@ is no longer in the DB. See schedule-record-only.md.)
 - DropChunkEmbeddings(): delete all EC and EF prefix records, and
   delete every SEC* side-index entry alongside the EC sweep. EF
   has no side-index. (R1844, R2193)
+- ViewChunkEmbeddingBatches(batch int, fn func(txn, ids []uint64, vals [][]byte) error): cursor-walks the EC prefix in one View txn, calling fn with up to batch records at a time and once more for the final partial batch, all inside the txn; the value slices point into the mmap and are valid only during fn (R3761).
 - ScanChunkEmbeddingKeys() map[uint64]int: prefix scan EC keys (dimension by chunkVecDim, R3752), returns
   chunkID → vector dimension. Used by embed validate. (R1845)
 

@@ -158,6 +158,30 @@ to chunk embeddings. If the configured `embedding.model` changes, all
 EC/EF records are stale and should be dropped on next reconcile
 (same behavior as T/EV records today).
 
+## Searching the Vectors
+
+A vector search scores every stored chunk vector against one or more query
+vectors and keeps each query's top K. All of a search's queries share one
+walk over the `EC` records, in one read transaction.
+
+The scoring runs in parallel. Measured 2026-11-02 on the Steam Deck, a search
+spent about 155 ms in the walk, 142 ms of it computing similarities, on one
+core of eight; reading the records was about 11 ms. So the walk stays single
+and the arithmetic spreads across workers:
+
+- One goroutine walks the records, in batches, inside the read transaction.
+  Anything that reads through the transaction (a request's admit check) runs
+  on that goroutine, since a transaction is not shared between goroutines.
+- Each batch's scoring is divided among workers, one per available CPU up to a
+  fixed cap, each keeping its own top K per query. The walk waits for a batch
+  to be scored before reading the next, so every record is scored while the
+  transaction that holds its bytes is still open.
+- After the walk, the workers' top-K lists merge into each query's top K.
+
+The result is the same set of chunks and scores as scoring them one at a time.
+When chunks tie exactly at a query's K-th score, which of them is kept was
+already decided by walk order and remains unspecified.
+
 ## Scale
 
 - ~131K chunks currently, growing with sources

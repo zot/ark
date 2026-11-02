@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -600,6 +601,33 @@ func (h *chunkScoreHeap) Pop() any {
 	return v
 }
 
+// scanBatch is how many EC records the vector scan reads per batch, and
+// scanWorkerCap bounds how many workers score a batch. A search measured
+// 2026-11-02 on the Deck spent ~142 ms of ~155 ms in its scan computing
+// similarities on one core of eight.
+// CRC: crc-Librarian.md | R3759
+const (
+	scanBatch     = 4096
+	scanWorkerCap = 8
+)
+
+// scanWorkers is how many workers score each batch: one per CPU, capped.
+// CRC: crc-Librarian.md | R3759
+func scanWorkers() int {
+	return max(1, min(runtime.NumCPU(), scanWorkerCap))
+}
+
+// pushTopK keeps h as the k highest-scoring chunks seen.
+// CRC: crc-Librarian.md | R1930, R3760
+func pushTopK(h *chunkScoreHeap, k int, c ChunkScore) {
+	if h.Len() < k {
+		heap.Push(h, c)
+	} else if c.Score > (*h)[0].Score {
+		(*h)[0] = c
+		heap.Fix(h, 0)
+	}
+}
+
 // AboutRequest is one query in a multi-query EC walk. There is one
 // shape — top-K — because empirically a cosine-threshold reducer is
 // no-op against the nomic embedding distribution.
@@ -634,6 +662,64 @@ func (l *Librarian) SearchChunks(queryVec []float32, k int) ([]ChunkScore, error
 		return nil, err
 	}
 	return res[0].TopK, nil
+}
+
+// scanChunkVecs scores every stored chunk vector against reqs and leaves
+// each request's top K in heaps[i]. One goroutine walks the EC records batch
+// records at a time and runs every txn read itself; workers score each batch
+// in parallel into heaps of their own, which merge into heaps at the end.
+// CRC: crc-Librarian.md | R3758, R3759, R3760
+func (l *Librarian) scanChunkVecs(reqs []AboutRequest, queryNorms []float64, dim int, heaps []*chunkScoreHeap, batch, workers int) error {
+	// R3758, R3759: one goroutine walks the EC records in batches inside the
+	// read txn and runs every txn read (dimension check, Admit) itself; each
+	// batch's scoring is split among workers with their own heaps, and the
+	// walk waits for them, so no mmap'd value outlives the txn.
+	workerHeaps := make([][]chunkScoreHeap, workers)
+	for w := range workerHeaps {
+		workerHeaps[w] = make([]chunkScoreHeap, len(reqs))
+	}
+	admit := make([][]bool, len(reqs)) // per request, per record in the batch
+	err := l.db.store.ViewChunkEmbeddingBatches(batch, func(txn *bbolt.Tx, ids []uint64, vals [][]byte) error {
+		for i, r := range reqs {
+			m := admit[i][:0]
+			for j, raw := range vals {
+				d, ok := chunkVecDim(raw)
+				m = append(m, ok && d == dim && queryNorms[i] != 0 && r.K > 0 && // R3752
+					(r.Admit == nil || r.Admit(txn, ids[j]))) // R3570
+			}
+			admit[i] = m
+		}
+		per := (len(ids) + workers - 1) / workers
+		var wg sync.WaitGroup
+		for w := 0; w*per < len(ids); w++ {
+			lo, hi := w*per, min((w+1)*per, len(ids))
+			wg.Add(1)
+			go func(hs []chunkScoreHeap) {
+				defer wg.Done()
+				for j := lo; j < hi; j++ {
+					for i, r := range reqs {
+						if admit[i][j] {
+							pushTopK(&hs[i], r.K, ChunkScore{ChunkID: ids[j], Score: cosineFromBytes(vals[j], r.QueryVec, queryNorms[i])})
+						}
+					}
+				}
+			}(workerHeaps[w])
+		}
+		wg.Wait()
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	// R3760: merge the workers' top-K lists into each request's top K.
+	for i, r := range reqs {
+		for w := range workerHeaps {
+			for _, c := range workerHeaps[w][i] {
+				pushTopK(heaps[i], r.K, c)
+			}
+		}
+	}
+	return nil
 }
 
 // SearchChunksMulti walks EC records once, scoring each chunk against
@@ -671,29 +757,7 @@ func (l *Librarian) SearchChunksMulti(reqs []AboutRequest) ([]AboutResult, error
 		heaps[i] = h
 	}
 
-	err := l.db.store.ViewChunkEmbeddings(func(txn *bbolt.Tx, chunkID uint64, raw []byte) (bool, error) {
-		if d, ok := chunkVecDim(raw); !ok || d != dim { // R3752
-			return true, nil
-		}
-		for i, r := range reqs {
-			if queryNorms[i] == 0 || r.K <= 0 {
-				continue
-			}
-			if r.Admit != nil && !r.Admit(txn, chunkID) { // R3570
-				continue
-			}
-			score := cosineFromBytes(raw, r.QueryVec, queryNorms[i])
-			h := heaps[i]
-			if h.Len() < r.K {
-				heap.Push(h, ChunkScore{ChunkID: chunkID, Score: score})
-			} else if score > (*h)[0].Score {
-				(*h)[0] = ChunkScore{ChunkID: chunkID, Score: score}
-				heap.Fix(h, 0)
-			}
-		}
-		return true, nil
-	})
-	if err != nil {
+	if err := l.scanChunkVecs(reqs, queryNorms, dim, heaps, scanBatch, scanWorkers()); err != nil {
 		return nil, err
 	}
 

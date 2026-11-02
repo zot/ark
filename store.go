@@ -3540,6 +3540,36 @@ func (s *Store) ConvertChunkEmbeddingsInt8(batch int, progress func(converted in
 	return converted, before, after, nil
 }
 
+// ViewChunkEmbeddingBatches cursor-walks the EC prefix in one View txn and
+// hands fn up to batch records at a time, the final partial batch included,
+// all inside the txn. The value slices point into the mmap: they are valid
+// only during fn, and the id and value slices are reused for the next batch.
+// CRC: crc-Store.md | R3761
+func (s *Store) ViewChunkEmbeddingBatches(batch int, fn func(txn *bbolt.Tx, ids []uint64, vals [][]byte) error) error {
+	prefix := []byte(prefixEmbedChunk)
+	return s.bolt.View(func(txn *bbolt.Tx) error {
+		ids := make([]uint64, 0, batch)
+		vals := make([][]byte, 0, batch)
+		c := txn.Bucket(arkBucketName).Cursor()
+		for k, v := c.Seek(prefix); k != nil && bytes.HasPrefix(k, prefix); k, v = c.Next() {
+			id, _ := binary.Uvarint(k[len(prefix):])
+			ids = append(ids, id)
+			vals = append(vals, v)
+			if len(ids) == batch {
+				if err := fn(txn, ids, vals); err != nil {
+					return err
+				}
+				ids = ids[:0]
+				vals = vals[:0]
+			}
+		}
+		if len(ids) == 0 {
+			return nil
+		}
+		return fn(txn, ids, vals)
+	})
+}
+
 // ScanChunkEmbeddingKeys scans all EC records, returning chunkID → vector dimension. R1845
 func (s *Store) ScanChunkEmbeddingKeys() (map[uint64]int, error) {
 	result := make(map[uint64]int)
