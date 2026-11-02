@@ -4,7 +4,9 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
+	"github.com/zot/microfts2"
 	"go.etcd.io/bbolt"
 )
 
@@ -140,5 +142,40 @@ func TestCheckIndexFile(t *testing.T) {
 	}
 	if code, _ := CheckIndexFile(junk); code != CheckIndexDamaged {
 		t.Errorf("garbage file: exit %d, want %d", code, CheckIndexDamaged)
+	}
+}
+
+// Test: test-IndexDurability.md | CRC: crc-DB.md | R3779, R3780
+func TestCloseWithWriteInFlight(t *testing.T) {
+	dir := initIndexDB(t)
+	stubCheck(t, CheckIndexSound, true)
+	db, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	release, started := make(chan struct{}), make(chan struct{})
+	finished := make(chan struct{})
+	SyncVoid(db, func(db *DB) error {
+		db.enqueueWrite(func(_ *microfts2.DB) {
+			close(started)
+			<-release // still running when Close happens
+		})
+		return nil
+	})
+	<-started
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatalf("second Close: %v", err)
+	}
+	go func() {
+		close(release) // the write finishes after the close and reports back
+		time.Sleep(200 * time.Millisecond)
+		close(finished)
+	}()
+	<-finished
+	if got := readIndexState(dir); got != indexStateClean {
+		t.Errorf("state = %q after closing with a write in flight, want clean", got)
 	}
 }

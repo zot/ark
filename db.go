@@ -75,10 +75,12 @@ type DB struct {
 	// Write actor: read/write path separation.
 	// CRC: crc-DB.md | R1051-R1068
 	writeQueue       []func(*microfts2.DB) // queued write closures
-	writing          bool                  // true while a write goroutine is in flight
-	onWriteComplete  func([]scheduleItem)  // callback for schedule items from write goroutines
-	onFileStored     func(path string)     // R3579: on the actor, after a scan's index writes for path landed
-	writeIdleWaiters []chan struct{}       // R2989: one-shot signals when the write queue drains; actor-only
+	closeOnce        sync.Once             // R3779: Close runs once; later callers share closeErr
+	closeErr         error
+	writing          bool                 // true while a write goroutine is in flight
+	onWriteComplete  func([]scheduleItem) // callback for schedule items from write goroutines
+	onFileStored     func(path string)    // R3579: on the actor, after a scan's index writes for path landed
+	writeIdleWaiters []chan struct{}      // R2989: one-shot signals when the write queue drains; actor-only
 
 	// Per-file scan actor registry (R3420). One entry per changed path with an
 	// in-flight scan, each carrying the changeNum stamp of its authoritative
@@ -829,9 +831,22 @@ func (db *DB) drainWriteSchedule(idx *Indexer) {
 
 // Close stops the actor and closes the database in reverse order.
 func (db *DB) Close() error {
+	// R3779: one close, however many callers. A shutdown's teardown and a
+	// rebuild finishing at the same moment both close; the first does the
+	// work and the rest wait for it and share its result, so no caller
+	// returns (and lets main end the process) before the index is synced.
+	db.closeOnce.Do(func() { db.closeErr = db.close() })
+	return db.closeErr
+}
+
+func (db *DB) close() error {
 	if db.svc != nil {
+		// R3780: stop, but keep the handle. A write still running finishes
+		// after this and posts its completion to db.svc; ChanSvc.stop makes
+		// such posts land in the stopped loop's buffer and be dropped. Clearing
+		// the handle made that post a nil dereference that crashed the
+		// process mid-shutdown whenever indexing was busy (2026-11-02).
 		db.svc.stop()
-		db.svc = nil
 	}
 	// store doesn't need explicit close (shares env with fts)
 	// R3768, R3770: the index skips per-commit syncs, so sync it before

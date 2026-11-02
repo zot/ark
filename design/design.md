@@ -1336,3 +1336,5 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - T304: R3440 retired by R3777 (2026-11-02: teardown closes the DB before the UI runtime, so a stop timeout cannot cut off the index sync (index-durability))
 - [ ] O249: R3776 the teardown order (DB closed before the UI runtime) has no automated test: gracefulShutdown ends in os.Exit and needs a whole server killed under ark stop's timeout; verified live by ark stop leaving index-state clean, with the shutdown log lines (2026-11-02)
 - T305: R3446 retired by R3778 (2026-11-02: returning nil on shutdown still ended the process through main mid-teardown; the serve loop now waits for the teardown's exit)
+- [ ] O250: R3779 the rebuild path's wait during a teardown has no automated test: it needs a whole rebuild sent SIGTERM; verified live 2026-11-02 (exit 107 ms after SIGTERM mid-rebuild, index-state clean, index sound)
+- [ ] O251: In-flight file scans log 'database not open' when a shutdown closes the database under them; harmless (the file is reindexed at the next start) but noisy; drain or cancel them, or recognise the shutdown and stay quiet

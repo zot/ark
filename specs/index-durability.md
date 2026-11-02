@@ -41,6 +41,15 @@ that looked clean (found 2026-11-02, the first live `ark stop` after this
 spec landed). The shutdown logs each step and how long it took, and the
 result of closing the index.
 
+A shutdown does not wait for indexing to finish (Bill, 2026-11-02: a program
+that holds up a machine's shutdown is a nuisance when you are in a hurry to
+leave). Writes still queued are abandoned, a write already running finishes
+its transaction, and the index is synced and closed; whatever was not
+indexed is indexed at the next start. A write that finishes after the close
+reports into the stopped actor and is dropped. Until 2026-11-02 it crashed
+the process instead, mid-shutdown, whenever indexing was busy, because the
+close cleared the actor's handle.
+
 ## The state file
 
 A small file beside the index, `index-state`, records whether the index was

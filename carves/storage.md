@@ -40,7 +40,7 @@ time, as `db-split`; renamed `storage` the same day when the profiling pass
 - [x] ~~**Item 9 — vector scan speed.**~~ **LANDED (2026-11-02 — `#197`.)** A query's vector
       scan looked like ~160 ms of single-core arithmetic; measure ark's own,
       then parallelize and two-pass. See Item 9.
-- [ ] **Item 10 — index durability: no per-commit syncs.** **OPEN (#201.)**
+- [x] ~~**Item 10 — index durability: no per-commit syncs.**~~ **LANDED (2026-11-02 — `#201`.)**
       `NoSync`, a synced shutdown, and automatic rebuild after a crash. See Item 10.
 
 <a id="problem"></a>
@@ -456,6 +456,32 @@ Live afterwards: `database synced and closed in 2.306s`, state `clean`. The
 startup check took 7.3 s on a cold cache, against 0.45 s warm. Still open: a
 file scan still running at shutdown logged "database not open"; draining or
 cancelling in-flight scans before the close would tidy that.
+
+**Windows shutdown verified, 2026-11-02**, on windows-gpu: `ark serve` started
+from a desktop console (session 1), then Start → Power → Shut down. The log
+reads `received terminated, shutting down`, then `database synced and closed in
+38ms` and `done in 79ms`, and `index-state` read `clean` after the reboot. So
+Go's mapping of Windows' shutdown and close console events to SIGTERM reaches
+ark's teardown; the documented `user32.dll` caveat did not apply here. The
+same run indexed the 5,664-file test corpus at about 28 files a second under
+`NoSync`, against about half a file a second before (a rough reading, not a
+clean benchmark). Still to do: a shutdown in the middle of a fresh index (a
+large flush against Windows' shutdown time limit), and a clean first-index
+timing. Seen in the log, unexplained: a burst of `store … failed: file already
+indexed` near the end of the first index.
+
+**Prompt shutdown under load, 2026-11-02.** A Windows shutdown in the middle
+of a rebuild took a long time but ended `clean`; the same test on Linux (a
+rebuild of the four trees in an isolated `HOME`, SIGTERM mid-flight) exited in
+about 100 ms but `dirty`. Its stderr showed why: the close cleared the DB
+actor's handle, and a write still finishing posted its completion through it,
+a nil dereference that crashed the process mid-shutdown whenever indexing was
+busy. The handle is now kept, as `ChanSvc.stop` was designed for (R3780);
+`DB.Close` runs once for any number of callers, and a rebuild waits for a
+running teardown (R3779). Bill's direction: a shutdown must be prompt and must
+never hold up the machine, so queued writes are abandoned and indexed at the
+next start. Rerun: exit 107 ms after SIGTERM with 2,006 scans in flight, state
+`clean`, index sound.
 
 ## Decisions
 

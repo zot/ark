@@ -62,6 +62,17 @@ the scan once and exits when the **write queue has drained** — when every
 file the scan enqueued has been indexed and committed. "Write queue
 drained" is the completion signal the rebuild waits on.
 
+A rebuild interrupted by a shutdown (`ark stop`, Ctrl+C, the operating
+system shutting down) stops promptly instead: the shutdown's teardown is
+the only thing that closes the database, and from the moment it starts the
+rebuild neither closes it nor returns, so the teardown can sync the index
+and record it clean before the process exits. The unfinished part of the
+rebuild is lost, and the next `ark serve` indexes it, since every file
+still missing is new to its reconcile. Found 2026-11-02: a rebuild sent
+SIGTERM exited in about 100 ms but left `index-state` dirty, because the
+rebuild's own close raced the teardown's and the process ended with neither
+complete.
+
 ## Drop window
 
 The brief moment while `ark init` deletes and recreates the database

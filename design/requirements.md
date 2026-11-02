@@ -5046,6 +5046,8 @@ reason.
 - **R2987:** The rebuild's read-only window refuses write/mutation requests (`add`, `remove`, config changes, tmp:// writes) with a "rebuild in progress" error rather than racing the rebuild.
 - **R2988:** The rebuild server is the normal server with background subsystems switched off (filesystem watcher, scheduler, embedded UI engine, recall watcher, spectral-search librarian / pubsub reaper); the switches live in the serve options (ServeOpts), each defaulting to on for `ark serve` and off for rebuild.
 - **R2989:** A rebuild server runs the scan once and exits when the write queue has drained — every file the scan enqueued indexed and committed; "write queue drained" is the completion signal the rebuild waits on (the idle primitive).
+- **R3779:** Once a graceful teardown has begun, a rebuild neither closes the database nor returns from its scan: the teardown is the sole closer and ends the process after syncing the index, so a rebuild interrupted by a shutdown stops promptly and leaves `index-state` clean. `DB.Close` runs once however many callers it has; the first does the work and the others wait for it and share its result.
+- **R3780:** Closing the database stops the DB actor but keeps its handle, so a write that finishes after the stop posts its completion into the stopped actor's buffer, where it is dropped, instead of dereferencing a cleared handle and crashing the process mid-shutdown.
 - **R2990:** (inferred) The drop window — while `ark init` deletes and recreates the database file, before the read-only server binds the socket — is not covered by the read window; a read arriving then may briefly block on the file lock. Accepted as short and self-clearing.
 
 ## Feature: CLI Proxy/Local Dispatch

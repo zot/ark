@@ -777,6 +777,7 @@ func (srv *Server) runRebuildScan(listener net.Listener) error {
 	results, err := Sync(srv.db, func(db *DB) (*ScanResults, error) {
 		return db.ScanAsync()
 	})
+	srv.waitIfShuttingDown()
 	if err != nil {
 		httpSrv.Close()
 		srv.db.Close()
@@ -784,11 +785,24 @@ func (srv *Server) runRebuildScan(listener net.Listener) error {
 	}
 	// Block until every enqueued write has committed. (R2989)
 	srv.db.WaitWritesIdle()
+	srv.waitIfShuttingDown()
 	log.Printf("ark rebuild: %d files indexed, %d unresolved",
 		len(results.NewFiles), len(results.NewUnresolved))
 
 	httpSrv.Close()
 	return srv.db.Close()
+}
+
+// waitIfShuttingDown parks the caller for good once a graceful teardown has
+// begun: the teardown is the sole closer of the database, and it ends the
+// process after syncing the index. A rebuild that went on to close the
+// database itself, or returned and so let main return, raced the teardown and
+// left the index unsynced (measured 2026-11-02: exit in ~100 ms, state dirty).
+// CRC: crc-Server.md | R3779
+func (srv *Server) waitIfShuttingDown() {
+	if srv.shuttingDown.Load() {
+		select {}
+	}
 }
 
 // startUIEngine configures and starts the embedded Frictionless runtime.

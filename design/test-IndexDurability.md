@@ -20,11 +20,10 @@
 **Refs:** crc-DB.md
 **Code:** indexstate_test.go
 **Alarm:** 2
-**Fire alarm:** return from Close without writing `clean`; the state after close stays `dirty` and the test goes red.
-**Inject:** db.go:Close
-@alarm-hash: cb0e4f73caf85662
-**Pulled:** 2026-11-02 — rang — Close returns without writing clean: `state after close = "dirty", want "clean"`; restored clean
-
+**Fire alarm:** return from close without writing `clean`; the state after close stays `dirty` and the test goes red.
+**Inject:** db.go:close
+@alarm-hash: 94679852f4371e50
+**Pulled:** 2026-11-02 — rang (re-pulled at the new site, close, after Close became a once-only wrapper) — close returns without writing clean: `state after close = "dirty", want "clean"`; restored clean *Earlier —* 2026-11-02 — rang — Close returns without writing clean: `state after close = "dirty", want "clean"`; restored clean
 ## Test: a busy check touches nothing
 **Purpose:** a dirty state with the index locked is a running server's normal state, so a busy check must never move the index aside.
 **Input:** a dirty state, the check stubbed to exit 3.
@@ -84,3 +83,15 @@
 **Inject:** indexstate.go:CheckIndexFile
 @alarm-hash: 8cba455841a790da
 **Pulled:** 2026-11-02 — rang — lock-timeout branch disabled: "index held by another open: exit 1, want 3"; restored clean
+
+## Test: closing with a write still running
+**Purpose:** a write that finishes after Close reports into the stopped actor and is dropped, without crashing, and the close still records `clean`; Close called twice returns the same result.
+**Input:** an opened database; a write job started and held open; Close twice; then the write released.
+**Expected:** both Closes return nil, no panic when the write finishes, state `clean`.
+**Refs:** crc-DB.md
+**Code:** indexstate_test.go
+**Alarm:** 8
+**Fire alarm:** clear `db.svc` after stopping it in close, the 2026-11-02 bug; the late write's completion post dereferences nil and the test binary dies with "write actor: panic: … nil pointer dereference … SIGSEGV", the same crash a rebuild hit on SIGTERM.
+**Inject:** db.go:close
+@alarm-hash: 94679852f4371e50
+**Pulled:** 2026-11-02 — rang — `db.svc = nil` restored after stop: the test binary died with "write actor: panic: runtime error: invalid memory address or nil pointer dereference … SIGSEGV", the crash a SIGTERMed rebuild hit; restored clean
