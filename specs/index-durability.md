@@ -31,6 +31,16 @@ stop leaves nothing waiting in the cache. A server stops this way on
 `ark stop`, on Ctrl+C, and on the operating system's shutdown, logoff or
 window-close events, which Go delivers as SIGTERM on every platform.
 
+The index is closed first. A graceful shutdown stops accepting connections,
+then syncs and closes the index and marks it clean, and only then gives the UI
+engine its bounded time to stop. `ark stop` waits five seconds for the socket
+to be released and, on Linux, kills the server after that; when the UI's own
+shutdown came first, it could use those five seconds up and the server was
+killed before the index was closed, leaving the state `dirty` after a stop
+that looked clean (found 2026-11-02, the first live `ark stop` after this
+spec landed). The shutdown logs each step and how long it took, and the
+result of closing the index.
+
 ## The state file
 
 A small file beside the index, `index-state`, records whether the index was

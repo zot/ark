@@ -15,6 +15,7 @@ listener closed.
 listener is closed (socket unlinked / dial refused).
 **Refs:** crc-CLI.md
 **Code:** cmd/ark/stop_test.go
+**Alarm:** 1
 **Fire alarm:** invert the dial sense in `socketReleasedWithin` (treat a
 successful dial as released) — the "alive" assertion goes red because a running
 server would be reported down.
@@ -28,6 +29,7 @@ true (R3443).
 **Expected:** `true` without waiting the full timeout.
 **Refs:** crc-CLI.md
 **Code:** cmd/ark/stop_test.go
+**Alarm:** 2
 **Fire alarm:** same injection as above (invert dial sense) makes this hang to
 the timeout and return false.
 **Inject:** cmd/ark/main.go:socketReleasedWithin
@@ -43,6 +45,7 @@ the timeout and return false.
 **Expected:** `socketReleasedWithin` is `false` before the POST and `true` after.
 **Refs:** crc-CLI.md, crc-Server.md
 **Code:** cmd/ark/stop_test.go
+**Alarm:** 3
 **Fire alarm:** drop the `ln.Close()` from the handler double (respond but never
 tear down) — the post-POST release assertion goes red.
 **Inject:** cmd/ark/stop_test.go:TestGracefulStopReleasesSocket
@@ -57,30 +60,34 @@ once the socket is released (R3444).
 child was killed), not blocking the full sleep.
 **Refs:** crc-CLI.md
 **Code:** cmd/ark/stop_fallback_unix_test.go
+**Alarm:** 4
 **Fire alarm:** comment out `proc.Kill()` in `timeoutKill` — the child survives,
 `cmd.Wait()` never returns inside 2s, the select times out red.
 **Inject:** cmd/ark/stop_fallback_unix.go:timeoutKill
 **Pulled:** 2026-09-22 — rang: "child still alive 2s after timeoutKill"
 
-## Test: serve-loop error is clean under the shutdown latch
-**Purpose:** `serveExitError` returns nil when the `shuttingDown` latch is set —
-so a graceful shutdown's closed-listener `Accept` error is not propagated as a
-fatal that would race the teardown's `os.Exit(0)` and skip `db.Close()` (R3446).
-Pure decision logic, tested on a zero-value `Server` with no socket, DB, or
-server: latch set swallows any serve error (and nil); latch clear swallows only
-`net.ErrClosed` (wrapped or bare) and propagates every other error unchanged.
-**Input:** a zero-value `Server`; `shuttingDown` toggled via `Store(true)`;
-sample errors (a plain accept error, `net.ErrClosed`, a `%w`-wrapped
-`net.ErrClosed`, and nil).
-**Expected:** latched → nil for all inputs; unlatched → nil for `net.ErrClosed`
-(bare or wrapped) and nil, the original error otherwise.
+## Test: serve loop waits for the teardown under the shutdown latch
+**Purpose:** with the `shuttingDown` latch set, `serveExitError` does not return
+at all, so the serve loop cannot end the program through `main` while
+`gracefulShutdown` is still syncing the index; the teardown's `os.Exit(0)` is the
+sole exit (R3778). Without the latch it swallows only `net.ErrClosed` (wrapped or
+bare) and propagates every other error unchanged. Pure decision logic on a
+zero-value `Server`.
+**Input:** a zero-value `Server` with `shuttingDown` set, called with a plain
+accept error, `net.ErrClosed` and nil, each in a goroutine; then unlatched with
+`net.ErrClosed`, a `%w`-wrapped one, a plain error and nil.
+**Expected:** latched: no return within 100 ms for any input; unlatched: nil for
+`net.ErrClosed` (bare or wrapped) and nil, the original error otherwise.
 **Refs:** crc-Server.md
 **Code:** shutdown_race_test.go
-**Fire alarm:** replace `serveExitError`'s body with `return err` (the
-pre-fix behavior) — the latched cases and the `net.ErrClosed` cases go red
-("serveExitError = … , want nil").
+**Alarm:** 5
+**Fire alarm:** make the latched branch `return nil`, the 2026-11-02 behaviour
+that let `main` return mid-teardown and left `index-state` dirty after every
+`ark stop`; the test goes red with "latched serveExitError(…) returned <nil>;
+it must wait for the teardown's exit".
 **Inject:** server.go:serveExitError
-**Pulled:** 2026-09-22 — rang: latched-swallow and ErrClosed cases returned the error where nil was wanted
+@alarm-hash: 8ce526792b791729
+**Pulled:** 2026-11-02 — rang — latched branch made `return nil` (the 2026-11-02 bug that let main return mid-teardown): `latched serveExitError(...) returned <nil>; it must wait for the teardown's exit`; restored clean
 
 ## Test: Windows timeout fallback errors without killing
 **Purpose:** on Windows, `timeoutKill` returns an error (no TerminateProcess in
@@ -89,6 +96,7 @@ the default path) pointing the user at `ark stop -f` (R3444).
 **Expected:** non-nil error whose text names `-f`.
 **Refs:** crc-CLI.md
 **Code:** cmd/ark/stop_fallback_windows_test.go
+**Alarm:** 6
 **Fire alarm:** make the Windows `timeoutKill` return nil — the error assertion
 goes red. This is a prescription, not yet run: a Linux dev box cannot execute a
 GOOS=windows test binary. It compiles under `GOOS=windows go test -c`, verified

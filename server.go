@@ -49,7 +49,7 @@ import (
 type Server struct {
 	db                 *DB
 	listener           net.Listener
-	shuttingDown       atomic.Bool // R3446: set once by gracefulShutdown before it closes the listener, so the serve loop reads the resulting Accept error as an expected shutdown, not a fatal
+	shuttingDown       atomic.Bool // R3778: set once by gracefulShutdown before it closes the listener, so the serve loop waits for the teardown instead of returning
 	pidPath            string
 	noScan             bool
 	uiRuntime          *flib.Runtime
@@ -645,52 +645,69 @@ func Serve(dbPath string, opts ServeOpts) error {
 	// R3146: the gate wraps the whole mux so `ark ui event` is refused while an
 	// orchestrator owns event routing. A wrapper rather than a route because
 	// flib already registered /wait and a second registration would collide.
-	// CRC: crc-Server.md | R3446
+	// CRC: crc-Server.md | R3778
 	return srv.serveExitError(http.Serve(listener, srv.gateFrictionlessWait(mux)))
 }
 
 // serveExitError maps the main serve loop's exit error to what Serve should
 // return. A graceful shutdown closes the listener (gracefulShutdown), which
-// makes http.Serve's Accept fail with net.ErrClosed; that is expected, not
-// fatal, so return nil and let gracefulShutdown's own os.Exit(0) be the sole,
-// deterministic exit — otherwise the caller's fatal() would race it to exit 1
-// and skip db.Close(). The shuttingDown latch is the primary signal; the
-// ErrClosed check is belt-and-suspenders for a listener closed by any other
-// path. R3446
-// CRC: crc-Server.md | R3446
+// makes http.Serve's Accept fail; during a shutdown it does not return at
+// all, so gracefulShutdown's own os.Exit(0), after db.Close() has synced the
+// index, is the sole exit — returning, even nil, would end the program through
+// main mid-teardown. Without the latch, net.ErrClosed (a listener closed by any
+// other path) maps to nil and other errors propagate. R3778
+// CRC: crc-Server.md | R3778
 func (srv *Server) serveExitError(err error) error {
-	if srv.shuttingDown.Load() || errors.Is(err, net.ErrClosed) {
+	if srv.shuttingDown.Load() {
+		// R3778: the teardown ends the process with os.Exit(0) once the
+		// index is synced. Returning here would let main return first,
+		// and a Go program ends when main does, mid-teardown.
+		select {}
+	}
+	if errors.Is(err, net.ErrClosed) {
 		return nil
 	}
 	return err
 }
 
 // gracefulShutdown tears the server down cleanly and exits 0: stop the
-// scheduler, close the watcher, shut the UI runtime, close the listener, close
-// the DB. It is the single teardown path shared by the SIGTERM/SIGINT handler
+// scheduler, close the watcher, close the listener, close the DB, shut the UI
+// runtime. It is the single teardown path shared by the SIGTERM/SIGINT handler
 // (R175) and the POST /shutdown endpoint (R3441), so the sequence is identical
 // on every platform — nothing external need deliver a signal, which Windows
 // does not do for SIGTERM.
-// CRC: crc-Server.md | R175, R3440, R3446
+// CRC: crc-Server.md | R175, R3776, R3777, R3778
 func (srv *Server) gracefulShutdown(reason string) {
-	// R3446: latch first, before closing the listener below, so the main serve
-	// loop reads the resulting Accept error as an expected shutdown and returns
-	// nil rather than propagating it as a fatal (which would race this exit).
+	// R3778: latch first, before closing the listener below, so the main serve
+	// loop waits for this teardown's exit instead of returning or reporting the
+	// closed listener as a fatal error (either would end the process early).
 	srv.shuttingDown.Store(true)
 	log.Printf("%s, shutting down", reason)
+	start := time.Now()
 	if srv.scheduler != nil {
 		srv.scheduler.Stop()
 	}
 	if srv.watcher != nil {
 		srv.watcher.Close()
 	}
+	srv.listener.Close()
+	// R3776: the index closes before the UI runtime stops. `ark stop` waits
+	// five seconds for the socket and then kills the server; with the UI's
+	// shutdown first, it could use them up and the index was never synced.
+	step := time.Now()
+	if err := srv.db.Close(); err != nil {
+		log.Printf("shutdown: closing the database failed after %v: %v", time.Since(step).Round(time.Millisecond), err)
+	} else {
+		log.Printf("shutdown: database synced and closed in %v", time.Since(step).Round(time.Millisecond))
+	}
 	if srv.uiRuntime != nil {
+		step = time.Now()
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		srv.uiRuntime.Shutdown(ctx)
 		cancel()
+		log.Printf("shutdown: UI stopped in %v", time.Since(step).Round(time.Millisecond))
 	}
-	srv.listener.Close()
-	srv.db.Close()
+	log.Printf("shutdown: done in %v", time.Since(start).Round(time.Millisecond))
 	os.Exit(0)
 }
 

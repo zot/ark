@@ -481,7 +481,8 @@ sanctioned `TerminateProcess` on Windows), the explicit escape hatch
 the user owns.
 
 Server shutdown: the graceful teardown (stop scheduler, close watcher,
-shut the UI runtime, close socket, close DB, exit 0) is a single
+close socket, close DB, shut the UI runtime, exit 0; the DB before the UI so a
+stop timeout cannot cut the index off, see `index-durability.md`) is a single
 reusable path invoked both by the Unix SIGTERM/SIGINT (Ctrl+C) handler
 and by the `POST /shutdown` endpoint, so `ark stop` shuts the server
 down the same way on every platform — nothing external need deliver a
@@ -494,12 +495,17 @@ killing.
 A requested shutdown exits 0 deterministically. The teardown sets a
 `shuttingDown` latch before it closes the listener, so the main serve
 loop reads the resulting closed-listener `Accept` error as an expected
-shutdown and returns cleanly instead of propagating it as a fatal
-error. Without the latch that error would reach `ark serve`'s
-top-level `fatal` and exit 1, racing the teardown's own `os.Exit(0)` —
-a supervisor would read a normal stop as a crash, and `db.Close()`
-might not run. With it, the teardown's exit is the sole, deterministic
-one and the database always closes cleanly.
+shutdown instead of propagating it as a fatal error. Without the latch
+that error would reach `ark serve`'s top-level `fatal` and exit 1,
+racing the teardown's own `os.Exit(0)`, and a supervisor would read a
+normal stop as a crash. **The serve loop does not return either: it
+waits, and the teardown ends the process.** A Go program ends when
+`main` returns, so a serve loop that returned cleanly ended the process
+just as surely, mid-teardown; until 2026-11-02 that cut `db.Close()`
+off before it synced the index (found when `ark stop` left
+`index-state` dirty, `index-durability.md`). With the loop waiting, the
+teardown's exit is the sole, deterministic one, and the database always
+closes cleanly.
 
 The current `defer os.Remove(pidPath)` in server.go should be
 removed.

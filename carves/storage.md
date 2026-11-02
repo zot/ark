@@ -446,6 +446,17 @@ signal reaches it (Microsoft documents that a console program that loads
 `user32.dll` stops receiving logoff and shutdown events); and timing the
 Windows first index again under `NoSync`.
 
+The first live `ark stop` under this change left the state `dirty`. A
+controlled run found the cause: the serve loop returned as soon as the
+teardown closed the listener (R3446's "return nil"), and a Go program ends
+when `main` returns, so `db.Close()` was cut off before it synced. The serve
+loop now waits for the teardown's own exit (R3778, retiring R3446), and the
+teardown closes the database before the UI and logs each step (R3776, R3777).
+Live afterwards: `database synced and closed in 2.306s`, state `clean`. The
+startup check took 7.3 s on a cold cache, against 0.45 s warm. Still open: a
+file scan still running at shutdown logged "database not open"; draining or
+cancelling in-flight scans before the close would tidy that.
+
 ## Decisions
 
 - DECIDED (Bill, 2026-11-02): the split is its own carve, apart from

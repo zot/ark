@@ -1333,3 +1333,6 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - T303: R258 retired by R3764 (2026-11-02: status totals from FileSummaries (header-only, one transaction) instead of FileInfoByID per file)
 - [ ] O247: R3765 reconcile phase-timing log lines have no automated test: they need a live reconcile over a real source tree; verified by reading the server log after a restart (2026-11-02)
 - [ ] O248: R3769 the sync of the dirty state before the index opens has no automated test: a missed fsync is invisible without a power cut; verified by reading markIndexDirty (2026-11-02)
+- T304: R3440 retired by R3777 (2026-11-02: teardown closes the DB before the UI runtime, so a stop timeout cannot cut off the index sync (index-durability))
+- [ ] O249: R3776 the teardown order (DB closed before the UI runtime) has no automated test: gracefulShutdown ends in os.Exit and needs a whole server killed under ark stop's timeout; verified live by ark stop leaving index-state clean, with the shutdown log lines (2026-11-02)
+- T305: R3446 retired by R3778 (2026-11-02: returning nil on shutdown still ended the process through main mid-teardown; the serve loop now waits for the teardown's exit)
