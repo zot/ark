@@ -1329,3 +1329,5 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - T300: R2797 retired by R3743 (2026-10-31: context_limit default lowered from 150000 to 80000, under Haiku 5.5's 100K price step)
 - T301: R2090 retired by R3748 (2026-11-02 compaction savings check: the decision moved before the copy (R3744, R3745); a copy already made is kept whenever smaller)
 - T302: R2153 retired by R3757 (2026-11-02 ec-int8: EC moved to int8, ED stays float32)
+- T303: R258 retired by R3764 (2026-11-02: status totals from FileSummaries (header-only, one transaction) instead of FileInfoByID per file)
+- [ ] O247: R3765 reconcile phase-timing log lines have no automated test: they need a live reconcile over a real source tree; verified by reading the server log after a restart (2026-11-02)

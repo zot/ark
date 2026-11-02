@@ -54,3 +54,15 @@ reports exactly one `stale` entry — proving 7 is the stored value, not the dis
 (the disk truth), the assertion expecting 7 fails, and the test rings.
 **Inject:** db.go:Status
 **Pulled:** 2026-09-17 — rang
+
+## Test: status totals match the full file records
+**Purpose:** the chunk total, size total and strategy tally, now summed from FileSummaries, equal what the full file records add up to.
+**Input:** three files of 3, 1 and 5 lines indexed with the line strategy; Status.
+**Expected:** 3 files; chunks, size and the strategy tally equal the sums over FileInfoByID.
+**Refs:** crc-DB.md
+**Code:** status_test.go
+**Alarm:** 3
+**Fire alarm:** count each file as one chunk; the chunk total comes back 3 instead of 9 and the test goes red with both numbers.
+**Inject:** db.go:Status
+@alarm-hash: a6635b62c8a6c576
+**Pulled:** 2026-11-02 — rang — each file counted as one chunk: "status files=3 chunks=3 size=30, want 3, 9, 30"; restored clean

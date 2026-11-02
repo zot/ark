@@ -4386,26 +4386,24 @@ func (db *DB) StatusRead() (*StatusInfo, error) {
 // reconcile's captured counts; tmpCount is snapshotted on the actor at bind time
 // (the view carries no tmpPaths). Everything else is a read over the file
 // records via the bound view.
-// CRC: crc-DB.md | R252, R253, R254, R258, R3435, R3436
+// CRC: crc-DB.md | R252, R253, R254, R3435, R3436, R3764
 func (db *DB) Status(rc reconcileCounts, tmpCount int) (*StatusInfo, error) {
 	// R252, R253, R254, R258 — enumerate the file records (no os.Stat/hash of any
 	// corpus file) for the chunk total (sum of per-file ChunkRanges), the total
 	// size (sum of FileLength), and the per-strategy file tally.
-	paths, err := db.fts.FileIDPaths()
+	// R3764: one read transaction, decoding only each F record's header and
+	// chunk count; whole records, one transaction each, cost ~0.5 s a call.
+	sums, err := db.fts.FileSummaries()
 	if err != nil {
 		return nil, err
 	}
 	var totalChunks int
 	var totalSize int64
 	strategies := make(map[string]int)
-	for id := range paths {
-		info, err := db.fts.FileInfoByID(id)
-		if err != nil {
-			continue
-		}
-		strategies[info.Strategy]++
-		totalChunks += len(info.Chunks)
-		totalSize += info.FileLength
+	for _, f := range sums {
+		strategies[f.Strategy]++
+		totalChunks += f.ChunkCount
+		totalSize += f.FileLength
 	}
 
 	// DB format version
@@ -4430,7 +4428,7 @@ func (db *DB) Status(rc reconcileCounts, tmpCount int) (*StatusInfo, error) {
 	return &StatusInfo{
 		Version:    Version,
 		DBFormat:   dbFormat,
-		Files:      len(paths),
+		Files:      len(sums),
 		TotalSize:  totalSize,
 		Stale:      rc.stale,
 		Missing:    rc.missing,

@@ -25,7 +25,7 @@ it).
       be fine as they are. See Item 5.
 - [ ] **Item 6 — staleness checks on the actor.** **OPEN (not queued.)** Not
       chunking, but hashing. See Item 6.
-- [ ] **Item 7 — measure startup.** **OPEN (not queued.)** Per-phase timing. See
+- [x] ~~**Item 7 — measure startup.**~~ **LANDED (2026-11-02 — `#199`.)** Per-phase timing. See
       Item 7.
 - [ ] **Item 8 — the config reload runs off the actor.** **OPEN (#188.)**
       The other direction: state written outside the actor that belongs on it.
@@ -87,6 +87,18 @@ startups against 16-20 s before, and an `ark status` during startup took 59 s.
 Of the 35 s, about 14 s was applying the scan and 10 s the staleness pass, both
 on the actor. Whether #158's slower chat decode contributes is not established.
 Log each phase's duration, then decide.
+
+
+**Measured 2026-11-02**, after the per-phase log lines landed (R3765): on the
+17:18 restart the sweep held the actor 0.62 s, the apply step 0.62 s and the
+refresh 0.79 s, about 2 s in all, against Item 9's 24-34 s apply step before
+its fix. The gap between `sweeping...` and `scanning...` (5 s on the restart
+before) is mostly the off-actor walk, which blocks nothing; reading that gap
+as an actor stall was wrong, which is what the log lines were added to
+prevent. An `ark status` taking 5.4 s at that restart was most likely waiting
+for the socket (process start 17:03:55, socket 17:04:01). The same day `ark
+status` itself went from about 0.7 s idle to 57 ms, by summing its totals from
+microfts2's `FileSummaries` instead of decoding every file record.
 
 ## Item 8
 

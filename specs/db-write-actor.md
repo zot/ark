@@ -272,6 +272,12 @@ stamp and the dispatch on it:
   `CleanUnresolved` finds are deleted together in one transaction. One bbolt
   write transaction costs about 0.77 ms on the Deck (measured 2026-11-02),
   so one per record held the actor for 24 to 34 seconds.
+- **Each on-actor phase of a reconcile logs its duration.** The sweep's
+  staleness check, the apply step and the refresh each log how long they held
+  the actor, so a stall is attributed by measurement. Until 2026-11-02 the
+  only evidence was the gap between the phase log lines, and the line
+  `reconcile: scanning...`, printed when the off-actor walk returns, read as
+  though the walk itself were the slow part.
 - **The per-file `os.Stat` + `CheckFile` in start-scan move off-slot too.** For a
   content file, start-scan does only the `changeNum` stamp and then launches the
   off-slot goroutine; the stat, the `CheckFile` (via the goroutine's private

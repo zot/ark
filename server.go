@@ -976,9 +976,11 @@ func (srv *Server) doReconcile(db *DB) {
 	srv.setIndexing(sourceDirs)
 
 	log.Println("reconcile: sweeping...")
+	start := time.Now()
 	if err := db.SweepAsync(); err != nil {
 		log.Printf("reconcile: sweep error: %v", err)
 	}
+	log.Printf("reconcile: sweep held the actor %v", time.Since(start).Round(time.Millisecond)) // R3765
 
 	// The scan enumeration (8k os.Stat + CheckFile) runs OFF the actor. The
 	// stale-file refresh, the indexing-state clear, and the embed pass run when
@@ -1010,6 +1012,7 @@ func (srv *Server) startReconcileWalk(db *DB) {
 		func() {
 			// On the actor: apply the walk's result, then refresh + tail.
 			log.Println("reconcile: scanning...")
+			start := time.Now()
 			if walkErr != nil {
 				log.Printf("reconcile: scan error: %v", walkErr)
 			} else {
@@ -1017,10 +1020,13 @@ func (srv *Server) startReconcileWalk(db *DB) {
 				db.applyReconcileScan(results)
 				srv.watchWalkedDirs(db, results.Dirs) // R3672: fill in the scanned tree
 			}
+			log.Printf("reconcile: apply held the actor %v", time.Since(start).Round(time.Millisecond)) // R3765
 			log.Println("reconcile: refreshing...")
+			start = time.Now()
 			if err := db.RefreshAsync(); err != nil {
 				log.Printf("reconcile: refresh error: %v", err)
 			}
+			log.Printf("reconcile: refresh held the actor %v", time.Since(start).Round(time.Millisecond)) // R3765
 			srv.finishReconcile(db)
 		},
 		func() { srv.reconcile() }, // re-trigger a reconcile requested during the walk

@@ -31,6 +31,15 @@ sum of file lengths as recorded in the index (not re-read from disk).
 Displayed in human-readable units (KB/MB/GB), on the same line as
 the file count.
 
+## Totals come from file summaries, in one read
+
+The chunk total, the size total and the per-strategy tally are summed from
+microfts2's per-file summaries (`FileSummaries`), read in one read transaction
+and decoding only each file record's header and chunk count. Decoding whole
+file records, one read transaction per file, cost about half a second per
+`ark status` on a 9,800-file index, nearly all of it decoding and the garbage
+collection after it (measured 2026-11-02).
+
 ## Staleness is as-of the last reconcile, never a fresh walk
 
 `ark status` never stats or hashes the corpus. Determining whether a file

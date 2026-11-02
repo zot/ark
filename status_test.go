@@ -129,3 +129,47 @@ func TestStatusUsesStoredStaleCount(t *testing.T) {
 		t.Fatalf("status.Files = %d, want 1 (the one indexed file)", status.Files)
 	}
 }
+
+// Test: test-Status.md | CRC: crc-DB.md | R252, R253, R3764
+func TestStatusTotalsMatchFileRecords(t *testing.T) {
+	idx, dir := testIndexer(t)
+	for name, body := range map[string]string{
+		"a.txt": "one\ntwo\nthree\n",
+		"b.txt": "alpha\n",
+		"c.txt": "x\ny\nz\nw\nv\n",
+	} {
+		if _, err := idx.AddFile(writeFile(t, dir, name, body), "line"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	db := newTestDB(idx, dir)
+	db.config = &Config{}
+
+	paths, err := db.fts.FileIDPaths()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wantChunks int
+	var wantSize int64
+	wantStrategies := map[string]int{}
+	for id := range paths {
+		f, err := db.fts.FileInfoByID(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantChunks += len(f.Chunks)
+		wantSize += f.FileLength
+		wantStrategies[f.Strategy]++
+	}
+
+	status, err := db.Status(reconcileCounts{}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status.Files != 3 || status.Chunks != wantChunks || status.TotalSize != wantSize {
+		t.Fatalf("status files=%d chunks=%d size=%d, want 3, %d, %d", status.Files, status.Chunks, status.TotalSize, wantChunks, wantSize)
+	}
+	if len(status.Strategies) != len(wantStrategies) || status.Strategies["line"] != wantStrategies["line"] {
+		t.Fatalf("status strategies %v, want %v", status.Strategies, wantStrategies)
+	}
+}

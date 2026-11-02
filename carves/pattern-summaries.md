@@ -82,7 +82,7 @@ and the moment. Tick a line when its rewrite is in the collection.
 - [ ] `heirloom-database` — moment, 46 words
 - [ ] `hermetic-seal` — narrower + moment, 21 words
 - [ ] `librarian-search` — moment, 38 words
-- [ ] `lock-flap` — moment, 26 words
+- [x] `lock-flap` — moment, 26 words. Rewritten to its moment 2026-11-02, alongside the new duck-flap.
 - [ ] `lost-wax` — moment, 135 words
 - [ ] `lotto-tube` — narrower + moment, 25 words
 - [ ] `personal-notes` — moment, 18 words
