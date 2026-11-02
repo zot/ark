@@ -265,7 +265,13 @@ stamp and the dispatch on it:
   the actor in one step: the batched metadata writes (`recordScannedLinks`, the
   new-unresolved records, `CleanUnresolved`), the synchronous config-file adds,
   and the per-file scan dispatches. The refreshed empty-file clone is swapped in
-  on the actor.
+  on the actor. **Batched means one transaction, not one per record.** The walk
+  reports every unresolved file it meets, about 12,000 on the live index, every
+  time; only those that are new or whose record changed are written, all in one
+  write transaction, and none when nothing changed. The dead records
+  `CleanUnresolved` finds are deleted together in one transaction. One bbolt
+  write transaction costs about 0.77 ms on the Deck (measured 2026-11-02),
+  so one per record held the actor for 24 to 34 seconds.
 - **The per-file `os.Stat` + `CheckFile` in start-scan move off-slot too.** For a
   content file, start-scan does only the `changeNum` stamp and then launches the
   off-slot goroutine; the stat, the `CheckFile` (via the goroutine's private

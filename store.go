@@ -378,6 +378,58 @@ func (s *Store) AddUnresolvedRecord(rec UnresolvedRecord) error {
 	})
 }
 
+// SyncUnresolved stores a batch of unresolved candidates in one write
+// transaction. A reconcile walk reports every unresolved file it meets, about
+// 12,000 on the live index, so it reads each stored record first and writes
+// only those absent or whose reason, dir or symlink differs, keeping an
+// existing record's FirstSeen. When nothing differs it opens no write
+// transaction at all. It returns how many records it wrote.
+// CRC: crc-Store.md | R3762
+func (s *Store) SyncUnresolved(recs []UnresolvedRecord) (int, error) {
+	now := time.Now().UnixNano()
+	var keys, vals [][]byte
+	err := s.bolt.View(func(txn *bbolt.Tx) error {
+		b := txn.Bucket(arkBucketName)
+		for _, rec := range recs {
+			key := unresolvedKey(rec.Path)
+			if old := b.Get(key); old != nil {
+				var prev UnresolvedRecord
+				if json.Unmarshal(old, &prev) == nil {
+					if prev.Reason == rec.Reason && prev.Dir == rec.Dir && prev.Symlink == rec.Symlink {
+						continue
+					}
+					rec.FirstSeen = prev.FirstSeen
+				}
+			}
+			if rec.FirstSeen == 0 {
+				rec.FirstSeen = now
+			}
+			val, err := json.Marshal(rec)
+			if err != nil {
+				return err
+			}
+			keys = append(keys, key)
+			vals = append(vals, val)
+		}
+		return nil
+	})
+	if err != nil || len(keys) == 0 {
+		return 0, err
+	}
+	err = s.bolt.Update(func(txn *bbolt.Tx) error {
+		for i, k := range keys {
+			if err := bPut(txn, k, vals[i]); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	return len(keys), nil
+}
+
 // linkKey builds the L-record key: the prefix byte plus the link's own path.
 // CRC: crc-Store.md | R3383
 func linkKey(path string) []byte {
@@ -451,20 +503,30 @@ func (s *Store) ListUnresolved() ([]UnresolvedRecord, error) {
 // CleanUnresolved removes unresolved entries for files no longer on disk.
 // Called from the scan/refresh paths (db.go) so vanished unresolved files
 // drop out silently.
-// CRC: crc-Store.md | R106
+// CRC: crc-Store.md | R106, R3763
 func (s *Store) CleanUnresolved() error {
 	records, err := s.ListUnresolved()
 	if err != nil {
 		return err
 	}
+	var dead [][]byte
 	for _, rec := range records {
 		if !unresolvedIsLive(rec) {
-			if err := s.RemoveUnresolved(rec.Path); err != nil {
+			dead = append(dead, unresolvedKey(rec.Path))
+		}
+	}
+	if len(dead) == 0 {
+		return nil
+	}
+	// R3763: one write transaction for every dead record, not one each.
+	return s.bolt.Update(func(txn *bbolt.Tx) error {
+		for _, k := range dead {
+			if err := bDel(txn, k); err != nil {
 				return err
 			}
 		}
-	}
-	return nil
+		return nil
+	})
 }
 
 // unresolvedIsLive reports whether a candidate is still worth offering.

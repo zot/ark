@@ -2015,10 +2015,9 @@ func (db *DB) applyReconcileScan(results *ScanResults) {
 	// reconcile walk is fire-and-forget; the ordering is preserved regardless.)
 	db.recordScannedLinks(results)
 
-	for _, u := range results.NewUnresolved {
-		if err := db.store.AddUnresolvedRecord(u); err != nil {
-			log.Printf("reconcile: track unresolved %s: %v", u.Path, err)
-		}
+	// R3762: one transaction for the whole batch, writing only what changed.
+	if _, err := db.store.SyncUnresolved(results.NewUnresolved); err != nil {
+		log.Printf("reconcile: track unresolved: %v", err)
 	}
 	if err := db.store.CleanUnresolved(); err != nil {
 		log.Printf("reconcile: clean unresolved: %v", err)

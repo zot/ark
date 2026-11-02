@@ -31,6 +31,8 @@ it).
       The other direction: state written outside the actor that belongs on it.
       Found 2026-10-28 during windows-support 8.5 (#181). DECIDED: a leaf
       vending actor publishes the Config. `/mini-spec`. See Item 8.
+- [x] ~~**Item 9 — the unresolved records, one transaction per file.**~~ **LANDED (2026-11-02 — `#198`.)** Found 2026-11-02; explains most of Item 7's 14 s.
+      `/mini-spec`. See Item 9.
 
 ## Item 1
 
@@ -141,4 +143,33 @@ The shape:
 3. `ReloadConfig`'s other work (the link-table rebuild, the U and E record writes,
    `ApplyConfigChanges`) moves onto the DB actor in a `SyncVoid` at both callers,
    with `ScanScheduleLogs` outside it.
+
+## Item 9
+
+Found 2026-11-02 while asking why `ark status` hangs while the log says
+`reconcile: scanning...`. That line is printed when the off-actor walk returns,
+at the start of the apply step on the actor, which held the actor for 24 s and
+34 s on two restarts. In it, `applyReconcileScan` wrote every unresolved file
+the walk reported (about 12,200, all of them, every reconcile, changed or not)
+through `AddUnresolvedRecord`, one bbolt write transaction each, and
+`CleanUnresolved` deleted dead records one transaction each. Measured on the
+Deck's `/home`: a small bbolt write transaction costs 0.77 ms, 1,000 puts in
+one transaction 5 ms in all; on the live 1.1 GB index each commit also
+rewrites a freelist of about 50 pages, so the real cost per transaction is
+higher. The spec already called these "batched metadata writes"
+(`specs/db-write-actor.md`); the code did not batch. This is very likely most
+of Item 7's 14 s of applying the scan, and a candidate for Windows' slow
+startup, where a disk sync costs more (not measured there).
+
+The fix keeps the writes where R3433 puts them and makes them one transaction:
+write only the records that are new or changed, and delete dead ones together.
+The ~12,000 liveness stats in `CleanUnresolved` stay on the actor for now;
+the window is measured after the fix to decide whether they matter.
+
+**Landed 2026-11-02 and measured live** on the next restart: the actor window
+from `reconcile: scanning...` to `reconcile: refreshing...` went from 24 and 34
+seconds to 1 second, and process start to reconcile complete took 13 seconds
+(99 s that morning with compaction, ~31 s on the restart before this fix). An
+`ark status` during startup still waited 5.4 s, through the 5-second
+`sweeping` phase, which also runs on the actor: the next thing to measure.
 
