@@ -44,6 +44,7 @@ otherwise emit a different order each run). R2953.
 | Command            | Synopsis                                                                                                             | Server                   | Notes                                                |
 |--------------------|----------------------------------------------------------------------------------------------------------------------|--------------------------|------------------------------------------------------|
 | `_release-asset`   | `_release-asset [--terse] OS ARCH`                                                                                   | n/a                      | internal, build-time: release asset name for the Makefile |
+| `_check-index`    | `_check-index PATH`                                                                                                  | n/a                      | internal: the index check a server runs after an unclean stop |
 | `_winget-install`  | `_winget-install`                                                                                                    | none                     | internal, Windows only: what the winget package runs; setup, upgrade from this binary, or registration only (details below) |
 | `add`              | `add [--strategy S] [--content C \| --from-file F] [--append] PATH...`                                               | optional                 | tmp:// requires server                               |
 **A verb that acts as the calling session takes no identity flag at all.**
@@ -313,6 +314,20 @@ search` calls and the two halves must agree ([bloodhound.md](bloodhound.md),
 | `message get-tags` | `tag get`    |
 
 ## Commands
+
+### `_check-index` — internal index consistency check
+
+```
+ark _check-index PATH
+```
+
+Opens the index file at `PATH` read-only, with a one-second lock timeout, and
+runs bbolt's consistency check. Exits 0 when the index is sound, 3 when another
+process holds it, and 1 when the check reports problems; damage that bbolt
+reports by panicking ends the process with Go's panic status, which the caller
+also reads as damage. ark runs it as a child process when `index-state` says
+the last session did not close cleanly, because a panic in-process would crash
+the server (`index-durability.md`). Not meant to be typed; needs no server.
 
 ### `_release-asset` — internal release asset name
 

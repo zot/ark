@@ -223,7 +223,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 ## Artifacts
 
 ### CRC Cards
-- [x] crc-DB.md → `db.go`, `locator.go`, `compact.go`, `util.go`, `memory.go`
+- [x] crc-DB.md → `db.go`, `locator.go`, `compact.go`, `util.go`, `memory.go`, `indexstate.go`
 - [x] crc-Config.md → `config.go`, `ptyhost.go`
 - [x] crc-Matcher.md → `match.go`
 - [ ] crc-TagMatcher.md → `tagmatch.go`
@@ -240,7 +240,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] crc-Server.md → `server.go`, `watcher.go`, `recall.go`, `embed_debounce.go`
 - [x] crc-ChatVoice.md → `chatvoice.go`, `install/html/ark-content.css`, `theme-patches/base-patch.css`
 - [x] crc-HTTPOperation.md → `httpop.go`
-- [x] crc-CLI.md → `cmd/ark/main.go`, `cmd/ark/configcheck.go`, `cmd/ark/bundlecheck.go`, `dm.go`, `verbose.go`, `cmd/ark/chats.go`, `chats.go`, `cmd/ark/flat_cli.go`, `connections_doc.go`, `cmd/ark/stop_fallback_unix.go`, `cmd/ark/stop_fallback_windows.go`, `cmd/ark/message_cli.go`, `.claude/skills/ark/hermes-messaging.md`, `.claude/agents/ark-messenger.md`
+- [x] crc-CLI.md → `cmd/ark/main.go`, `cmd/ark/configcheck.go`, `cmd/ark/bundlecheck.go`, `dm.go`, `verbose.go`, `cmd/ark/chats.go`, `chats.go`, `cmd/ark/flat_cli.go`, `connections_doc.go`, `cmd/ark/stop_fallback_unix.go`, `cmd/ark/stop_fallback_windows.go`, `cmd/ark/message_cli.go`, `.claude/skills/ark/hermes-messaging.md`, `.claude/agents/ark-messenger.md`, `cmd/ark/check_index_cli.go`
 - [x] crc-Checkpoint.md → `cmd/ark/checkpoint.go`
 - [x] crc-CLITree.md → `cmd/ark/main.go`, `cmd/ark/session_identity.go`, `cmd/ark/link_view.go`, `cmd/ark/connections_cli.go`, `cmd/ark/monitoring_cli.go`, `cmd/ark/embed_cli.go`, `cmd/ark/discussed_cli.go`, `cmd/ark/tag_cli.go`, `cmd/ark/config_cli.go`, `cmd/ark/schedule_cli.go`, `cmd/ark/message_cli.go`, `cmd/ark/ui_cli.go`, `cmd/ark/pubsub_cli.go`, `cmd/ark/flat_cli.go`, `cmd/ark/search_cli.go`, `cmd/ark/bloodhound_cli.go`, `cmd/ark/ext_cli.go`, `cmd/ark/patterns_cli.go`
 - [x] crc-TagBlock.md → `tagblock.go`
@@ -280,6 +280,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] test-VecInt8.md → `vec_int8_test.go`
 - [x] test-Scan.md → `scan_test.go`
 - [x] test-UnresolvedBatch.md → `unresolved_batch_test.go`
+- [x] test-IndexDurability.md → `indexstate_test.go`
 - [x] test-Compact.md → `compact_test.go`
 - [x] test-StopCommand.md → `cmd/ark/stop_test.go`, `cmd/ark/stop_fallback_unix_test.go`, `cmd/ark/stop_fallback_windows_test.go`, `shutdown_race_test.go`
 - [x] test-PtyHost.md → `ptyhost_test.go`
@@ -1331,3 +1332,4 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - T302: R2153 retired by R3757 (2026-11-02 ec-int8: EC moved to int8, ED stays float32)
 - T303: R258 retired by R3764 (2026-11-02: status totals from FileSummaries (header-only, one transaction) instead of FileInfoByID per file)
 - [ ] O247: R3765 reconcile phase-timing log lines have no automated test: they need a live reconcile over a real source tree; verified by reading the server log after a restart (2026-11-02)
+- [ ] O248: R3769 the sync of the dirty state before the index opens has no automated test: a missed fsync is invisible without a power cut; verified by reading markIndexDirty (2026-11-02)

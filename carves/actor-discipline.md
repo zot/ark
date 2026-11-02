@@ -33,6 +33,8 @@ it).
       vending actor publishes the Config. `/mini-spec`. See Item 8.
 - [x] ~~**Item 9 — the unresolved records, one transaction per file.**~~ **LANDED (2026-11-02 — `#198`.)** Found 2026-11-02; explains most of Item 7's 14 s.
       `/mini-spec`. See Item 9.
+- [x] ~~**Item 10 — the same loop in `Scan`, `ScanAsync` and adding a directory.**~~ **LANDED (2026-11-02 — `#200`.)**
+      **OPEN (not queued.)** Found by the 2026-11-02 transaction audit. See Item 10.
 
 ## Item 1
 
@@ -184,4 +186,12 @@ seconds to 1 second, and process start to reconcile complete took 13 seconds
 (99 s that morning with compaction, ~31 s on the restart before this fix). An
 `ark status` during startup still waited 5.4 s, through the 5-second
 `sweeping` phase, which also runs on the actor: the next thing to measure.
+
+## Item 10
+
+The transaction audit run after Item 9 (2026-11-02) found the same
+one-transaction-per-record loop on the other paths that store a walk's
+unresolved files: `DB.Scan`, which runs after any write that yields schedule
+items (`processScheduleItems`), `ScanAsync` (rebuild), and `addDirectory`
+(`ark add` of a directory). All three now go through `SyncUnresolved` (R3766).
 

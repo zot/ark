@@ -363,6 +363,15 @@ func Open(dbPath string) (*DB, error) {
 func OpenWithTimeout(dbPath string, timeout time.Duration) (*DB, error) {
 	injectPath(dbPath)
 
+	// R3772, R3769: a dirty index is checked (and rebuilt if damaged) before
+	// it is read; then "dirty" is on disk before any unsynced write can be.
+	if err := EnsureIndexSound(dbPath); err != nil {
+		return nil, fmt.Errorf("index check: %w", err)
+	}
+	if err := markIndexDirty(dbPath); err != nil {
+		return nil, fmt.Errorf("mark index dirty: %w", err)
+	}
+
 	// Load config
 	configPath := filepath.Join(dbPath, "ark.toml")
 	config, err := LoadConfig(configPath)
@@ -378,6 +387,7 @@ func OpenWithTimeout(dbPath string, timeout time.Duration) (*DB, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open microfts2: %w", err)
 	}
+	fts.DB().NoSync = true // R3767: derived data; Close syncs, a dirty state is checked
 
 	// Open ark subdatabase
 	store, err := OpenStore(fts.DB())
@@ -824,7 +834,16 @@ func (db *DB) Close() error {
 		db.svc = nil
 	}
 	// store doesn't need explicit close (shares env with fts)
-	return db.fts.Close()
+	// R3768, R3770: the index skips per-commit syncs, so sync it before
+	// closing, and only then record the close as clean.
+	syncErr := db.fts.DB().Sync()
+	if err := db.fts.Close(); err != nil {
+		return err
+	}
+	if syncErr != nil {
+		return fmt.Errorf("sync index: %w", syncErr)
+	}
+	return markIndexClean(db.dbPath)
 }
 
 // addChunker registers c with microfts2 under name and mirrors it into
@@ -1577,14 +1596,15 @@ func (db *DB) addDirectory(dir string) error {
 			return fmt.Errorf("add %s: %w", f.Path, err)
 		}
 	}
+	var inDir []UnresolvedRecord
 	for _, u := range results.NewUnresolved {
 		absPath, _ := filepath.Abs(u.Path)
-		if !strings.HasPrefix(absPath, absDir+string(filepath.Separator)) && absPath != absDir {
-			continue
+		if strings.HasPrefix(absPath, absDir+string(filepath.Separator)) || absPath == absDir {
+			inDir = append(inDir, u)
 		}
-		if err := db.store.AddUnresolvedRecord(u); err != nil {
-			return fmt.Errorf("track unresolved %s: %w", u.Path, err)
-		}
+	}
+	if _, err := db.store.SyncUnresolved(inDir); err != nil { // R3766
+		return fmt.Errorf("track unresolved: %w", err)
 	}
 	if err := db.store.CleanUnresolved(); err != nil {
 		return fmt.Errorf("clean unresolved: %w", err)
@@ -1684,10 +1704,8 @@ func (db *DB) Scan() (*ScanResults, error) {
 			return results, fmt.Errorf("clear unresolved %s: %w", f.Path, err)
 		}
 	}
-	for _, u := range results.NewUnresolved {
-		if err := db.store.AddUnresolvedRecord(u); err != nil {
-			return results, fmt.Errorf("track unresolved %s: %w", u.Path, err)
-		}
+	if _, err := db.store.SyncUnresolved(results.NewUnresolved); err != nil { // R3766
+		return results, fmt.Errorf("track unresolved: %w", err)
 	}
 	if err := db.store.CleanUnresolved(); err != nil {
 		return results, err
@@ -1867,10 +1885,8 @@ func (db *DB) ScanAsync() (*ScanResults, error) {
 	db.recordScannedLinks(results)
 
 	// Handle unresolved synchronously (small metadata writes)
-	for _, u := range results.NewUnresolved {
-		if err := db.store.AddUnresolvedRecord(u); err != nil {
-			return results, fmt.Errorf("track unresolved %s: %w", u.Path, err)
-		}
+	if _, err := db.store.SyncUnresolved(results.NewUnresolved); err != nil { // R3766
+		return results, fmt.Errorf("track unresolved: %w", err)
 	}
 	if err := db.store.CleanUnresolved(); err != nil {
 		return results, err

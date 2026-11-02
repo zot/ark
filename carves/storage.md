@@ -40,6 +40,8 @@ time, as `db-split`; renamed `storage` the same day when the profiling pass
 - [x] ~~**Item 9 — vector scan speed.**~~ **LANDED (2026-11-02 — `#197`.)** A query's vector
       scan looked like ~160 ms of single-core arithmetic; measure ark's own,
       then parallelize and two-pass. See Item 9.
+- [ ] **Item 10 — index durability: no per-commit syncs.** **OPEN (#201.)**
+      `NoSync`, a synced shutdown, and automatic rebuild after a crash. See Item 10.
 
 <a id="problem"></a>
 ## The problem
@@ -432,12 +434,27 @@ got about 85% of the speedup for about half the extra CPU. Bill heard no fan
 during either run or during startup, so the extra CPU of 8 workers costs
 nothing he notices; the cap stays at 8 (Bill, 2026-11-02).
 
+**Item 10.** Index durability. A bbolt commit syncs the file: 17.5 ms per
+commit on the Windows test VM and 0.77 to 5.5 ms on the Deck, against 0.04 ms
+under `NoSync` (measured 2026-11-02). Indexing one file took several commits,
+so a first index on Windows crawled at about half a file a second. The index
+is derived data, so it now runs under `NoSync`, syncs on a clean close, and
+an `index-state` file lets a crash be detected and the index checked in a
+child process and rebuilt if damaged (`specs/index-durability.md`). Still to
+do: an actual Windows shutdown with ark running, to confirm the shutdown
+signal reaches it (Microsoft documents that a console program that loads
+`user32.dll` stops receiving logoff and shutdown events); and timing the
+Windows first index again under `NoSync`.
+
 ## Decisions
 
 - DECIDED (Bill, 2026-11-02): the split is its own carve, apart from
   observability, since it is storage, not visibility.
 - DECIDED (Bill, 2026-11-02): the carve is `storage`, not `db-split`, and holds
   the profiling pass (Item 3) beside the split.
+- DECIDED (Bill, 2026-11-02): the index runs under `NoSync` on every
+  platform, and an index found damaged after an unclean stop is rebuilt
+  automatically, without asking (Item 10).
 - DECIDED (Bill, 2026-11-02): nomic-embed-text-v1.5 stays ark's embedder.
   BitNet was slower, larger and hungrier on the Deck (Item 8), and neither
   ternary output nor Matryoshka truncation kept enough of the top 10 (Item 3).

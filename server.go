@@ -217,6 +217,12 @@ func Serve(dbPath string, opts ServeOpts) error {
 	// CRC: crc-Server.md | R2086, R2088, R2089, R2091
 	// Compact before Open: socket lock is held, no clients connected,
 	// no transactions in flight. Failure logs and continues.
+	// R3772: check an index left dirty by an unclean stop before compaction
+	// reads it; a damaged one is rebuilt empty here.
+	if err := EnsureIndexSound(dbPath); err != nil {
+		listener.Close()
+		return fmt.Errorf("index check: %w", err)
+	}
 	if opts.Compact {
 		if err := CompactDB(dbPath); err != nil {
 			log.Printf("compact: %v (continuing with uncompacted DB)", err)

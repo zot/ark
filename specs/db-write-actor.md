@@ -269,7 +269,10 @@ stamp and the dispatch on it:
   reports every unresolved file it meets, about 12,000 on the live index, every
   time; only those that are new or whose record changed are written, all in one
   write transaction, and none when nothing changed. The dead records
-  `CleanUnresolved` finds are deleted together in one transaction. One bbolt
+  `CleanUnresolved` finds are deleted together in one transaction. The same
+  holds on every path that stores the unresolved files a walk reports, not only
+  the reconcile: `Scan` (which also runs after any write that yields schedule
+  items), `ScanAsync` (rebuild) and adding a directory. One bbolt
   write transaction costs about 0.77 ms on the Deck (measured 2026-11-02),
   so one per record held the actor for 24 to 34 seconds.
 - **Each on-actor phase of a reconcile logs its duration.** The sweep's

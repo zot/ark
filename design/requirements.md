@@ -1846,6 +1846,7 @@ Bigrams removed from microfts2 (2026-03-22). Typo tolerance now via SearchFuzzy.
 - **R3433:** The reconcile scan enumeration runs off the DB actor. The `scanner.Scan()` walk (per-file `os.Stat` + stale-classification `CheckFile`) runs in a plain goroutine reading the DB through a private `fts.Copy()` and a captured `Config`/`Matcher` snapshot and a cloned empty-file set — never a mutex; it touches no shared actor state, deferring directory-symlink `Observe` to the actor (collected in walk order). Its results are applied back on the actor in one batched step: the metadata writes (`recordScannedLinks`, new-unresolved records, `CleanUnresolved`), the synchronous config-file adds, and the per-file scan dispatches. Likewise the per-file `os.Stat` + `CheckFile` classification in start-scan moves off-slot for content files (into the scan goroutine on the private copy); only the `changeNum` stamp and the registry touches (delete-enqueue, retire, store) run on the actor. Config files (`ark.toml`) keep their fully-synchronous on-actor handling. Same records land; only where the enumeration runs changes.
 - **R3762:** The reconcile apply step writes the walk's unresolved records in one write transaction, writing only records that are absent or whose stored reason, directory or symlink differs, and keeping an existing record's first-seen time; when none differ it opens no write transaction.
 - **R3763:** `CleanUnresolved` deletes every record it judges dead in one write transaction, and opens none when there are none.
+- **R3766:** Every scan path that stores walk-reported unresolved records (`Scan`, `ScanAsync`, adding a directory) stores them through `SyncUnresolved`, one write transaction writing only what changed, as the reconcile apply step does.
 - **R3765:** Each on-actor phase of a reconcile logs how long it held the actor: the sweep's staleness check, the apply step (applying the walk's results, watching its directories), and the refresh.
 - **R3434:** A reconcile walk in flight coalesces on a single in-flight flag read and set only on the DB actor (no mutex, no atomic). A reconcile arriving while a walk runs sets a pending mark and returns without launching a second walk; when the walk completes it re-triggers one coalesced reconcile if the mark is set, so a request made during a walk is delayed rather than lost. The flag also holds `writeIdle` open, so a rebuild's `WaitWritesIdle` cannot return mid-walk.
 - **R3436:** `DB.Status` and `DB.StatusDB` run **off** the DB actor on a bound `fts.Copy()` read view. The status read does a single trivial actor hop that binds the view and snapshots the actor-owned last-reconcile counts and the tmp-file count (`bindStatusRead`), then runs the index-wide enumeration and the record-count scan off the actor on that view (`readStatusOffActor`). The actor is held only for the bind, never for the walk — so a cold-cache `ark status`, whose enumeration would otherwise `os.Stat` ~8k files on the actor, never blocks an interleaving write. The off-actor property is invisible when violated (the actor is merely held), so the split is the seam a fire alarm injects against.
@@ -3724,6 +3725,19 @@ implementation, not a separate format break.
 - **R3759:** Each batch's scoring is divided among workers, one per available CPU up to a fixed cap, each keeping its own top K per request; the walk waits for a batch to be scored before reading the next, so no record's bytes are used after its transaction has closed.
 - **R3760:** After the walk, the workers' top-K lists merge into each request's top K, giving the same chunks and scores as scoring one record at a time; which of several chunks tied exactly at the K-th score is kept is unspecified.
 - **R3761:** The store offers a batched walk of the `EC` records that hands each batch, the last partial one included, to its caller inside the read transaction.
+
+## Feature: index durability
+**Source:** specs/index-durability.md
+
+- **R3767:** The index is opened with bbolt's `NoSync`, so its write transactions do not sync to disk on commit.
+- **R3768:** Closing the database syncs the index to disk before closing it.
+- **R3769:** A state file `index-state` beside the index holds `dirty` or `clean`, its contents rewritten in place; before the index is opened for writing, `dirty` is written and synced to disk.
+- **R3770:** After the index has been synced and closed, `index-state` is set to `clean`, without a sync.
+- **R3771:** A missing `index-state` is treated as `clean`.
+- **R3772:** When `index-state` is `dirty`, the index is checked before startup compaction reads it and before it is opened, by a child process running `ark _check-index PATH`, never in-process.
+- **R3773:** `ark _check-index PATH` opens the index read-only with a short lock timeout and runs bbolt's consistency check: exit 0 when sound, exit 3 when the index is locked by another process, exit 1 when the check reports errors; a panic exits otherwise non-zero.
+- **R3774:** A sound check sets `index-state` to `clean`; a busy check, or one that cannot be started, is logged, changes nothing, and the open proceeds.
+- **R3775:** A damaged check (any exit but 0 and 3) moves the index to `index.db.corrupt`, replacing any earlier one, logs it, and creates a new empty index from the existing `ark.toml`, so the startup reconcile indexes every file again.
 
 ## Feature: int8 chunk vectors
 **Source:** specs/migrations/complete/021-ec-int8.md

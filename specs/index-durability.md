@@ -1,0 +1,75 @@
+# Index durability
+
+ark's index is derived data. The files on disk are the record, and the index
+can always be rebuilt from them (the Heirloom Database principle). This spec
+trades the index's per-commit disk syncs for speed, and adds what that trade
+needs: a clean shutdown that leaves the index on disk, and an automatic
+recovery when a crash leaves it damaged.
+
+## Why the index does not sync each commit
+
+A bbolt write transaction syncs the file to disk when it commits. Measured
+2026-11-02, one small write transaction cost 0.77 ms on the Steam Deck and
+17.5 ms on the Windows test VM, against about 0.005 ms per write inside a
+shared transaction. On Windows, indexing a single file took several such
+commits, and a first index of a few thousand files crawled at about half a
+file a second. So the index is opened with bbolt's `NoSync`: commits reach
+the operating system's file cache and are written to disk when it chooses.
+
+This does not risk the index on a commanded shutdown. bbolt writes a
+transaction's data pages before its meta page, and an orderly shutdown,
+Windows' included, writes the file cache to disk. Whenever ark stops, even
+killed mid-commit, the disk then holds the last committed state or the one
+before it, never a mix. What `NoSync` does risk is a power cut or a crash of
+the operating system, when unwritten pages can reach the disk out of order and
+leave the index damaged.
+
+## Shutting down
+
+Closing the database syncs the index to disk before closing it, so a clean
+stop leaves nothing waiting in the cache. A server stops this way on
+`ark stop`, on Ctrl+C, and on the operating system's shutdown, logoff or
+window-close events, which Go delivers as SIGTERM on every platform.
+
+## The state file
+
+A small file beside the index, `index-state`, records whether the index was
+left in a known-good state. It always exists once written, and only its
+contents change: `dirty` or `clean`. Changing a file's contents needs only that
+file synced, while creating or deleting a file changes its directory, which
+needs a separate sync that Windows does not offer an ordinary program.
+
+- **Before the index is opened for writing**, `dirty` is written and synced, so
+  it is on disk before any unsynced index write can be.
+- **After a clean close**, once the index has been synced, `clean` is written.
+  It needs no sync: if a crash loses it, the next start sees `dirty` and runs a
+  check it did not need, which costs time and is never wrong.
+- **No state file** means clean: a fresh install, or an index written before
+  this spec, when every commit was synced.
+
+## Checking and recovering
+
+When the state is `dirty`, the last session did not close cleanly, and before
+the index is used, and before startup compaction reads it, ark checks it.
+
+The check runs in a child process, `ark _check-index PATH`, because bbolt
+reports some damage by panicking in a goroutine of its own, which the caller
+cannot recover; run in-process, a damaged index would crash ark at every start.
+Measured 2026-11-02 on a 1.2 GB index: about 340 ms with the file in the page
+cache, and a smashed page header was caught. The check verifies the index's
+structure, not every value in it.
+
+The child reports one of three outcomes:
+
+- **Sound** (exit 0): the state becomes `clean` and startup continues.
+- **Busy** (exit 3): another process holds the index. A running server keeps
+  the state `dirty` for as long as it runs, so a dirty state with the index
+  locked is normal and says nothing about damage. Nothing is changed, and the
+  open proceeds, waiting for or failing on the lock as before. A check that
+  cannot be started at all is treated the same way: it is evidence of nothing.
+- **Damaged** (any other exit, a panic included): the index file is moved aside
+  to `index.db.corrupt`, replacing any earlier one, the event is logged, and a
+  new empty index is created from the existing `ark.toml`. Startup then indexes
+  every file again, and embeddings regenerate, as after `ark rebuild`. No
+  question is asked (Bill, 2026-11-02): the index is derived, so rebuilding it
+  loses nothing but time.

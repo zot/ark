@@ -191,6 +191,7 @@ func arkCommands() []*ucli.Command {
 		listenCommand(),
 		searchCommand(),
 		releaseAssetCommand(),
+		checkIndexCommand(),
 		wingetInstallCommand(),
 		uninstallCommand(),
 	}

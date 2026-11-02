@@ -1,10 +1,12 @@
 package ark
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
 
+	"github.com/zot/microfts2"
 	"go.etcd.io/bbolt"
 )
 
@@ -117,5 +119,55 @@ func TestCleanUnresolvedOneTransaction(t *testing.T) {
 	}
 	if d := txid(t, s) - before; d != 0 {
 		t.Errorf("clean with nothing dead used %d write transactions, want 0", d)
+	}
+}
+
+// Test: test-UnresolvedBatch.md | CRC: crc-DB.md | R3766
+func TestScanStoresUnresolvedInOneTransaction(t *testing.T) {
+	src := t.TempDir()
+	const n = 50
+	for i := 0; i < n; i++ {
+		if err := os.WriteFile(filepath.Join(src, fmt.Sprintf("blob-%02d.bin", i)), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dbPath := filepath.Join(t.TempDir(), "db")
+	if err := os.MkdirAll(dbPath, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	fts, err := microfts2.Create(IndexPath(dbPath), microfts2.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { fts.Close() })
+	store, err := OpenStore(fts.DB())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := &Config{Sources: []Source{{Dir: src}}}
+	db := &DB{fts: fts, store: store, config: cfg, dbPath: dbPath,
+		scanner: NewScanner(cfg, &Matcher{}, fts, NewEmptyFiles())}
+
+	before := txid(t, store)
+	if _, err := db.Scan(); err != nil {
+		t.Fatal(err)
+	}
+	stored, err := store.ListUnresolved()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(stored) != n {
+		t.Fatalf("first scan stored %d unresolved records, want %d", len(stored), n)
+	}
+	if d := txid(t, store) - before; d >= n {
+		t.Fatalf("first scan used %d write transactions for %d unresolved files: one per file", d, n)
+	}
+
+	before = txid(t, store)
+	if _, err := db.Scan(); err != nil {
+		t.Fatal(err)
+	}
+	if d := txid(t, store) - before; d != 0 {
+		t.Errorf("unchanged rescan used %d write transactions, want 0", d)
 	}
 }

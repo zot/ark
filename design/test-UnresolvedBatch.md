@@ -51,3 +51,15 @@ count write transactions directly instead of trusting the shape of the code.
 **Inject:** store.go:CleanUnresolved
 @alarm-hash: 97756c4b4262d857
 **Pulled:** 2026-11-02 — rang — each dead record deleted in its own transaction: "CleanUnresolved used 3 write transactions, want 1"; restored clean
+
+## Test: Scan stores unresolved files in one transaction
+**Purpose:** `DB.Scan`, which also runs after any write that yields schedule items, stores the walk's unresolved files through SyncUnresolved like the reconcile, not one transaction per file; and an unchanged rescan writes nothing.
+**Input:** a source of 50 uncovered files and no include patterns; Scan twice.
+**Expected:** 50 records stored by fewer than 50 write transactions, then 0 write transactions for the rescan.
+**Refs:** crc-DB.md
+**Code:** unresolved_batch_test.go
+**Alarm:** 5
+**Fire alarm:** restore Scan's loop of AddUnresolvedRecord, one transaction per record; the first scan uses 50 or more and the test goes red with "one per file".
+**Inject:** db.go:Scan
+@alarm-hash: 698458d0f8e1138e
+**Pulled:** 2026-11-02 — rang — Scan's per-record AddUnresolvedRecord loop restored: "first scan used 50 write transactions for 50 unresolved files: one per file"; restored clean
