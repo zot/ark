@@ -274,6 +274,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] crc-Updater.md → `cmd/ark/update.go`, `cmd/ark/release_asset_cli.go`, `cmd/ark/update_windows.go`, `cmd/ark/update_unix.go`, `install_manifest.go`, `modelprovision.go`
 - [x] crc-Registration.md → `cmd/ark/registration.go`, `cmd/ark/registration_windows.go`, `cmd/ark/registration_other.go`
 - [x] crc-WingetInstall.md → `cmd/ark/winget_install.go`
+- [x] crc-Opener.md → `opener.go`
 - [x] crc-Uninstaller.md → `cmd/ark/uninstall.go`, `cmd/ark/selfdelete_windows.go`, `cmd/ark/selfdelete_other.go`, `cmd/ark/install_lifecycle.go`
 - [x] crc-StagedUpdate.md → `cmd/ark/staged_update.go`, `cmd/ark/staged_update_unix.go`, `cmd/ark/staged_update_windows.go`, `cmd/ark/update.go`, `cmd/ark/main.go`
 - [x] crc-UpdateBridge.md → `update_bridge.go`, `server.go`
@@ -421,6 +422,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] seq-ark-tag-click.md → `install/html/content-markdown.html`, `install/html/content-plain.html`
 
 ### Test Designs
+- [x] test-Opener.md → `opener_test.go`
 - [x] test-TranscriptReader.md → `transcript_test.go`, `chat_chunker_test.go`, `role_test.go`
 - [x] test-FileScanActor.md → `filescan_test.go`
 - [x] test-BuiltinApps.md → `builtinapps_test.go`
@@ -1338,3 +1340,4 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - T305: R3446 retired by R3778 (2026-11-02: returning nil on shutdown still ended the process through main mid-teardown; the serve loop now waits for the teardown's exit)
 - [ ] O250: R3779 the rebuild path's wait during a teardown has no automated test: it needs a whole rebuild sent SIGTERM; verified live 2026-11-02 (exit 107 ms after SIGTERM mid-rebuild, index-state clean, index sound)
 - [ ] O251: In-flight file scans log 'database not open' when a shutdown closes the database under them; harmless (the file is reindexed at the next start) but noisy; drain or cancel them, or recognise the shutdown and stay quiet
+- T306: R410 retired by R3781 (2026-11-03 graphic-user Item 1: one platform opener with a Windows branch)

@@ -133,6 +133,12 @@ out, means the default. To keep the default and add to it, write the
 default's patterns into the list too. An empty list `[]` turns that setting
 off.
 
+The bundled `install/ark.toml`, which a new install is seeded with, leaves
+both keys commented out so the built-in defaults govern. A list there would
+replace them on every install, and the one it carried from 2026-06-24 to
+2026-11-03 named two paths under the maintainer's home, matching nothing on
+anyone else's machine.
+
 ```toml
 system_exclude = ["~/.ark/schedule/**"]
 search_exclude = ["~/.claude/projects/**", "~/notes/drafts/**"]

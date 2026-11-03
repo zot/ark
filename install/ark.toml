@@ -5,7 +5,10 @@ case_insensitive = true
 # Default patterns — apply to any source that doesn't override
 default_include = ["*.md", "*.go", "*.js", "*.ts", "*.css", "*.lua", "*.txt", "*.json", "*.pdf"]
 default_exclude = [".git/", ".env", "node_modules/", "__pycache__/", ".DS_Store", "*~", "*.un~", "*.swp", "#*#", ".#*"]
-search_exclude = ["/home/deck/.claude/projects/**", "/home/deck/.ark/schedule/**"]
+# Exclude settings — commented out, so the built-in defaults apply. A list
+# here replaces its default entirely; to add to one, repeat its patterns.
+# system_exclude = ["~/.ark/schedule/**"]   # the fence: never in any results
+# search_exclude = ["~/.claude/projects/**"] # the noise filter: off for recall
 
 # Chunker settings
 about_centroid_threshold = 0.3

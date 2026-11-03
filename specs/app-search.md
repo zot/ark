@@ -45,8 +45,9 @@ The strategy that indexed the file determines which renderer to use.
 
 ## Click to open — `mcp:open(path)`
 
-Opens an indexed file with the system viewer (`xdg-open` on Linux,
-`open` on macOS). Returns immediately — the viewer opens
+Opens an indexed file with the system viewer, through ark's one platform
+opener ([embedded-ui.md](embedded-ui.md#opening-a-browser-or-a-file)).
+Returns immediately — the viewer opens
 asynchronously. Errors if the path is not an indexed file.
 
 ## Indexing state — `mcp:indexing()`

@@ -1783,7 +1783,7 @@ up and otherwise computes from disk.
 
 | Subcommand | Behavior |
 |------------|----------|
-| (none) | Read `<dir>/ui-port`, open browser via `xdg-open`/`open` |
+| (none) | Read `<dir>/ui-port`, open the browser with the platform opener (`open` on macOS, `rundll32 url.dll,FileProtocolHandler` on Windows, `xdg-open` elsewhere); print the URL if it cannot start |
 | `audit APP` | `POST /api/ui_audit` — code quality audit |
 | `checkpoint CMD APP [MSG]` | Fossil-backed checkpoints (see below) |
 | `conflicts` | List viewdef-name conflicts between active apps: per losing copy, the viewdef, winning app and file, losing app and file; `no viewdef conflicts` when none. `GET /ui/conflicts` when a server is up, else computed from `~/.ark` with the same ui-engine resolver ([embedded-ui.md](embedded-ui.md#viewdef-conflicts)) |

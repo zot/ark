@@ -4575,13 +4575,12 @@ func cmdUIOpen(args []string) {
 	}
 	port := strings.TrimSpace(string(data))
 	url := "http://127.0.0.1:" + port
-	// Try xdg-open (Linux), then open (macOS)
-	for _, cmd := range []string{"xdg-open", "open"} {
-		if err := exec.Command(cmd, url).Start(); err == nil {
-			fmt.Fprintf(os.Stderr, "opened %s\n", url)
-			return
-		}
+	// R3781: the one platform opener
+	if err := ark.OpenExternal(url); err == nil {
+		fmt.Fprintf(os.Stderr, "opened %s\n", url)
+		return
 	}
+	// R3782: say where to go by hand
 	fmt.Fprintf(os.Stderr, "could not open browser — visit %s\n", url)
 }
 

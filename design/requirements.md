@@ -401,6 +401,7 @@
 
 ## Feature: Search Filtering
 **Source:** specs/search-filtering.md
+- **R3783:** The bundled `install/ark.toml` leaves `system_exclude` and `search_exclude` commented out, so a new install seeded from it gets the built-in defaults (R3581, R3582).
 
 ### Content Filtering
 - **R215:** `--filter <query>` runs a preliminary FTS search; matching file IDs become the scope for the main search
@@ -509,6 +510,8 @@
 
 ## Feature: Embedded UI Engine
 **Source:** specs/embedded-ui.md
+- **R3781:** Ark has one platform opener that hands a URL or a file to the desktop's handler: `open` on macOS, `rundll32 url.dll,FileProtocolHandler` on Windows, `xdg-open` on every other platform. `ark ui open` and `mcp:open` both launch through it.
+- **R3782:** When the platform opener cannot be started, `ark ui open` prints the URL so the user can visit it by hand.
 
 ### Dependency
 - **R259:** Ark imports `github.com/zot/ui-engine/cli` as a Go library dependency
@@ -757,7 +760,7 @@
 - **R542:** (inferred) Default mode is "combined", default k is 20, default preview is 0
 
 ### Click to Open — mcp:open()
-- **R410:** `mcp:open(path)` opens a file with the system viewer (`xdg-open` on Linux, `open` on macOS)
+- **~~R410:~~** (Retired T306 — see R3781) `mcp:open(path)` opens a file with the system viewer (`xdg-open` on Linux, `open` on macOS)
 - **R411:** The function returns immediately — the viewer opens asynchronously
 - **R412:** (inferred) The file path must be an indexed file — error if not found
 - **~~R413:~~** (Retired T71 — no replacement) orphaned numbering gap

@@ -109,6 +109,17 @@ transport as every other ark command. Skills and agents use
 `~/.ark/ark ui run '...'` — the same binary they already have
 approved, no separate script.
 
+### Opening a browser or a file
+
+Ark has one way to hand a URL or a file to the desktop: the system's
+own opener, `open` on macOS, `rundll32 url.dll,FileProtocolHandler` on
+Windows, and `xdg-open` everywhere else. `ark ui open` uses it for the
+browser, and `mcp:open` uses it for an indexed file
+([app-search.md](app-search.md)). Each call site once listed the
+platforms itself, and neither listed Windows, so on Windows `ark ui open`
+could never open a browser. When the opener cannot be started, `ark ui
+open` prints the URL so the user can visit it by hand.
+
 ## ark install populates UI assets
 
 `ark install` sets up `~/.ark/` with the UI assets: html/, the ark

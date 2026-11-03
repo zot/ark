@@ -5,6 +5,7 @@ package ark
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -89,5 +90,37 @@ func TestPatternStringNamesBothForms(t *testing.T) {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q does not name the accepted form %s", err, want)
 		}
+	}
+}
+
+// TestBundledSeedLeavesExcludeDefaults: the template a new install is seeded
+// with sets neither exclude list, so both defaults govern. It carried an
+// explicit search_exclude naming the maintainer's home for four months.
+// CRC: crc-Config.md | Test: test-ConfigFeedback.md | R3783
+func TestBundledSeedLeavesExcludeDefaults(t *testing.T) {
+	seed, err := os.ReadFile(filepath.Join("install", "ark.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "ark.toml")
+	if err := WriteDefaultConfig(cfgPath, seed); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := LoadConfig(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.SearchExclude != nil {
+		t.Errorf("install/ark.toml sets search_exclude = %v; leave it commented so the default applies", *cfg.SearchExclude)
+	}
+	if cfg.SystemExclude != nil {
+		t.Errorf("install/ark.toml sets system_exclude = %v; leave it commented so the default applies", *cfg.SystemExclude)
+	}
+	if got, want := cfg.SearchExcludes(), []string{ExpandTilde(defaultSearchExclude)}; !slices.Equal(got, want) {
+		t.Errorf("SearchExcludes() = %v, want the default %v", got, want)
+	}
+	if got, want := cfg.SystemExcludes(), []string{scheduleDirFor(dir) + "/**"}; !slices.Equal(got, want) {
+		t.Errorf("SystemExcludes() = %v, want the default %v", got, want)
 	}
 }

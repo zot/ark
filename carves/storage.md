@@ -42,6 +42,8 @@ time, as `db-split`; renamed `storage` the same day when the profiling pass
       then parallelize and two-pass. See Item 9.
 - [x] ~~**Item 10 — index durability: no per-commit syncs.**~~ **LANDED (2026-11-02 — `#201`.)**
       `NoSync`, a synced shutdown, and automatic rebuild after a crash. See Item 10.
+- [ ] **Item 11 — an index in another format says what to do.** **OPEN (#205.)** `/mini-spec`, with microfts2. See Item 11.
+- [ ] **Item 12 — each search argument is a required phrase.** **OPEN (#206.)** `/mini-spec`. See Item 12.
 
 <a id="problem"></a>
 ## The problem
@@ -482,6 +484,72 @@ running teardown (R3779). Bill's direction: a shutdown must be prompt and must
 never hold up the machine, so queued writes are abandoned and indexed at the
 next start. Rerun: exit 107 ms after SIGTERM with 2,006 scans in flight, state
 `clean`, index sound.
+
+**Item 11.** An index another ark format wrote. Opening one fails with
+microfts2's raw `open microfts2: open db "fts": format version "2", want "3"`
+(`microfts2/db.go`, the R721 check), which names no file and gives no remedy.
+Measured 2026-11-03 on `windows-gpu`: `_winget-install` upgraded `zot`'s
+install over a format-2 index, and the first `ark status` failed this way, so
+every upgraded user's first sight of the new ark would be this error. microfts2
+returns a typed error carrying both versions, and ark turns it into baby food
+naming the index and the remedy, as proposed 2026-11-02 (in the session that
+built Item 10, then lost: it was listed as an open thread and never filed):
+
+```
+open index C:\Users\zot\.ark\index.db: written by an older ark (format 2, this ark needs 3) — run `ark rebuild`
+```
+
+An index newer than the binary (a downgrade) gets "update ark" instead. Open,
+Bill's call: since the index is derived, should an upgrade, or the open
+itself, rebuild an older-format index automatically, as Item 10 now does for a
+damaged one?
+
+A latent hazard on the remedy's own path, found 2026-11-03 while checking that
+`ark rebuild` is safe on a format-2 index (it is): `setupDatabase`
+(`cmd/ark/main.go`) deletes the old index with `os.Remove` and ignores the
+error, then `microfts2.Create` opens whatever is at the path with
+`CreateBucketIfNotExists`. If the delete ever failed (a Windows file lock held
+by a process that is not a server, say), Create would keep the old bucket,
+reset the ID counters, and stamp format 3 over the old records: an index mixing
+both, which no check would catch. Not seen to happen. The repair is to fail the
+rebuild when the delete fails, and to have `Create` refuse a path that already
+holds an index.
+
+**Item 12.** Bill, 2026-11-03: `ark search -contains` joins its arguments into
+one string, so `-contains "format version" 2` (two arguments once the shell
+strips the quotes) searches `format version 2` run together. The phrase is
+found only when the quotes reach ark inside an argument, as in
+`-contains '"format version" 2'`.
+Make each separate argument a required phrase, as if double-quoted. First read
+the parser for what depends on today's joining.
+
+*Superseded the same day by the decision below; kept because the measurement in
+it still holds.* DECIDED (Bill, 2026-11-03), the shape: when the arguments are joined, quote
+only the arguments that need it (those holding a space), and escape a literal
+`"` inside an argument as `\"`. That needs the query parser to understand
+`\"`, and today it does not. Measured 2026-11-03 on microfts2's
+`parseQueryTerms` (`db.go`), the one term splitter all six of its search paths
+call:
+
+- `"format version" 2` gives `["format version", "2"]`, right.
+- `say \"hi\" now` gives `["say", "\"hi\"", "now"]`: the backslashes stay in
+  the term.
+- `"say \"hi\" now"` gives `["say \", "hi\"", "now\""]`: the escaped quote ends
+  the phrase.
+
+DECIDED (Bill, 2026-11-03, superseding the above): do not join at all. Each
+argument goes into the term list as it is. Joining and re-splitting does extra
+work and loses information, which is the whole defect: an argument's own
+boundaries are exactly what the shell already gave us. Today
+`parseFilterStack` (`cmd/ark/main.go`) collects `-contains` arguments in a
+`[]string`, then `strings.Join`s them into the filter entry's one string, which
+microfts2 splits again with `parseQueryTerms`. The repair carries the slice
+through: the filter entry holds terms, and microfts2 gains a search entry point
+that takes terms rather than a query string. `parseQueryTerms` stays for the
+paths that really do start from one string (the UI's search box, the server's
+search API); whether those want the `\"` escape is a separate question, not
+this item's. Search is not storage; filed
+here at Bill's direction, beside Item 11, which it turned up.
 
 ## Decisions
 

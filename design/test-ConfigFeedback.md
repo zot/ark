@@ -56,3 +56,13 @@ First written against the fallback only (a nil seed), which hid that the bundled
 **Expected:** the three bullets with their marks
 **Refs:** crc-CLI.md, R3679
 **Code:** cmd/ark/config_feedback_test.go
+
+## Test: the bundled seed leaves both exclude settings to their defaults
+**Purpose:** R3783: a config written from the bundled `install/ark.toml` sets neither `system_exclude` nor `search_exclude`, so both effective lists are the built-in defaults
+**Input:** WriteDefaultConfig with the bundled seed into a temp db dir, LoadConfig
+**Expected:** both fields nil; SearchExcludes() is the tilde-expanded `defaultSearchExclude`; SystemExcludes() is `<db>/schedule/**`
+**Refs:** crc-Config.md, R3783
+**Code:** config_defaults_test.go
+**Fire alarm:** restore the line the template carried from 2026-06-24, `search_exclude = ["/home/deck/.claude/projects/**", "/home/deck/.ark/schedule/**"]`; red names `search_exclude` as set
+**Inject:** install/ark.toml
+**Pulled:** 2026-11-03 (local) — rang: `install/ark.toml sets search_exclude = [/home/deck/.claude/projects/** /home/deck/.ark/schedule/**]; leave it commented so the default applies`; restore diff empty

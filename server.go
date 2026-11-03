@@ -6474,13 +6474,8 @@ func (srv *Server) registerLuaFunctions() {
 				L.Push(lua.LString("file not indexed"))
 				return 2
 			}
-			var cmd *exec.Cmd
-			if runtime.GOOS == "darwin" {
-				cmd = exec.Command("open", path)
-			} else {
-				cmd = exec.Command("xdg-open", path)
-			}
-			if err := cmd.Start(); err != nil {
+			// R3781: the one platform opener
+			if err := OpenExternal(path); err != nil {
 				L.Push(lua.LNil)
 				L.Push(lua.LString(fmt.Sprintf("open: %v", err)))
 				return 2

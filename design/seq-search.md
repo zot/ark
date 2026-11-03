@@ -251,8 +251,7 @@ Server ──> HandleSearchGrouped(req)
 Server ──> HandleOpen(req)
             │
             ├──> verify path is indexed (DB lookup)
-            ├──> exec.Command("xdg-open", path).Start()  [Linux]
-            │    exec.Command("open", path).Start()       [macOS]
+            ├──> OpenExternal(path)  [crc-Opener: open / rundll32 / xdg-open]
             └──> return 200 immediately (async)
 ```
 
