@@ -3744,6 +3744,8 @@ implementation, not a separate format break.
 - **R3774:** A sound check sets `index-state` to `clean`; a busy check, or one that cannot be started, is logged, changes nothing, and the open proceeds.
 - **R3775:** A damaged check (any exit but 0 and 3) moves the index to `index.db.corrupt`, replacing any earlier one, logs it, and creates a new empty index from the existing `ark.toml`, so the startup reconcile indexes every file again.
 - **R3776:** A graceful shutdown stops accepting connections, then closes the database (syncing the index and marking it clean), and only then stops the UI engine; it logs each step's duration and the database close's result, so a caller's stop timeout cannot cut it off before the index is closed.
+- **R3784:** Opening an index written in an older format fails with a message naming the index file, the stored and current formats, and the remedy `ark rebuild`, and does not ask for a server to be stopped, since the format is read only once the file lock is held. Nothing is rebuilt automatically.
+- **R3785:** Opening an index written in a newer format fails with a message naming the index file, both formats, and the remedy `ark update`.
 
 ## Feature: int8 chunk vectors
 **Source:** specs/migrations/complete/021-ec-int8.md

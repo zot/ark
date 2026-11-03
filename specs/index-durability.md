@@ -92,3 +92,23 @@ The child reports one of three outcomes:
   every file again, and embeddings regenerate, as after `ark rebuild`. No
   question is asked (Bill, 2026-11-02): the index is derived, so rebuilding it
   loses nothing but time.
+
+## An index in another format
+
+An index written by an ark that uses a different index format cannot be read
+(microfts2 refuses it rather than mis-read it). Opening one fails with a
+message that names the index file, both formats, and what to do:
+
+- **Older** (the usual case, after an upgrade): the files are untouched, and
+  `ark rebuild` builds a new index from them. The message does not mention
+  stopping a server: the format is read only after bbolt's file lock is taken,
+  so no server can be holding that index when it appears (and `ark rebuild`
+  refuses on its own if one answers).
+- **Newer** (after a downgrade): `ark update` brings the program forward.
+  Rebuilding would throw away a newer index to suit an older program.
+
+**Nothing is rebuilt automatically** (Bill, 2026-11-03), unlike a damaged
+index. A rebuild re-reads every file and can take a long time on a large
+corpus, so starting one because an upgrade landed would surprise the user. A
+damaged index is different: it cannot be used at all, while an older-format
+one only needs the user to choose when to spend the time.

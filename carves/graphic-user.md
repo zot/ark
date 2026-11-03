@@ -16,7 +16,7 @@ Opened by Bill, 2026-11-03.
       Needs Item 1 only for `ark ui` itself. See Item 2.
 - [x] ~~**Item 3 — the desktop check.**~~ **LANDED (2026-11-03 — `#207`.)** Bill, as a
       standard user at the VM's viewer. Needs Item 1. See Item 3.
-- [ ] **Item 4 — land in the UI after install.** **OPEN (not queued.)**
+- [ ] **Item 4 — land in the UI after install.** **OPEN (#208.)**
       `/mini-spec`. See Item 4.
 - [ ] **Item 5 — a Start Menu entry.** **OPEN (not queued.)** `/mini-spec`.
       See Item 5.

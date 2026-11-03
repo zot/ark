@@ -10,9 +10,8 @@
 **Alarm:** 1
 **Fire alarm:** drop the NoSync line from OpenWithTimeout, the state a first draft of this change was actually in (the line landed after another open in db.go); the test goes red with "index opened without NoSync".
 **Inject:** db.go:OpenWithTimeout
-@alarm-hash: ed1915214107b0ce
-**Pulled:** 2026-11-02 — rang — NoSync line removed from OpenWithTimeout: "index opened without NoSync"; restored clean
-
+@alarm-hash: b9babf595edccf36
+**Pulled:** 2026-11-03 — rang — NoSync line removed from OpenWithTimeout: "index opened without NoSync"; restored clean. Re-pulled after #205 changed the open-failure line in the same function *Earlier —* 2026-11-02 — rang — NoSync line removed from OpenWithTimeout: "index opened without NoSync"; restored clean
 ## Test: close records clean
 **Purpose:** a clean close is recorded, or every later start would pay for a check.
 **Input:** the lifecycle test's Close.
@@ -95,3 +94,16 @@
 **Inject:** db.go:close
 @alarm-hash: 94679852f4371e50
 **Pulled:** 2026-11-02 — rang — `db.svc = nil` restored after stop: the test binary died with "write actor: panic: runtime error: invalid memory address or nil pointer dereference … SIGSEGV", the crash a SIGTERMed rebuild hit; restored clean
+
+## Test: an index in another format says what to do
+**Purpose:** R3784, R3785: microfts2's format refusal becomes a message naming the index file, both formats and the remedy (`ark rebuild` for an older index, with no mention of `ark stop`, `ark update` for a newer one, rebuild for a format that is not a number), the refusal stays reachable with `errors.As`, and any other open failure is wrapped as before
+**Input:** `openIndexError` with a `*microfts2.FormatVersionError` storing "2", "4" and "x" against "3", and with a plain error
+**Expected:** each message holds the path, the formats and its own remedy and not the other's; the plain error reads `open microfts2: timeout`
+**Refs:** crc-DB.md, R3784, R3785
+**Code:** index_format_test.go
+Both open sites (`OpenWithTimeout`, `ReadStoredConfig`) call `openIndexError`; the message was first seen live on `windows-gpu` 2026-11-03, before the fix, as the raw microfts2 text.
+**Alarm:** 9
+**Fire alarm:** make `openIndexError` wrap every error as `open microfts2: %w`, the code before this change; red names the older and newer cases as lacking their remedy
+**Inject:** db.go:openIndexError
+@alarm-hash: 4af2d07899c5a703
+**Pulled:** 2026-11-03 — rang: `older: message lacks "C:\Users\zot\.ark\index.db"`, `"older ark"`, `"index format 2"`; restore diff empty. Re-pulled after the `ark stop` clause was dropped; restoring that clause also goes red, `older: message should not say "ark stop"` *Earlier —* 2026-11-03 — rang: `older: message lacks "C:\Users\zot\.ark\index.db"`, `"older ark"`, `"index format 2"`; restore diff empty

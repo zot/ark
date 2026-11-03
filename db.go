@@ -340,7 +340,7 @@ func injectPath(dbPath string) {
 func ReadStoredConfig(dbPath string, timeout time.Duration) (*Config, error) {
 	fts, err := microfts2.Open(IndexPath(dbPath), microfts2.Options{Timeout: timeout})
 	if err != nil {
-		return nil, fmt.Errorf("open microfts2: %w", err)
+		return nil, openIndexError(IndexPath(dbPath), err) // R3784, R3785
 	}
 	defer fts.Close()
 	store, err := OpenStore(fts.DB())
@@ -348,6 +348,51 @@ func ReadStoredConfig(dbPath string, timeout time.Duration) (*Config, error) {
 		return nil, fmt.Errorf("open ark store: %w", err)
 	}
 	return store.ReadConfig()
+}
+
+// openIndexError is how a failed microfts2 open reaches the user. An index in
+// another format becomes a message naming the file and the remedy (R3784,
+// R3785); any other failure is wrapped as before.
+// CRC: crc-DB.md | R3784, R3785
+func openIndexError(indexPath string, err error) error {
+	var fe *microfts2.FormatVersionError
+	if errors.As(err, &fe) {
+		return &indexFormatError{path: indexPath, stored: fe.Stored, want: fe.Want, err: err}
+	}
+	return fmt.Errorf("open microfts2: %w", err)
+}
+
+// indexFormatError says what to do about an index this ark cannot read: an
+// older one is rebuilt from the files, a newer one needs a newer ark. Nothing
+// is rebuilt for the user, since a rebuild can take a long time (R3784). The
+// message never asks for a server to be stopped: the version check runs only
+// after bbolt's file lock is held, so no server can be holding this index.
+// CRC: crc-DB.md | R3784, R3785
+type indexFormatError struct {
+	path, stored, want string
+	err                error // microfts2's refusal, for errors.As
+}
+
+func (e *indexFormatError) Unwrap() error { return e.err }
+
+// newer reports whether the index's format is later than this ark's. A format
+// that is not a number is treated as older, since rebuilding is the remedy
+// that works for any index this ark cannot read.
+func (e *indexFormatError) newer() bool {
+	stored, err1 := strconv.Atoi(e.stored)
+	want, err2 := strconv.Atoi(e.want)
+	return err1 == nil && err2 == nil && stored > want
+}
+
+func (e *indexFormatError) Error() string {
+	if e.newer() {
+		return fmt.Sprintf("the index at %s was written by a newer ark (index format %s; this ark reads format %s).\n"+
+			"Update ark to open it:\n\n    ark update", e.path, e.stored, e.want)
+	}
+	return fmt.Sprintf("the index at %s was written by an older ark (index format %s; this ark reads format %s).\n"+
+		"Your files are untouched. Rebuild the index from them:\n\n"+
+		"    ark rebuild\n\n"+
+		"A rebuild re-reads every file, so it can take a while.", e.path, e.stored, e.want)
 }
 
 // Open opens the database at dbPath, blocking on the bbolt file lock
@@ -387,7 +432,7 @@ func OpenWithTimeout(dbPath string, timeout time.Duration) (*DB, error) {
 	// CRC: crc-DB.md | R63, R2994
 	fts, err := microfts2.Open(IndexPath(dbPath), microfts2.Options{Timeout: timeout})
 	if err != nil {
-		return nil, fmt.Errorf("open microfts2: %w", err)
+		return nil, openIndexError(IndexPath(dbPath), err) // R3784, R3785
 	}
 	fts.DB().NoSync = true // R3767: derived data; Close syncs, a dirty state is checked
 

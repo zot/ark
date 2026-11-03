@@ -42,7 +42,7 @@ time, as `db-split`; renamed `storage` the same day when the profiling pass
       then parallelize and two-pass. See Item 9.
 - [x] ~~**Item 10 — index durability: no per-commit syncs.**~~ **LANDED (2026-11-02 — `#201`.)**
       `NoSync`, a synced shutdown, and automatic rebuild after a crash. See Item 10.
-- [ ] **Item 11 — an index in another format says what to do.** **OPEN (#205.)** `/mini-spec`, with microfts2. See Item 11.
+- [x] ~~**Item 11 — an index in another format says what to do.**~~ **LANDED (2026-11-03 — `#205`.)** `/mini-spec`, with microfts2. See Item 11.
 - [ ] **Item 12 — each search argument is a required phrase.** **OPEN (#206.)** `/mini-spec`. See Item 12.
 
 <a id="problem"></a>
@@ -499,10 +499,13 @@ built Item 10, then lost: it was listed as an open thread and never filed):
 open index C:\Users\zot\.ark\index.db: written by an older ark (format 2, this ark needs 3) — run `ark rebuild`
 ```
 
-An index newer than the binary (a downgrade) gets "update ark" instead. Open,
-Bill's call: since the index is derived, should an upgrade, or the open
-itself, rebuild an older-format index automatically, as Item 10 now does for a
-damaged one?
+An index newer than the binary (a downgrade) gets "update ark" instead.
+
+DECIDED (Bill, 2026-11-03): message only. A rebuild stays a separate step the
+user runs, because it can take a long time and would surprise them; this is
+unlike Item 10's damaged index, which cannot be used at all. The spec says so
+in `specs/index-durability.md` (*An index in another format*), so the two
+cases are not later made to match.
 
 A latent hazard on the remedy's own path, found 2026-11-03 while checking that
 `ark rebuild` is safe on a format-2 index (it is): `setupDatabase`

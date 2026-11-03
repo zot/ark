@@ -281,7 +281,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] test-VecInt8.md → `vec_int8_test.go`
 - [x] test-Scan.md → `scan_test.go`
 - [x] test-UnresolvedBatch.md → `unresolved_batch_test.go`
-- [x] test-IndexDurability.md → `indexstate_test.go`
+- [x] test-IndexDurability.md → `indexstate_test.go`, `index_format_test.go`
 - [x] test-Compact.md → `compact_test.go`
 - [x] test-StopCommand.md → `cmd/ark/stop_test.go`, `cmd/ark/stop_fallback_unix_test.go`, `cmd/ark/stop_fallback_windows_test.go`, `shutdown_race_test.go`
 - [x] test-PtyHost.md → `ptyhost_test.go`
