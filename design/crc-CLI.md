@@ -1,5 +1,5 @@
 # CLI
-**Requirements:** R29, R71-88, R108-110, R131, R139-147, R159, R161, R165, R166, R169, R170, R178-183, R185, R189, R192, R196-199, R201, R230, R232-234, R256, R259, R260, R273-293, R295, R297-302, R304-318, R326-337, R370, R371, R396-402, R429-437, R442, R450-458, R462, R464, R466-471, R477, R479-497, R499-501, R506-510, R512-516, R525-540, R572, R573, R579-585, R590-592, R594, R599, R605-616, R639, R654-656, R669-681, R692-696, R708-713, R715, R718, R722, R724-734, R738-743, R748, R849-852, R881, R882, R909, R910, R914-926, R937-940, R944, R981-985, R1015-1017, R1027, R1033, R1034, R1043-1050, R1129, R1131-1138, R1252, R1378, R1514-1516, R1523-1528, R1531, R1565-1569, R1573-1586, R1770-1782, R1786-1816, R1855-1858, R1865, R1866, R1871, R1889, R1936, R1940, R2085, R2092, R2093, R2099, R2103-2107, R2113, R2126, R2127, R2315-2318, R2430-2462, R2473-2477, R2480, R2483-2485, R2600-2602, R2604-2619, R2625, R2627, R2630-2633, R2635-2638, R2641, R2645, R2646, R2650-2659, R2662, R2663, R2716-2727, R2744, R2745, R2755-2758, R2782, R2784-2790, R2794-2796, R2801, R2805, R2838-2841, R2844, R2845, R2849, R2880, R2887, R2888, R2953, R2956-2958, R2960, R2984, R2985, R2990, R2993, R2995-3003, R3035, R3191, R3193, R3197, R3204-3206, R3208, R3242, R3243, R3284-3287, R3290, R3296, R3297, R3356, R3357, R3366, R3370, R3391-3394, R3396-3398, R3403-3413, R3418, R3442-3445, R3457-3462, R3464-3470, R3512, R3516, R3518-3521, R3523-3525, R3569, R3572, R3590, R3605, R3606, R3610, R3613, R3614, R3645-3650, R3653, R3662, R3663, R3677, R3679, R3683, R3684, R3686, R3690, R3715, R3725, R3738-3742, R3772, R3773, R3782
+**Requirements:** R29, R71-88, R108-110, R131, R139-147, R159, R161, R165, R166, R169, R170, R178-183, R185, R189, R192, R196-199, R201, R230, R232-234, R256, R259, R260, R273-293, R295, R297-302, R304-318, R326-337, R370, R371, R396-402, R429-437, R442, R450-458, R462, R464, R466-471, R477, R479-497, R499-501, R506-510, R512-516, R525-540, R572, R573, R579-585, R590-592, R594, R599, R605-616, R639, R654-656, R669-681, R692-696, R708-713, R715, R718, R722, R724-734, R738-743, R748, R849-852, R881, R882, R909, R910, R914-926, R937-940, R944, R981-985, R1015-1017, R1027, R1033, R1034, R1043-1050, R1129, R1131-1138, R1252, R1378, R1514-1516, R1523-1528, R1531, R1565-1569, R1573-1586, R1770-1782, R1786-1816, R1855-1858, R1865, R1866, R1871, R1889, R1936, R1940, R2085, R2092, R2093, R2099, R2103-2107, R2113, R2126, R2127, R2315-2318, R2430-2462, R2473-2477, R2480, R2483-2485, R2600-2602, R2604-2619, R2625, R2627, R2630-2633, R2635-2638, R2641, R2645, R2646, R2650-2659, R2662, R2663, R2716-2727, R2744, R2745, R2755-2758, R2782, R2784-2790, R2794-2796, R2801, R2805, R2838-2841, R2844, R2845, R2849, R2880, R2887, R2888, R2953, R2956-2958, R2960, R2984, R2985, R2990, R2993, R2995-3003, R3035, R3191, R3193, R3197, R3204-3206, R3208, R3242, R3243, R3284-3287, R3290, R3296, R3297, R3356, R3357, R3366, R3370, R3391-3394, R3396-3398, R3403-3413, R3418, R3442-3445, R3457-3462, R3464-3470, R3512, R3516, R3518-3521, R3523-3525, R3569, R3572, R3590, R3605, R3606, R3610, R3613, R3614, R3645-3650, R3653, R3662, R3663, R3677, R3679, R3683, R3684, R3686, R3690, R3715, R3725, R3738-3742, R3772, R3773, R3782, R3786, R3787, R3789, R3790
 
 Command-line interface. Parses flags, detects running server,
 dispatches operations via proxy or cold-start.
@@ -191,7 +191,9 @@ dispatches operations via proxy or cold-start.
   entries from raw args before flag.Parse. Walks args left-to-right,
   tracking current polarity (default "with"). Mode flags (-contains,
   -fuzzy, -regex, -tag, -about, -files) consume the next arg as the
-  query. Bare terms coalesce into a -contains group. -with/-without
+  query. A contains entry keeps its terms as a list, each argument one
+  term as the shell gave it; bare terms join the current contains entry
+  as further terms, never joined into one string (R3786, R3787). -with/-without
   toggle polarity. --filter-k N after an -about entry sets K on the
   most recent filter entry (only meaningful for about mode; warns on
   non-about entries). Returns filter entries and remaining args for
@@ -212,8 +214,8 @@ dispatches operations via proxy or cold-start.
   rows, with every other token (flags *and* positional arguments) passed
   through to the caller's own `flag.Parse`. Returns cwd-anchored globs.
   It is deliberately a sibling of `parseFilterStack` rather than a call
-  into it: the search walker coalesces bare terms into a `-contains`
-  group, which would swallow these commands' positional arguments —
+  into it: the search walker gathers bare terms into a `-contains`
+  entry, which would swallow these commands' positional arguments —
   `ark tag files mytag` would lose its TAG and `ark files '*.md'` its
   glob. The two share the polarity grammar and give a `-files` row
   identical meaning; only the mode vocabulary differs. (R3204, R3197)
@@ -246,7 +248,12 @@ dispatches operations via proxy or cold-start.
   `search` hit this same collision and resolved it the same way, renaming
   its boolean to `--file-content`.
 - -parse flag: prints the disambiguated command (explicit mode flags,
-  quoted values, polarity toggles) and exits without searching.
+  a contains entry's terms listed separately, each quoted only when it
+  needs it, polarity toggles) and exits without searching (R3790).
+- The primary contains entry's terms go out as `SearchOpts.ContainsTerms`
+  (`contains_terms` to the server) and a contains row's as
+  `ChunkFilterRow.Terms`; the joined string still travels alongside for
+  display and for an older server (R3789).
 - -tag strips optional leading @ from TAG. Name-only (no :value)
   matches any value.
 - --wrap: parameterized context wrapper. Escapes closing tag in content.

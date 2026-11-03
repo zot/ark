@@ -1307,6 +1307,7 @@ type searchRequest struct {
 	Query           string           `json:"query"`
 	About           string           `json:"about"`
 	Contains        string           `json:"contains"`
+	ContainsTerms   []string         `json:"contains_terms,omitempty"` // R3789: the contains entry's terms, as a list
 	Regex           []string         `json:"regex"`
 	ExceptRegex     []string         `json:"exceptRegex"`
 	LikeFile        string           `json:"likeFile"`
@@ -1384,6 +1385,7 @@ func buildSearchOpts(req searchRequest) SearchOpts {
 		Scores:          req.Scores,
 		About:           req.About,
 		Contains:        req.Contains,
+		ContainsTerms:   req.ContainsTerms, // R3789
 		Regex:           req.Regex,
 		ExceptRegex:     req.ExceptRegex,
 		LikeFile:        req.LikeFile,
@@ -4294,6 +4296,8 @@ func (srv *Server) handleSearchGrouped(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	shellContainsTerms(&opts) // R3791: the field's text, read like a command line
+
 	// Multi-strategy for combined queries — exclude regex
 	// CRC: crc-Server.md | R1229
 	if !tagOnly && !opts.Fuzzy && opts.Contains == "" && opts.About == "" && len(opts.Regex) == 0 {
@@ -6215,6 +6219,7 @@ func (srv *Server) registerLuaFunctions() {
 			var err error
 			// Multi-strategy only for combined queries; split modes
 			// (contains/about/regex) need SearchSplit, not SearchMulti.
+			shellContainsTerms(&opts) // R3791: as /search/grouped reads it
 			if !opts.Fuzzy && opts.Contains == "" && opts.About == "" && len(opts.Regex) == 0 {
 				opts.Multi = true
 			}

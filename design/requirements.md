@@ -1861,6 +1861,8 @@ Bigrams removed from microfts2 (2026-03-22). Typo tolerance now via SearchFuzzy.
 
 ## Feature: Editor HTTP Endpoints
 **Source:** specs/editor-endpoints.md
+- **R3791:** `POST /search/grouped` and the Lua `mcp.search_grouped` bridge split a contains string (the primary in `contains` mode, and each `contains` row in `chunk_filters`) into terms by the shell rules for double quotes, then search those terms as `ark search` does (R3786, R3788): unquoted whitespace separates terms; a double-quoted run keeps its spaces and joins adjacent unquoted text into one term; outside quotes a backslash makes the next character literal; inside quotes a backslash-quote is a quote and a double backslash is one backslash, and any other backslash is itself; single quotes are ordinary characters.
+- **R3792:** (inferred) In that splitting, an unterminated quote runs to the end of the text and a trailing lone backslash is itself.
 
 ### Grouped Search Endpoint
 - **R1069:** `POST /search/grouped` accepts JSON body with query, mode, k, session, filter_files, exclude_files, filter_file_tags, exclude_file_tags, filter, except
@@ -3072,13 +3074,18 @@ Bigrams removed from microfts2 (2026-03-22). Typo tolerance now via SearchFuzzy.
 
 ## Feature: search-cli-filters
 **Source:** specs/search-cli-filters.md
+- **R3786:** Each `-contains` argument and each bare term is one term, taken as the shell delivered it: a space is part of the term and a `"` is a character to match. Terms are never joined into one string and split again.
+- **R3787:** Consecutive bare terms, and bare terms following a `-contains`, join that contains entry as further terms, each kept separate.
+- **R3788:** A contains entry matches a chunk holding every one of its terms as a case-insensitive substring, the same whether it is the primary search or a filter row.
+- **R3789:** A contains entry reaches the search as a list of terms, also through a running server: the request carries `contains_terms` for the primary and `terms` on a filter row, and a request carrying only the string fields is read as before.
+- **R3790:** `-parse` output shows each entry with its explicit mode flag; a contains entry lists its terms, each quoted (a `"` written `\"`) when it holds a space or a quote or starts with `-`, and other modes show their value the same way. Polarity toggles are shown at each boundary.
 
 ### Filter Syntax
 
 - **R1770:** `ark search` accepts mode flags: `-contains TERM`, `-fuzzy TERM`, `-regex PATTERN`, `-tag TAG`, `-about QUERY`, `-files GLOB`. Each produces a filter entry with a mode and query.
 - **R1771:** `-with` and `-without` are state toggles that set polarity for subsequent filter entries. Default polarity is `with`.
 - **R1772:** `with` polarity means intersect (chunk must match). `without` polarity means subtract (chunk must not match).
-- **R1773:** Bare terms (no leading `-`) are shorthand for `-contains`. Consecutive bare terms coalesce into a single `-contains` argument.
+- **~~R1773:~~** (Retired T307 — see R3787) Bare terms (no leading `-`) are shorthand for `-contains`. Consecutive bare terms coalesce into a single `-contains` argument.
 - **R1774:** A mode flag or polarity toggle closes the current bare-term group and starts a new filter entry.
 - **R1775:** Bare terms following an explicit `-contains` coalesce into that contains group.
 - **R2958:** `-files`/`-exclude-files` globs are resolved **cwd-relative in the CLI** before dispatch: a pattern not starting with `/`, `~`, or `tmp://` is joined with the current working directory (`filepath.Join(cwd, glob)`), making it absolute. `/`, `~/`, and `tmp://` patterns are left as-is. Resolution is CLI-side so both cold-start and server-proxied searches receive absolute globs (the server cannot know the client cwd). Consequence: bare `*.jsonl` matches cwd top-level only; `**/*.jsonl` for any depth.
@@ -3098,7 +3105,7 @@ Bigrams removed from microfts2 (2026-03-22). Typo tolerance now via SearchFuzzy.
 ### Parse Flag
 
 - **R1781:** `-parse` prints the fully disambiguated command and exits without searching.
-- **R1782:** `-parse` output shows each entry with its explicit mode flag and quoted value. Polarity toggles are shown at each boundary.
+- **~~R1782:~~** (Retired T308 — see R3790) `-parse` output shows each entry with its explicit mode flag and quoted value. Polarity toggles are shown at each boundary.
 
 ### Server Endpoint
 

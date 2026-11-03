@@ -36,6 +36,28 @@ Request body:
 }
 ```
 
+**Contains text is read like a shell command line** (Bill, 2026-11-03). The
+search field is typed text, so a `contains` string, the primary's in
+`contains` mode and each `contains` row's in `chunk_filters`, is split into
+terms by the shell's rules for double quotes, and the terms then search as
+`ark search`'s do ([search-cli-filters.md](search-cli-filters.md)): a chunk
+must hold every one, each as written. So the UI and the CLI read the same words
+the same way.
+
+- Unquoted spaces separate terms.
+- A double-quoted run keeps its spaces, and joins the unquoted text touching it
+  into one term: `foo"bar baz"` is `foobar baz`.
+- Outside quotes, `\` makes the next character literal: `\"` is a quote, `\ ` a
+  space.
+- Inside quotes, `\"` is a quote and `\\` a backslash; any other backslash is
+  itself. So `"\"hello\""` is the term `"hello"`, quotes included.
+- An unterminated quote runs to the end; a trailing lone backslash is itself.
+
+Single quotes are ordinary characters. The tokenizer lives in ark, at this
+endpoint and the Lua `mcp.search_grouped` bridge, not in microfts2's query
+syntax, because ark builds query strings of its own (the librarian's
+`@tag: value` searches) whose values can hold Windows paths.
+
 Response: array of grouped results. Each chunk includes the fields the
 editor needs:
 

@@ -254,8 +254,10 @@ Mode flags consume the next argument as the query; polarity flags
 `search` uses the **full** mode set (`-contains`, `-fuzzy`, `-regex`,
 `-tag`, `-about`, `-files`). `--filter-k N` after an `-about` entry
 overrides the per-row top-K. `-parse` prints the disambiguated command
-and exits without searching. Bare terms coalesce into a single
-`-contains` group. The first entry becomes the primary search; the rest
+and exits without searching. Each argument is one term, taken as the shell
+delivered it (a space is part of the term, a `"` a character to match); bare
+terms join the current `-contains` group as further terms, all required. The
+first entry becomes the primary search; the rest
 become chunk-level post-filters. See `search-cli-filters.md` for
 examples and rationale.
 

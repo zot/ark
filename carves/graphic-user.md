@@ -47,6 +47,14 @@ Opened by Bill, 2026-11-03.
       queued.)** See Item 18.
 - [ ] **Item 19 — clicking a file in the source view opens it.** **OPEN (not
       queued.)** `/ui-fast`. See Item 19.
+- [ ] **Item 20 — one Go rule for `/content` links: Lua facade, HTTP endpoint,
+      and `file://` rewriting.** **OPEN (not queued.)** `/mini-spec`. See Item 20.
+- [ ] **Item 21 — the `<ark-link>` component.** **OPEN (not queued.)**
+      `/mini-spec`. Needs Item 20. See Item 21.
+- [ ] **Item 22 — Lua uses the facade; `contentURLPath` goes.** **OPEN (not
+      queued.)** `/ui-fast`. Needs Item 20. See Item 22.
+- [ ] **Item 23 — `/content` shows a run of chunks: `range=` … `&end=`.**
+      **OPEN (not queued.)** `/mini-spec`. See Item 23.
 
 ## What prompted it
 
@@ -144,6 +152,24 @@ websocket, and the managed-pty browser transport are all unmeasured on Windows.
   and open the UI once, so the user lands somewhere instead of at a closed
   installer. Only on a fresh install; an upgrade should not pop a tab.
 
+  DECIDED (Bill, 2026-11-03), the shape: a real Windows dialog, not a console
+  line. On a fresh interactive install, `_winget-install` shows a Yes/No
+  message box ("Ark is installed. Start ark and open it in your browser?").
+  Yes starts `ark serve` detached, so it outlives the installer (winget waits
+  for the installer, not its children), waits until the server says its UI is
+  up (its log or the `ui-port` file; `ark status` succeeding proves no server
+  exists), then opens the browser with `OpenExternal` (#202). No says how to
+  start it later (Item 5). `MessageBoxW` from `user32.dll` through
+  `golang.org/x/sys/windows`, so the binary stays CGO-free. Reuse an existing
+  start-the-server-in-the-background path if ark has one, rather than a second.
+
+  **Silent is silent** (Bill): the manifest's `Silent` and
+  `SilentWithProgress` switches pass a flag that skips the dialog, and a silent
+  install starts no server and shows no UI. The dialog also appears only in an
+  interactive desktop session: a scheduled task (our `winrun.sh` harness) or an
+  ssh session has no visible desktop, and a modal box there would hang the
+  install, so it prints a line instead and carries on. An upgrade never asks.
+
 - **Item 5.** A Start Menu shortcut, "Ark", that runs `ark ui`: start the
   server if it is not running, then open the browser. This is how desktop users
   launch an app, and because it is an explicit action it never surprises
@@ -178,6 +204,12 @@ it without leaving the page.
   the search selector. When the user starts Luhmann from the UI, select it.
   When Luhmann stops, the choice goes away; what the selector falls back to is
   left open for now.
+  
+  @note: we should think about results from the bloodhound. Seems like bloodhound should allow file filtering but that's it. The results should be a chat from luhmann where it puts in file links as something like `/content/home/deck/Sync/roam/20230226155614-object_oriented_concepts.org` -- rooted URLs off the same host & port.
+
+  Worked out the same day as Items 20 to 22: Luhmann writes the results into a
+  `tmp://` document with ordinary `file://` links, and `/content` rewrites
+  them, so Luhmann never builds a `/content` URL itself.
 
 Items 10 to 14 came out of Item 2's first run; Bill's calls on each,
 2026-11-03.
@@ -304,6 +336,72 @@ Items 10 to 14 came out of Item 2's first run; Bill's calls on each,
   action calls `mcp:open`. The viewdef is the same on every platform, so this is
   not Windows-only. The repair: a file row's name click opens the file when it
   is indexed (a directory keeps `toggle()`).
+
+- **Items 20 to 22.** From Item 9's note on bloodhound results (Bill,
+  2026-11-03): Luhmann writes its results into a `tmp://` document with ordinary
+  `file://` links, and ark turns those into `/content` links, so nothing
+  upstream of the server knows ark's URL scheme. Generalized the same day:
+  `/content` rewrites every `file://` link in what it renders.
+
+  DECIDED (Bill, 2026-11-03), the shape:
+
+  - **Item 20.** One Go function maps a path or a `file://` URL to its
+    `/content` URL. A Windows path keeps its drive behind one slash
+    (`/content/C:/…`, R3654, R3655), and `file:///C:/…`, `file://localhost/…`
+    and percent-encoding are understood. Everything else calls it: the
+    renderer, rewriting `file://` link targets while rendering (the source file
+    is untouched); a Lua facade on `mcp`; and an HTTP endpoint that converts a
+    JSON array of paths or `file://` URLs into `/content` links, answering
+    each entry in order, a failed entry failing alone, and able to say whether
+    the file is indexed. Today the rule is written twice (Go, and Lua's
+    `contentURLPath` in `apps/ark/curation.lua`); this leaves one. Go already
+    has a `ContentURLPath` (`server.go`), which is the natural home. Open: a
+    line-range convention (`#L10-20` to the content route's range), and
+    whether org's `[[file:…]]` links are rewritten in `.org` content too.
+
+    Measured 2026-11-03 on the running server: `/content`'s `?range=` takes
+    **one chunk's exact range** only. `range=1379-1379` on a chat transcript
+    rendered that chunk (26,862 bytes); `range=1379-1380`, a span, silently
+    rendered the whole file (629,588 bytes, R1425), as did Bill's `1-3`. So a
+    range spanning several chunks, which a bloodhound answer in a chat would
+    need (one assistant turn can be several JSONL lines), cannot be shown
+    today. The span is Item 23.
+  - **Item 21.** `<ark-link src="file:///…">` renders a link through Item 20,
+    never computing the URL itself. It hands its `src` to a shared JS function
+    that queues links into one array and resolves them together (Bill: not one
+    request per link, the Duck Flap shape): the first link queued schedules a
+    flush in a microtask, so every link a render produces goes in one POST,
+    links connected after a flush start the next batch, and identical paths
+    are sent once. It replaces the `<a>` rather than wrapping one. Candidate
+    behaviour beyond the click, to choose: open in the desktop app
+    (`mcp:open`), a missing state for a file ark cannot serve, a hover preview
+    of a linked range.
+  - **Item 22.** The Lua callers switch to Item 20's facade and
+    `contentURLPath` is deleted.
+
+  Item 9's bloodhound results depend on Items 20 and 21.
+
+- **Item 23.** DECIDED (Bill, 2026-11-03): `/content/<path>?range=6-6&end=50-50`
+  renders the chunks from the one at `range` through the one at `end`,
+  inclusive. Both ends are exact chunk ranges, the form `?range=` already
+  resolves (Bill confirmed `range=6-6` on a chat transcript), so no line-span
+  notion is added. This is what lets a bloodhound answer that spans several
+  JSONL lines of Luhmann's transcript be shown as a slice of the chat
+  (Item 9). Proposed, to confirm: `end` before `range` is an error, and an
+  end that is not a chunk of the file says so instead of the silent
+  whole-file fallback (R1425). Open: whether plain `range=` should stop
+  falling back silently too.
+
+  DECIDED (Bill, 2026-11-03): with `range` required before its `end`, several
+  pairs stack in one URL, for disparate results in one view. Each `end` closes
+  the nearest `range` before it; a `range` with no `end` is one chunk; an `end`
+  with no open `range` before it is the error case. So
+  `?range=6-6&end=10-10&range=40-40&range=72-72&end=80-80` is three runs: 6 to
+  10, chunk 40, and 72 to 80. The handler must read the raw query string in
+  order: `r.URL.Query()` returns a map of each key to its values, which loses
+  how the two keys interleave (`range=a&range=b&end=c` would pair `c` with
+  `a`). Proposed, to confirm: runs show in URL order, each marked off from the
+  next, and overlapping runs are shown as asked rather than merged.
 
 ## Related
 

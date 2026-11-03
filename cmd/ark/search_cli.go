@@ -40,13 +40,19 @@ Per-filter tuning:
 
   -parse            print disambiguated command and exit
 
-Bare terms coalesce into a single -contains. The first filter is the
-primary search; the rest are chunk-level post-filters. Use -parse to
-verify how your args are interpreted.
+Each argument is one term, taken as the shell gave it: quote a phrase
+in the shell ("fred ethel"), and a " inside a term is a character to
+match. Bare terms join the current -contains as further terms; a chunk
+must hold all of them. The first filter is the primary search; the
+rest are chunk-level post-filters. Use -parse to verify how your args
+are interpreted.
 
 Examples:
   ark search fred ethel
-      Searches for "fred ethel" (bare terms coalesce)
+      Chunks holding both "fred" and "ethel"
+
+  ark search "fred ethel" lucy
+      Chunks holding the phrase "fred ethel" and "lucy"
 
   ark search fred -without -tag status:done -with -files '*.md'
       Search "fred", exclude done items, limit to markdown files

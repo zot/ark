@@ -26,7 +26,11 @@ ark search TERM...
 
 ### Modes
 
-- `-contains TERM`: substring match on chunk text.
+- `-contains TERM`: substring match on chunk text. Each argument is one term,
+  taken exactly as the shell delivered it: a space is part of the term and a
+  `"` is a character to match, so `-contains '"x"'` finds the quotes. A
+  contains entry with several terms matches a chunk holding every one of them,
+  whether the entry is the primary search or a filter row.
 - `-fuzzy TERM`: typo-tolerant match on chunk text.
 - `-regex PATTERN`: regular expression match on chunk text.
 - `-tag TAG`: match chunks whose own text carries a tag accepted by
@@ -77,8 +81,15 @@ must not match).
 ### Bare terms
 
 Bare terms (no leading `-`) are shorthand for `-contains`.
-Consecutive bare terms coalesce into a single `-contains` argument.
-A mode flag or polarity toggle closes the current group.
+Consecutive bare terms, and bare terms following a `-contains`, join that
+contains entry as further terms, each kept separate. A mode flag or polarity
+toggle closes the current group.
+
+The terms are never joined into one string and split again (Bill,
+2026-11-03): that does extra work and loses exactly the boundaries the shell
+already drew. So `-contains "format version" 2` is the phrase `format version`
+and the term `2`, and the shell's own quoting is how to make a phrase. The
+terms reach the search as a list, through a running server too.
 
 ### Primary search vs filters
 
@@ -103,8 +114,10 @@ stack and default exclude that the content-scan primaries
 ### The `-parse` flag
 
 `-parse` prints the fully disambiguated command and exits without
-searching. Each entry is shown with its explicit mode flag and
-quoted value. Polarity toggles are shown at each boundary.
+searching. Each entry is shown with its explicit mode flag; a contains entry
+lists its terms, each quoted (a `"` inside written `\"`) when it holds a space
+or a quote or starts with `-`, and other modes show their value the same way.
+Polarity toggles are shown at each boundary.
 
 ### The `-system` flag
 
@@ -123,10 +136,10 @@ Simple search (unchanged from today):
 ark search fred
 ```
 
-Bare terms coalesce:
+Bare terms join one contains entry:
 ```
 ark search fred ethel
-# Parsed as: -contains "fred ethel"
+# Parsed as: -contains fred ethel   (two terms, both required)
 ```
 
 Mixed modes:
@@ -136,35 +149,35 @@ ark search fred -without -tag "status:done" -with -files '*.md'
 # Filters: without tag "status:done", with files "*.md"
 ```
 
-Coalescing resumes after mode flags:
+Terms gather again after mode flags:
 ```
 ark search fred ethel -without -tag "status:done" -with -files '*.md' lucy ricky
-# Primary: contains "fred ethel"
+# Primary: contains fred ethel
 # Filters: without tag "status:done",
 #          with files "*.md",
-#          with contains "lucy ricky"
+#          with contains lucy ricky
 ```
 
 Escaping flag-like terms:
 ```
 ark search -contains "-bubba" fred
-# Parsed as: -contains "-bubba fred"
+# Parsed as: -contains "-bubba" fred
 ```
 
 Everything together:
 ```
 ark search fred ethel -without -tag "status:done" -with -fuzzy desi -files '*.md' lucy ricky
-# Primary: contains "fred ethel"
+# Primary: contains fred ethel
 # Filters: without tag "status:done",
 #          with fuzzy "desi",
 #          with files "*.md",
-#          with contains "lucy ricky"
+#          with contains lucy ricky
 ```
 
 Parse output:
 ```
 $ ark search -parse fred ethel -without -tag "status:done" -with -files '*.md' lucy ricky
-ark search -contains "fred ethel" -without -tag "status:done" -with -files '*.md' -contains "lucy ricky"
+ark search -contains fred ethel -without -tag "status:done" -with -files '*.md' -contains lucy ricky
 ```
 
 ## Removed flags

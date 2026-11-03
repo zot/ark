@@ -236,7 +236,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] crc-FileEncoding.md → `encoding.go`
 - [x] crc-Patterns.md → `patterns.go`
 - [ ] crc-ExtMap.md → `extmap.go`
-- [x] crc-Searcher.md → `search.go`
+- [x] crc-Searcher.md → `search.go`, `shellterms.go`
 - [x] crc-Server.md → `server.go`, `watcher.go`, `recall.go`, `embed_debounce.go`
 - [x] crc-ChatVoice.md → `chatvoice.go`, `install/html/ark-content.css`, `theme-patches/base-patch.css`
 - [x] crc-HTTPOperation.md → `httpop.go`
@@ -282,6 +282,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] test-Scan.md → `scan_test.go`
 - [x] test-UnresolvedBatch.md → `unresolved_batch_test.go`
 - [x] test-IndexDurability.md → `indexstate_test.go`, `index_format_test.go`
+- [x] test-ContainsTerms.md → `contains_terms_test.go`, `cmd/ark/filterstack_terms_test.go`, `shellterms_test.go`
 - [x] test-Compact.md → `compact_test.go`
 - [x] test-StopCommand.md → `cmd/ark/stop_test.go`, `cmd/ark/stop_fallback_unix_test.go`, `cmd/ark/stop_fallback_windows_test.go`, `shutdown_race_test.go`
 - [x] test-PtyHost.md → `ptyhost_test.go`
@@ -1341,3 +1342,5 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [ ] O250: R3779 the rebuild path's wait during a teardown has no automated test: it needs a whole rebuild sent SIGTERM; verified live 2026-11-02 (exit 107 ms after SIGTERM mid-rebuild, index-state clean, index sound)
 - [ ] O251: In-flight file scans log 'database not open' when a shutdown closes the database under them; harmless (the file is reindexed at the next start) but noisy; drain or cancel them, or recognise the shutdown and stay quiet
 - T306: R410 retired by R3781 (2026-11-03 graphic-user Item 1: one platform opener with a Windows branch)
+- T307: R1773 retired by R3787 (2026-11-03 #206: bare terms join a contains entry as separate terms, not one joined argument)
+- T308: R1782 retired by R3790 (2026-11-03 #206: -parse lists a contains entry's terms separately)

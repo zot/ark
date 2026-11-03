@@ -1,6 +1,6 @@
 # Sequence: CLI Filter Stack Parsing and Execution
 
-**Requirements:** R1770–R1789, R1940, R2442, R2443, R2444, R2445, R2446, R2447, R2448, R2449, R2450, R2451, R2452, R2453, R2454, R2455, R2456, R3197, R3204, R3205, R3206
+**Requirements:** R1770, R1940, R2442-2456, R3197, R3204-3206, R3786, –R1789
 
 Shows how `ark search` args are parsed into a filter stack and
 executed through the server. `files`, `status`, `tag files`, `tag values`,
@@ -31,8 +31,9 @@ User → cmdSearch(args)
         "-files"    → emit {polarity, "files", next arg}
         "-filter-k" → set K on most recent entry (R1940)
                        warn + ignore if no entry, or entry not "about"
-        bare term   → coalesce into current contains group
-                       (start new contains group if none open)
+        bare term   → append to the current contains entry's terms
+                       (start a new contains entry if none open;
+                        each arg one term, never joined: R3786, R3787)
         other "-*"  → pass through to remainingArgs for flag.Parse
     parseFilterStack → (filterEntries[], remainingArgs)
   cmdSearch → flag.Parse(remainingArgs)

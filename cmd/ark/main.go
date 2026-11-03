@@ -1296,7 +1296,8 @@ type filterEntry struct {
 	polarity string // "with" or "without"
 	mode     string // "contains", "fuzzy", "regex", "tag", "about", "files"
 	query    string
-	k        int // R1940: about-mode filter top-K override (0 = use config default)
+	k        int      // R1940: about-mode filter top-K override (0 = use config default)
+	terms    []string // R3786: a contains entry's terms, each argument as the shell gave it
 }
 
 // parseFilterStack extracts filter entries from raw args before flag.Parse.
@@ -1307,7 +1308,8 @@ func parseFilterStack(args []string) (entries []filterEntry, remaining []string,
 
 	flush := func() {
 		if len(accum) > 0 {
-			entries = append(entries, filterEntry{polarity, "contains", strings.Join(accum, " "), 0})
+			// R3786, R3787: the terms stay a list; the joined query is for display only
+			entries = append(entries, filterEntry{polarity, "contains", strings.Join(accum, " "), 0, accum})
 			accum = nil
 		}
 	}
@@ -1346,13 +1348,13 @@ func parseFilterStack(args []string) (entries []filterEntry, remaining []string,
 			flush()
 			i++
 			if i < len(args) {
-				entries = append(entries, filterEntry{polarity, "fuzzy", args[i], 0})
+				entries = append(entries, filterEntry{polarity, "fuzzy", args[i], 0, nil})
 			}
 		case "-regex":
 			flush()
 			i++
 			if i < len(args) {
-				entries = append(entries, filterEntry{polarity, "regex", args[i], 0})
+				entries = append(entries, filterEntry{polarity, "regex", args[i], 0, nil})
 			}
 		case "-tag":
 			// R2442, R2451: store the raw sigil-form arg; the
@@ -1362,7 +1364,7 @@ func parseFilterStack(args []string) (entries []filterEntry, remaining []string,
 			flush()
 			i++
 			if i < len(args) {
-				entries = append(entries, filterEntry{polarity, "tag", args[i], 0})
+				entries = append(entries, filterEntry{polarity, "tag", args[i], 0, nil})
 			}
 		case "-file-tag":
 			// R2453: file-level tag predicate. Same parser, different
@@ -1370,19 +1372,19 @@ func parseFilterStack(args []string) (entries []filterEntry, remaining []string,
 			flush()
 			i++
 			if i < len(args) {
-				entries = append(entries, filterEntry{polarity, "file-tag", args[i], 0})
+				entries = append(entries, filterEntry{polarity, "file-tag", args[i], 0, nil})
 			}
 		case "-about":
 			flush()
 			i++
 			if i < len(args) {
-				entries = append(entries, filterEntry{polarity, "about", args[i], 0})
+				entries = append(entries, filterEntry{polarity, "about", args[i], 0, nil})
 			}
 		case "-files":
 			flush()
 			i++
 			if i < len(args) {
-				entries = append(entries, filterEntry{polarity, "files", args[i], 0})
+				entries = append(entries, filterEntry{polarity, "files", args[i], 0, nil})
 			}
 		case "-filter-k":
 			flush()
@@ -1423,11 +1425,20 @@ func parseFilterStack(args []string) (entries []filterEntry, remaining []string,
 	return
 }
 
+// parseQuote writes one -parse value: quoted, with a " escaped, when it
+// holds a space or a quote or would read as a flag, else bare. R3790
+func parseQuote(v string) string {
+	if v == "" || strings.ContainsAny(v, " \t\"") || strings.HasPrefix(v, "-") {
+		return fmt.Sprintf("%q", v)
+	}
+	return v
+}
+
 // formatFilterStack prints the disambiguated command for -parse.
 // Tag and file-tag rows are decoded via TagMatcher.Describe so the
 // user sees the resolved name-mode and value-mode rather than the
 // raw sigil string. R2451
-// CRC: crc-CLI.md | R1781, R1782
+// CRC: crc-CLI.md | R1781, R3790
 func formatFilterStack(entries []filterEntry) string {
 	var parts []string
 	parts = append(parts, "ark search")
@@ -1443,10 +1454,15 @@ func formatFilterStack(entries []filterEntry) string {
 			} else {
 				parts = append(parts, fmt.Sprintf("-%s %q (parse error: %v)", e.mode, e.query, err))
 			}
-		} else if strings.ContainsAny(e.query, " \t\"") || strings.HasPrefix(e.query, "-") {
-			parts = append(parts, fmt.Sprintf("-%s %q", e.mode, e.query))
+		} else if e.mode == "contains" && e.terms != nil {
+			// R3790: a contains entry's terms, listed separately
+			words := []string{"-contains"}
+			for _, t := range e.terms {
+				words = append(words, parseQuote(t))
+			}
+			parts = append(parts, strings.Join(words, " "))
 		} else {
-			parts = append(parts, fmt.Sprintf("-%s %s", e.mode, e.query))
+			parts = append(parts, "-"+e.mode+" "+parseQuote(e.query))
 		}
 		if e.k > 0 {
 			parts = append(parts, fmt.Sprintf("--filter-k %d", e.k))
@@ -1730,6 +1746,7 @@ func cmdSearch(args []string) {
 
 	// R1776-R1778: split filter entries into primary search + chunk filters
 	var primaryQuery, primaryAbout, primaryContains string
+	var primaryContainsTerms []string // R3786, R3789: the contains entry's terms, as a list
 	var primaryRegex []string
 	var primaryFuzzy bool
 	// R2442, R2453: primary tag/file-tag predicate in sigil form.
@@ -1745,6 +1762,7 @@ func cmdSearch(args []string) {
 		switch primary.mode {
 		case "contains":
 			primaryContains = primary.query
+			primaryContainsTerms = primary.terms
 		case "fuzzy":
 			primaryFuzzy = true
 			primaryQuery = primary.query
@@ -1776,6 +1794,7 @@ func cmdSearch(args []string) {
 				switch second.mode {
 				case "contains":
 					primaryContains = second.query
+					primaryContainsTerms = second.terms
 				case "fuzzy":
 					primaryFuzzy = true
 					primaryQuery = second.query
@@ -1792,6 +1811,7 @@ func cmdSearch(args []string) {
 				Polarity: e.polarity,
 				Mode:     e.mode,
 				Query:    e.query,
+				Terms:    e.terms, // R3789
 				K:        e.k,
 			})
 		}
@@ -1844,6 +1864,7 @@ func cmdSearch(args []string) {
 			Query           string               `json:"query"`
 			About           string               `json:"about,omitempty"`
 			Contains        string               `json:"contains,omitempty"`
+			ContainsTerms   []string             `json:"contains_terms,omitempty"` // R3789
 			Regex           []string             `json:"regex,omitempty"`
 			LikeFile        string               `json:"likeFile,omitempty"`
 			Fuzzy           bool                 `json:"fuzzy,omitempty"`
@@ -1864,6 +1885,7 @@ func cmdSearch(args []string) {
 			Query:           primaryQuery,
 			About:           primaryAbout,
 			Contains:        primaryContains,
+			ContainsTerms:   primaryContainsTerms, // R3789
 			Regex:           primaryRegex,
 			LikeFile:        *likeFile,
 			Fuzzy:           primaryFuzzy,
@@ -1908,21 +1930,22 @@ func cmdSearch(args []string) {
 		done := d.NewSearchCache()
 		defer done()
 		opts := ark.SearchOpts{
-			K:         *k,
-			Scores:    *scores,
-			After:     afterTime,
-			Before:    beforeTime,
-			About:     primaryAbout,
-			Contains:  primaryContains,
-			Regex:     primaryRegex,
-			LikeFile:  *likeFile,
-			Tags:      *tags,
-			Score:     *score,
-			Multi:     *multi,
-			Fuzzy:     primaryFuzzy,
-			Proximity: *proximity,
-			NoTmp:     *noTmp,
-			System:    *systemFiles,
+			K:             *k,
+			Scores:        *scores,
+			After:         afterTime,
+			Before:        beforeTime,
+			About:         primaryAbout,
+			Contains:      primaryContains,
+			ContainsTerms: primaryContainsTerms, // R3789
+			Regex:         primaryRegex,
+			LikeFile:      *likeFile,
+			Tags:          *tags,
+			Score:         *score,
+			Multi:         *multi,
+			Fuzzy:         primaryFuzzy,
+			Proximity:     *proximity,
+			NoTmp:         *noTmp,
+			System:        *systemFiles,
 			// R2951: index-lookup primaries (tag/file-tag/about) apply the
 			// post-filter stack via opts.ChunkFilters in SearchTagChunks /
 			// the vec-only path — the server path sets this in buildSearchOpts;

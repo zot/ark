@@ -43,7 +43,9 @@ time, as `db-split`; renamed `storage` the same day when the profiling pass
 - [x] ~~**Item 10 — index durability: no per-commit syncs.**~~ **LANDED (2026-11-02 — `#201`.)**
       `NoSync`, a synced shutdown, and automatic rebuild after a crash. See Item 10.
 - [x] ~~**Item 11 — an index in another format says what to do.**~~ **LANDED (2026-11-03 — `#205`.)** `/mini-spec`, with microfts2. See Item 11.
-- [ ] **Item 12 — each search argument is a required phrase.** **OPEN (#206.)** `/mini-spec`. See Item 12.
+- [x] ~~**Item 12 — each search argument is a required phrase.**~~ **LANDED (2026-11-03 — `#206`.)** `/mini-spec`. See Item 12.
+- [ ] **Item 13 — stacked rows from `/search/grouped` narrow the results.** **OPEN (#209.)**
+      **OPEN (not queued.)** `/mini-spec`. See Item 13.
 
 <a id="problem"></a>
 ## The problem
@@ -551,8 +553,38 @@ through: the filter entry holds terms, and microfts2 gains a search entry point
 that takes terms rather than a query string. `parseQueryTerms` stays for the
 paths that really do start from one string (the UI's search box, the server's
 search API); whether those want the `\"` escape is a separate question, not
-this item's. Search is not storage; filed
+this item's.
+
+DECIDED (Bill, 2026-11-03), two consequences, both confirmed before the
+code: a `"` inside an argument is a character to match, so
+`-contains '"format version" 2'` now searches for the quotes themselves
+(the user must be able to ask to match quotes); and a stacked contains row
+works as the primary does, a chunk holding all of the row's terms, where it
+used to treat the joined string as one substring, so a phrase row is written
+as one argument. Search is not storage; filed
 here at Bill's direction, beside Item 11, which it turned up.
+
+**Item 13.** Found 2026-11-03 while extending Item 12 to the UI, and measured
+on a server restarted on that day's code (port 33139, the UI's own cookie sent).
+A primary `contains` search for `daneel` returns 15 groups. Adding a stacked
+`contains` row for a word that exists nowhere (`zzqqxxnotaword`):
+
+- **without a `session` in the body**, which is what the search panel's host
+  code (`apps/ark/viewdefs/Ark.Searching.DEFAULT.html`) sends: still 15. The
+  row is ignored. The cause is read from the code: `SearchGrouped` builds the
+  non-`about` row filters only `if opts.Cache != nil`, and only a named search
+  session supplies a cache. The UI's Frictionless session and its cookie are a
+  different thing and change nothing (also measured).
+- **with `"session": "probe"`**: 4 groups. The row applies, yet four results
+  survive that do not contain the word. They are not stale (`ark stale` does
+  not list them; unchanged for weeks). The filter keeps a chunk whose text it
+  cannot read (R1401), which is the obvious suspect, but why it would fail on
+  these four is not known.
+
+So two defects: rows need a cache whether or not a session was named, and
+something lets non-matching chunks through when they apply. Item 12's handler
+test sends a `session` for this reason; once this lands it should send none,
+the way the UI does.
 
 ## Decisions
 

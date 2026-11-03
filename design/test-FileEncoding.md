@@ -22,7 +22,7 @@ registered as production registers them, decoding wrapper included.
 **Code:** encoding_test.go
 **Fire alarm:** register markdown without the decoding wrapper
 **Inject:** db.go:OpenWithTimeout
-**Pulled:** 2026-10-27 (local) — rang: every UTF-16 test, `chunk "1-5" contains invalid UTF-8`
+**Pulled:** 2026-11-03 (local) — rang: `TestUTF16FileIndexed: AddFile: … bubba.md: chunk "1-6" contains invalid UTF-8`; restore clean. Re-pulled after #205 changed OpenWithTimeout (first pull 2026-10-27, every UTF-16 test)
 **Fire alarm:** the post-store tag scan reads the raw bytes
 **Inject:** indexer.go:afterAddStore
 **Pulled:** 2026-10-27 (local) — rang: `@tag: quokka definition not indexed`. A first version asserted only a chunk tag, which comes from the decoded chunk callback, and stayed silent
@@ -113,7 +113,7 @@ registered as production registers them, decoding wrapper included.
 **Code:** encoding_test.go
 **Fire alarm:** register `lines` without decodingFunc
 **Inject:** db.go:OpenWithTimeout
-**Pulled:** 2026-10-27 (local) — rang: `notes.txt (lines): … chunk "1-1" contains invalid UTF-8`
+**Pulled:** 2026-11-03 (local) — rang: `notes.txt (lines): … chunk "1-1" contains invalid UTF-8`; restore clean. Re-pulled after #205 changed OpenWithTimeout (first pull 2026-10-27)
 **Fire alarm:** drop the decode from JSONLChunker.Chunks
 **Inject:** db.go:JSONLChunker.Chunks
 **Pulled:** 2026-10-27 (local) — rang: `log.jsonl (chat-jsonl) chunks = "\x00"`

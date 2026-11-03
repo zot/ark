@@ -115,6 +115,7 @@ type SearchOpts struct {
 	Before          time.Time                // only results older than this (zero = no filter)
 	About           string                   // semantic query — routed through Librarian + EC (R1916)
 	Contains        string                   // exact match query (microfts2)
+	ContainsTerms   []string                 // R3789: Contains as terms, each as-is; preferred when set
 	Regex           []string                 // regex patterns (first drives SearchRegex, all are AND post-filters)
 	ExceptRegex     []string                 // regex subtract post-filters (any match rejects)
 	LikeFile        string                   // file path — use content as FTS density query
@@ -501,7 +502,7 @@ func (s *Searcher) SearchSplit(opts SearchOpts) ([]SearchResultEntry, error) {
 		if len(opts.Regex) > 0 {
 			containsOpts = append(containsOpts, microfts2.WithRegexFilter(opts.Regex...))
 		}
-		fr, err := s.fts.Search(opts.Contains, containsOpts...)
+		fr, err := s.searchContains(opts, containsOpts)
 		if err != nil {
 			return nil, fmt.Errorf("fts search: %w", err)
 		}
@@ -513,7 +514,7 @@ func (s *Searcher) SearchSplit(opts SearchOpts) ([]SearchResultEntry, error) {
 			if len(opts.Regex) > 0 {
 				densityOpts = append(densityOpts, microfts2.WithRegexFilter(opts.Regex...))
 			}
-			fr, err = s.fts.Search(opts.Contains, densityOpts...)
+			fr, err = s.searchContains(opts, densityOpts)
 			if err != nil {
 				return nil, fmt.Errorf("fts density search: %w", err)
 			}
@@ -587,16 +588,28 @@ func validateSearchFlags(opts SearchOpts) error {
 	return nil
 }
 
+// searchContains runs the contains search with the entry's terms as a list
+// when the caller gave them, else with the query string (the Lua UI, an older
+// client). R3786, R3789
+// CRC: crc-Searcher.md | R3786, R3789
+func (s *Searcher) searchContains(opts SearchOpts, sopts []microfts2.SearchOption) (*microfts2.SearchResults, error) {
+	if len(opts.ContainsTerms) > 0 {
+		return s.fts.SearchTerms(opts.ContainsTerms, sopts...)
+	}
+	return s.fts.Search(opts.Contains, sopts...)
+}
+
 // --- Chunk-level filter closures ---
 // CRC: crc-Searcher.md | R1395-R1401
 
 // ChunkFilterRow describes a single stacked filter row from the UI.
 // CRC: crc-Searcher.md | R1939
 type ChunkFilterRow struct {
-	Polarity string `json:"polarity"` // "with" or "without"
-	Mode     string `json:"mode"`     // "contains", "fuzzy", "tag", ...
-	Query    string `json:"query"`
-	K        int    `json:"k,omitempty"` // about-mode only: top-k override (0 = use cfg.AboutFilterTopK)
+	Polarity string   `json:"polarity"` // "with" or "without"
+	Mode     string   `json:"mode"`     // "contains", "fuzzy", "tag", ...
+	Query    string   `json:"query"`
+	Terms    []string `json:"terms,omitempty"` // R3789: a contains row's terms, each as-is; preferred over Query
+	K        int      `json:"k,omitempty"`     // about-mode only: top-k override (0 = use cfg.AboutFilterTopK)
 }
 
 // resolveChunkLocation resolves a CRecord to (path, range) using the fileIDPaths map.
@@ -653,6 +666,32 @@ func ContainsChunkFilter(term string, cache *microfts2.ChunkCache, paths map[uin
 			return true // R1401: can't verify → keep
 		}
 		return strings.Contains(strings.ToLower(string(text)), lower)
+	}
+}
+
+// ContainsTermsChunkFilter keeps a chunk holding every term as a
+// case-insensitive substring, each term as given: the filter-row form of the
+// primary search's all-terms match.
+// CRC: crc-Searcher.md | R3788
+func ContainsTermsChunkFilter(terms []string, cache *microfts2.ChunkCache, paths map[uint64]string) microfts2.ChunkFilter {
+	lower := make([]string, 0, len(terms))
+	for _, t := range terms {
+		if t != "" {
+			lower = append(lower, strings.ToLower(t))
+		}
+	}
+	return func(crec microfts2.CRecord) bool {
+		text := chunkText(crec, cache, paths)
+		if text == nil {
+			return true // R1401: can't verify → keep
+		}
+		chunk := strings.ToLower(string(text))
+		for _, t := range lower {
+			if !strings.Contains(chunk, t) {
+				return false
+			}
+		}
+		return true
 	}
 }
 
@@ -858,7 +897,11 @@ func rowChunkFilter(row ChunkFilterRow, cache *microfts2.ChunkCache, paths map[u
 	var filter microfts2.ChunkFilter
 	switch row.Mode {
 	case "contains":
-		filter = ContainsChunkFilter(row.Query, cache, paths)
+		if len(row.Terms) > 0 {
+			filter = ContainsTermsChunkFilter(row.Terms, cache, paths) // R3788
+		} else {
+			filter = ContainsChunkFilter(row.Query, cache, paths)
+		}
 	case "fuzzy":
 		filter = FuzzyChunkFilter(row.Query, cache, paths)
 	case "regex":
@@ -2259,7 +2302,13 @@ func (s *Searcher) SearchMulti(query string, opts SearchOpts) ([]SearchResultEnt
 		return nil, fmt.Errorf("build strategies: %w", err)
 	}
 
-	multiResults, err := s.fts.SearchMulti(query, strategies, k, ftsSearchOpts...)
+	var multiResults []microfts2.MultiSearchResult
+	if len(opts.ContainsTerms) > 0 && query == opts.Contains {
+		// R3786: --multi over a contains entry keeps its terms as a list
+		multiResults, err = s.fts.SearchMultiTerms(opts.ContainsTerms, strategies, k, ftsSearchOpts...)
+	} else {
+		multiResults, err = s.fts.SearchMulti(query, strategies, k, ftsSearchOpts...)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("multi search: %w", err)
 	}
