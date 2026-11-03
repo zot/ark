@@ -18,9 +18,6 @@ import (
 	"os"
 	"os/exec"
 	"strings"
-	"syscall"
-
-	"golang.org/x/sys/windows"
 )
 
 // removeExe removes exe, through the helper when exe is the running process.
@@ -32,17 +29,7 @@ func removeExe(exe string) error {
 	}
 	script := fmt.Sprintf("Wait-Process -Id %d -ErrorAction SilentlyContinue; Remove-Item -LiteralPath '%s' -Force",
 		os.Getpid(), strings.ReplaceAll(exe, "'", "''"))
-	start := func(flags uint32) error {
-		cmd := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script)
-		cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: flags}
-		if err := cmd.Start(); err != nil {
-			return err
-		}
-		return cmd.Process.Release()
-	}
-	base := uint32(windows.CREATE_NO_WINDOW | windows.CREATE_NEW_PROCESS_GROUP)
-	if err := start(base | windows.CREATE_BREAKAWAY_FROM_JOB); err != nil {
-		return start(base)
-	}
-	return nil
+	return startDetached(func() *exec.Cmd {
+		return exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script)
+	})
 }

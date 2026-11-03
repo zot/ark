@@ -16,7 +16,7 @@ Opened by Bill, 2026-11-03.
       Needs Item 1 only for `ark ui` itself. See Item 2.
 - [x] ~~**Item 3 — the desktop check.**~~ **LANDED (2026-11-03 — `#207`.)** Bill, as a
       standard user at the VM's viewer. Needs Item 1. See Item 3.
-- [ ] **Item 4 — land in the UI after install.** **OPEN (#208.)**
+- [x] ~~**Item 4 — land in the UI after install.**~~ **LANDED (2026-11-03 — `#208`.)**
       `/mini-spec`. See Item 4.
 - [ ] **Item 5 — a Start Menu entry.** **OPEN (not queued.)** `/mini-spec`.
       See Item 5.
@@ -163,9 +163,15 @@ websocket, and the managed-pty browser transport are all unmeasured on Windows.
   `golang.org/x/sys/windows`, so the binary stays CGO-free. Reuse an existing
   start-the-server-in-the-background path if ark has one, rather than a second.
 
-  **Silent is silent** (Bill): the manifest's `Silent` and
-  `SilentWithProgress` switches pass a flag that skips the dialog, and a silent
-  install starts no server and shows no UI. The dialog also appears only in an
+  **Silent is silent** (Bill): a silent install starts no server and shows no
+  UI. *Superseded in part (Bill, 2026-11-03, below):* the recorded line had both
+  the `Silent` and `SilentWithProgress` switches pass the skip flag.
+
+  DECIDED (Bill, 2026-11-03), which modes ask: a plain `winget install` runs in
+  `SilentWithProgress` (winget's docs: `-i` and `-h` are the overrides, and "the
+  default experience shows installer progress"), so skipping the dialog there
+  would hide it from nearly everyone. Only `Silent` (`winget install -h`) passes
+  `--silent`; `SilentWithProgress` and `Interactive` both show the dialog. The dialog also appears only in an
   interactive desktop session: a scheduled task (our `winrun.sh` harness) or an
   ssh session has no visible desktop, and a modal box there would hang the
   install, so it prints a line instead and carries on. An upgrade never asks.

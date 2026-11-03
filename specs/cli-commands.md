@@ -45,7 +45,7 @@ otherwise emit a different order each run). R2953.
 |--------------------|----------------------------------------------------------------------------------------------------------------------|--------------------------|------------------------------------------------------|
 | `_release-asset`   | `_release-asset [--terse] OS ARCH`                                                                                   | n/a                      | internal, build-time: release asset name for the Makefile |
 | `_check-index`    | `_check-index PATH`                                                                                                  | n/a                      | internal: the index check a server runs after an unclean stop |
-| `_winget-install`  | `_winget-install`                                                                                                    | none                     | internal, Windows only: what the winget package runs; setup, upgrade from this binary, or registration only (details below) |
+| `_winget-install`  | `_winget-install [--silent]`                                                                                         | `--silent`               | internal, Windows only: what the winget package runs; setup, upgrade from this binary, or registration only (details below) |
 | `add`              | `add [--strategy S] [--content C \| --from-file F] [--append] PATH...`                                               | optional                 | tmp:// requires server                               |
 **A verb that acts as the calling session takes no identity flag at all.**
 `bloodhound listen`, `connections recall listen`, `luhmann next`, `luhmann
@@ -1472,7 +1472,7 @@ Stops a running server first; refuses on a symlinked `~/.ark/ark`.
 ### `_winget-install` — internal, the winget package's installer
 
 ```
-ark _winget-install
+ark _winget-install [--silent]
 ```
 
 Windows only; elsewhere it refuses. winget downloads `ark.exe` to a
@@ -1481,8 +1481,16 @@ with an older install it upgrades from the running binary (stop the server,
 swap itself over `~\.ark\ark.exe`, refresh assets from its own bundle as
 `update --no-exe` does, model if missing, registration); with an install at
 this version or newer it only repairs the Windows registration, never
-downgrading. Never prompts, refuses on a symlinked `~/.ark/ark`, and exits
-non-zero on failure, leaving the old install intact.
+downgrading. Never prompts on the console, refuses on a symlinked
+`~/.ark/ark`, and exits non-zero on failure, leaving the old install intact.
+After a fresh install on a visible desktop it asks in a Yes/No message box
+whether to start ark and open it in the browser (Yes: `ark serve` in the
+background, then the UI page once the server reports it up); an upgrade or a
+repair never asks, and the answer never fails the install.
+
+- `--silent` — no dialog and no server start; the winget manifest's `Silent`
+  switch passes it, while `SilentWithProgress` (winget's default) and
+  `Interactive` do not.
 
 ### `update` — refresh an install
 

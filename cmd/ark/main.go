@@ -4399,6 +4399,18 @@ func uiRequest(method, path string, jsonBody string) []byte {
 	return data
 }
 
+// startServerDetached runs `exe --dir arkDir serve` in the background, from
+// arkDir rather than the caller's directory: winget runs its installer from a
+// temporary folder, and on Windows a process holds its working directory open.
+// CRC: crc-CLI.md | R430, R3798
+func startServerDetached(exe, arkDir string) error {
+	return startDetached(func() *exec.Cmd {
+		cmd := exec.Command(exe, "--dir", arkDir, "serve")
+		cmd.Dir = arkDir
+		return cmd
+	})
+}
+
 // CRC: crc-CLI.md | Seq: seq-install.md | R332
 func cmdUIInstall(args []string) {
 	// R429: Bootstrap — ensure setup and database exist
@@ -4410,14 +4422,9 @@ func cmdUIInstall(args []string) {
 		if err != nil {
 			fatal(fmt.Errorf("find executable: %w", err))
 		}
-		cmd := exec.Command(self, "--dir", arkDir, "serve")
-		cmd.Stdout = nil
-		cmd.Stderr = nil
-		if err := cmd.Start(); err != nil {
+		if err := startServerDetached(self, arkDir); err != nil {
 			fmt.Fprintf(os.Stderr, "warning: could not start server: %v\n", err)
 		} else {
-			// Detach — let server run independently
-			cmd.Process.Release()
 			fmt.Println("Started ark server")
 		}
 	}

@@ -1035,7 +1035,8 @@ runs nothing after placing a portable file, so setup would never run, and its
 copy on `PATH` would be a second `ark.exe` that `ark update` never touched.
 
 `_winget-install` is internal (the leading underscore), run by winget rather
-than by people, and only on Windows; elsewhere it refuses. It never prompts. It
+than by people, and only on Windows; elsewhere it refuses. It never prompts on
+the console; its one question is the dialog after a fresh install, below. It
 does one of three things, by what it finds:
 
 - **No install** (no marker, or the marker without the executable): `ark
@@ -1057,6 +1058,28 @@ developer install (a symlinked `~/.ark/ark`) it refuses, as update does. It
 exits with a non-zero status on any failure, which is how winget learns an
 install failed, and as with update a failure leaves the old binary and `~\.ark`
 intact.
+
+**Landing in the UI after a fresh install.** When the install was fresh (the
+first case above) and setup succeeded, `_winget-install` asks, in a Windows
+Yes/No message box, "Ark is installed. Start ark and open it in your browser?",
+so a desktop user lands somewhere instead of at a closed installer. An upgrade
+or a repair never asks. Yes starts `ark serve` in the background (unless a
+server is already running) so that it outlives the installer: no console
+window, its own process group, and out of winget's job where Windows allows.
+It then waits, for a bounded time, until the server's own status says its UI
+is running and on which port, and opens that page in the default browser. No
+prints how to start ark later (`ark serve`, then `ark ui`). Nothing about the
+question can fail the install: a server that will not start, or a UI that does
+not come up in time, prints how to start it by hand, and the install still
+succeeds.
+
+The box appears only where someone can answer it. A silent install (`winget
+install -h`, whose `Silent` switch passes `--silent`) shows nothing and starts
+no server. winget's default mode, `SilentWithProgress`, and `-i`'s
+`Interactive` pass no flag and do ask. And a process with no visible desktop
+(its window station is not visible, as under ssh or a scheduled task) prints
+the how-to-start line instead, since a modal box nobody can see would hang the
+install.
 
 The manifest declares no dependencies: the runtime ships app-local (see "The
 MSVC runtime (Windows)" in `specs/llama-libs.md`), so declaring the VC++ redistributable would add

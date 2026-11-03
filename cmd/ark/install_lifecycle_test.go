@@ -1,6 +1,6 @@
 package main
 
-// CRC: crc-CLI.md, crc-WingetInstall.md, crc-Uninstaller.md | Test: test-InstallLifecycle.md | R3683, R3684, R3686, R3687, R3688, R3689, R3690, R3692, R3693, R3694, R3695, R3696, R3697, R3698, R3699
+// CRC: crc-CLI.md, crc-WingetInstall.md, crc-Uninstaller.md | Test: test-InstallLifecycle.md | R3683, R3684, R3687, R3688, R3689, R3690, R3692, R3693, R3694, R3695, R3696, R3697, R3698, R3699
 //
 // The install's three states and the verbs that move between them, against a
 // temp ~/.ark and ~/.claude. The registry and the Windows self-delete are
@@ -81,7 +81,7 @@ func TestReinstallKeepsEditedFiles(t *testing.T) {
 }
 
 // TestWingetInstallNeverDowngrades: each case of the winget verb, its effects
-// recorded. R3686–R3689
+// recorded. R3687–R3689, R3793
 func TestWingetInstallNeverDowngrades(t *testing.T) {
 	const running = "0.6.0"
 	for _, tc := range []struct {
@@ -95,8 +95,8 @@ func TestWingetInstallNeverDowngrades(t *testing.T) {
 	}{
 		{name: "off Windows", goos: "linux", marker: true, exe: "file", fails: true},
 		{name: "developer install", goos: "windows", marker: true, exe: "symlink", fails: true},
-		{name: "fresh", goos: "windows", want: []string{"setup"}},
-		{name: "data without program", goos: "windows", marker: true, want: []string{"setup"}},
+		{name: "fresh", goos: "windows", want: []string{"setup", "land"}},
+		{name: "data without program", goos: "windows", marker: true, want: []string{"setup", "land"}},
 		{name: "older", goos: "windows", marker: true, exe: "file", installed: "0.5.0", want: []string{"stop", "swap", "refresh", "register"}},
 		{name: "unreadable", goos: "windows", marker: true, exe: "file", want: []string{"stop", "swap", "refresh", "register"}},
 		{name: "dev build installed", goos: "windows", marker: true, exe: "file", installed: "dev", want: []string{"stop", "swap", "refresh", "register"}},
@@ -128,6 +128,7 @@ func TestWingetInstallNeverDowngrades(t *testing.T) {
 				return tc.installed, nil
 			},
 			Setup: step("setup"), Stop: step("stop"), Swap: step("swap"), Refresh: step("refresh"), Register: step("register"),
+			Land: func() { got = append(got, "land") },
 		}
 		err := w.Run()
 		if (err != nil) != tc.fails {

@@ -240,7 +240,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] crc-Server.md → `server.go`, `watcher.go`, `recall.go`, `embed_debounce.go`
 - [x] crc-ChatVoice.md → `chatvoice.go`, `install/html/ark-content.css`, `theme-patches/base-patch.css`
 - [x] crc-HTTPOperation.md → `httpop.go`
-- [x] crc-CLI.md → `cmd/ark/main.go`, `cmd/ark/configcheck.go`, `cmd/ark/bundlecheck.go`, `dm.go`, `verbose.go`, `cmd/ark/chats.go`, `chats.go`, `cmd/ark/flat_cli.go`, `connections_doc.go`, `cmd/ark/stop_fallback_unix.go`, `cmd/ark/stop_fallback_windows.go`, `cmd/ark/message_cli.go`, `.claude/skills/ark/hermes-messaging.md`, `.claude/agents/ark-messenger.md`, `cmd/ark/check_index_cli.go`
+- [x] crc-CLI.md → `cmd/ark/main.go`, `cmd/ark/configcheck.go`, `cmd/ark/bundlecheck.go`, `dm.go`, `verbose.go`, `cmd/ark/chats.go`, `chats.go`, `cmd/ark/flat_cli.go`, `connections_doc.go`, `cmd/ark/stop_fallback_unix.go`, `cmd/ark/stop_fallback_windows.go`, `cmd/ark/detach_windows.go`, `cmd/ark/detach_other.go`, `cmd/ark/message_cli.go`, `.claude/skills/ark/hermes-messaging.md`, `.claude/agents/ark-messenger.md`, `cmd/ark/check_index_cli.go`
 - [x] crc-Checkpoint.md → `cmd/ark/checkpoint.go`
 - [x] crc-CLITree.md → `cmd/ark/main.go`, `cmd/ark/session_identity.go`, `cmd/ark/link_view.go`, `cmd/ark/connections_cli.go`, `cmd/ark/monitoring_cli.go`, `cmd/ark/embed_cli.go`, `cmd/ark/discussed_cli.go`, `cmd/ark/tag_cli.go`, `cmd/ark/config_cli.go`, `cmd/ark/schedule_cli.go`, `cmd/ark/message_cli.go`, `cmd/ark/ui_cli.go`, `cmd/ark/pubsub_cli.go`, `cmd/ark/flat_cli.go`, `cmd/ark/search_cli.go`, `cmd/ark/bloodhound_cli.go`, `cmd/ark/ext_cli.go`, `cmd/ark/patterns_cli.go`
 - [x] crc-TagBlock.md → `tagblock.go`
@@ -273,7 +273,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] crc-AppActivation.md → `appactivation.go`
 - [x] crc-Updater.md → `cmd/ark/update.go`, `cmd/ark/release_asset_cli.go`, `cmd/ark/update_windows.go`, `cmd/ark/update_unix.go`, `install_manifest.go`, `modelprovision.go`
 - [x] crc-Registration.md → `cmd/ark/registration.go`, `cmd/ark/registration_windows.go`, `cmd/ark/registration_other.go`
-- [x] crc-WingetInstall.md → `cmd/ark/winget_install.go`
+- [x] crc-WingetInstall.md → `cmd/ark/winget_install.go`, `cmd/ark/winget_land.go`, `cmd/ark/winget_land_windows.go`, `cmd/ark/winget_land_other.go`
 - [x] crc-Opener.md → `opener.go`
 - [x] crc-Uninstaller.md → `cmd/ark/uninstall.go`, `cmd/ark/selfdelete_windows.go`, `cmd/ark/selfdelete_other.go`, `cmd/ark/install_lifecycle.go`
 - [x] crc-StagedUpdate.md → `cmd/ark/staged_update.go`, `cmd/ark/staged_update_unix.go`, `cmd/ark/staged_update_windows.go`, `cmd/ark/update.go`, `cmd/ark/main.go`
@@ -290,7 +290,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] test-DirLink.md → `dirlink_test.go`
 - [x] test-LlamaLibs.md → `llamalibs_test.go`, `dllpath_windows_test.go`
 - [x] test-Setup.md → `cmd/ark/setup_test.go`
-- [x] test-InstallLifecycle.md → `cmd/ark/install_lifecycle_test.go`, `cmd/ark/registration_test.go`, `cmd/ark/setup_test.go`
+- [x] test-InstallLifecycle.md → `cmd/ark/install_lifecycle_test.go`, `cmd/ark/winget_land_test.go`, `cmd/ark/registration_test.go`, `cmd/ark/setup_test.go`
 - [x] test-ConfigErrors.md → `cmd/ark/configcheck_test.go`, `configparse_test.go`
 - [x] crc-WSLBridge.md → `cmd/ark/wsl.go`, `cmd/ark/wsl_windows.go`, `cmd/ark/wsl_other.go`
 - [x] test-WSLBridge.md → `cmd/ark/wsl_test.go`
@@ -309,7 +309,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] seq-cli-urfave.md → `cmd/ark/main.go`, `cmd/ark/connections_cli.go`, `cmd/ark/monitoring_cli.go`, `cmd/ark/embed_cli.go`, `cmd/ark/discussed_cli.go`, `cmd/ark/tag_cli.go`, `cmd/ark/config_cli.go`, `cmd/ark/schedule_cli.go`, `cmd/ark/message_cli.go`, `cmd/ark/ui_cli.go`, `cmd/ark/pubsub_cli.go`, `cmd/ark/flat_cli.go`, `cmd/ark/search_cli.go`
 - [x] seq-config-mutate.md → `config.go`, `cmd/ark/main.go`, `server.go`
 - [x] seq-sources-check.md → `config.go`, `db.go`, `cmd/ark/main.go`, `server.go`
-- [x] seq-install.md → `cmd/ark/main.go`, `cmd/ark/update.go`, `dirlink.go`, `cmd/ark/staged_update.go`, `update_bridge.go`, `cmd/ark/winget_install.go`, `cmd/ark/uninstall.go`, `cmd/ark/install_lifecycle.go`, `cmd/ark/registration.go`
+- [x] seq-install.md → `cmd/ark/main.go`, `cmd/ark/update.go`, `dirlink.go`, `cmd/ark/staged_update.go`, `update_bridge.go`, `cmd/ark/winget_install.go`, `cmd/ark/uninstall.go`, `cmd/ark/install_lifecycle.go`, `cmd/ark/registration.go`, `cmd/ark/winget_land.go`
 - [x] seq-wsl.md → `cmd/ark/wsl.go`, `cmd/ark/main.go`
 - [x] seq-reconcile.md → `server.go`, `db.go`
 - [x] seq-parallel-refresh.md → `indexer.go`
@@ -1344,3 +1344,5 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - T306: R410 retired by R3781 (2026-11-03 graphic-user Item 1: one platform opener with a Windows branch)
 - T307: R1773 retired by R3787 (2026-11-03 #206: bare terms join a contains entry as separate terms, not one joined argument)
 - T308: R1782 retired by R3790 (2026-11-03 #206: -parse lists a contains entry's terms separately)
+- T309: R3686 retired by R3793 (2026-11-03 #208: the fresh-install dialog is a prompt, so never prompts narrows to the console)
+- A81: R3797 is honored in code by the `--silent` flag; the switch line itself lives in the winget manifest, which is hand-made per release and not shipped code until the public submission (go-public carve)

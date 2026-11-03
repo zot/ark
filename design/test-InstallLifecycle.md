@@ -15,6 +15,7 @@ downgrading an install.
 **Expected:** installState reports installed, reinstall, fresh, fresh (exe without marker is the README install)
 **Refs:** crc-CLI.md, seq-install.md#1.1, seq-install.md#1.14
 **Code:** cmd/ark/install_lifecycle_test.go
+**Alarm:** 1
 **Fire alarm:** drop the executable check, so marker alone reads as installed; the reinstall row goes red
 **Inject:** cmd/ark/install_lifecycle.go:installState
 
@@ -24,6 +25,7 @@ downgrading an install.
 **Expected:** sentinel untouched, registration called once
 **Refs:** crc-CLI.md, seq-install.md#1.1, seq-install.md#1.13
 **Code:** cmd/ark/setup_test.go
+**Alarm:** 2
 **Fire alarm:** return before the registration on the installed branch; the call count reads 0
 **Inject:** cmd/ark/main.go:runGlobalSetup
 
@@ -33,6 +35,7 @@ downgrading an install.
 **Expected:** edited content kept, missing file written, `lua/demo` a link to `apps/demo`
 **Refs:** crc-CLI.md, seq-install.md#1.14
 **Code:** cmd/ark/install_lifecycle_test.go
+**Alarm:** 3
 **Fire alarm:** write every bundle file unconditionally instead of through RefreshAssets; the edited file is overwritten
 **Inject:** cmd/ark/install_lifecycle.go:reinstallOverData
 
@@ -42,6 +45,7 @@ downgrading an install.
 **Expected:** unchanged for the first three, appended once for the last; other entries kept in order
 **Refs:** crc-Registration.md
 **Code:** cmd/ark/registration_test.go
+**Alarm:** 4
 **Fire alarm:** compare entries case-sensitively; the other-case row appends a duplicate
 **Inject:** cmd/ark/registration.go:sameDirEntry
 
@@ -60,13 +64,40 @@ downgrading an install.
 **Code:** cmd/ark/registration_test.go
 
 ## Test: the winget verb never downgrades
-**Purpose:** each branch of WingetInstall.Run with injected effects (R3686–R3689)
+**Purpose:** each branch of WingetInstall.Run with injected effects (R3687–R3689, R3793)
 **Input:** off Windows; symlinked exe; fresh; installed older; unreadable version; installed `dev`; same; installed newer
 **Expected:** refuse; refuse; Setup only; Stop+Swap+Refresh+Register (three rows); Register only; Register only
 **Refs:** crc-WingetInstall.md, seq-install.md#7
 **Code:** cmd/ark/install_lifecycle_test.go
+**Alarm:** 5
 **Fire alarm:** reverse the version comparison; the installed-newer row swaps (a downgrade). And drop the release-version check; the `dev` row only registers
 **Inject:** cmd/ark/winget_install.go:Run
+@alarm-hash: 3e9c18137ba89312
+**Pulled:** 2026-11-03 — 2026-11-03 — rang both: comparison reversed, "newer installed: steps = [stop swap refresh register], want [register]"; release check dropped, "dev build installed: steps = [register]"
+
+## Test: only a fresh, non-silent install lands
+**Purpose:** WingetInstall.Run calls Land after a successful fresh setup, and never when silent, when setup failed, on an upgrade, or on a registration-only run (R3794, R3796)
+**Input:** fresh; fresh with Silent; fresh with a failing Setup; installed older; installed same
+**Expected:** Land once, after Setup; then no Land in every other row
+**Refs:** crc-WingetInstall.md, seq-install.md#7.2.1
+**Code:** cmd/ark/winget_land_test.go
+**Alarm:** 6
+**Fire alarm:** drop the Silent check; the silent row lands (a `winget install -h` that pops a dialog)
+**Inject:** cmd/ark/winget_install.go:Run
+@alarm-hash: 3e9c18137ba89312
+**Pulled:** 2026-11-03 — 2026-11-03 — rang: "fresh, silent: steps = [setup land], want [setup]"
+
+## Test: the landing asks only where someone can answer
+**Purpose:** Landing.Run asks only on a visible desktop, starts a server only on Yes and only when none runs, opens the port the server reports, and every failure prints a by-hand line instead of failing (R3793, R3795, R3796)
+**Input:** no visible desktop; No; Yes with no server; Yes with a server running; Yes with Start failing; Yes with WaitUI timing out; Yes with Open failing
+**Expected:** no Ask and the start-later line; no Start and the start-later line; Start, WaitUI, Open `http://127.0.0.1:<port>`; no Start, then Open; no WaitUI, a by-hand line; no Open, a by-hand line; the URL printed to visit by hand
+**Refs:** crc-WingetInstall.md, seq-install.md#7.2.2
+**Code:** cmd/ark/winget_land_test.go
+**Alarm:** 7
+**Fire alarm:** drop the Desktop check; the no-desktop row calls Ask (a modal box under ssh or a scheduled task, which hangs the install). And drop the Running check; the running row starts a second server
+**Inject:** cmd/ark/winget_land.go:Run
+@alarm-hash: f66daa9137a6ba68
+**Pulled:** 2026-11-03 — 2026-11-03 — rang both: Desktop dropped, "no desktop: effects = [ask], want []"; Running dropped, "yes, server running" gained a start
 
 ## Test: only dotted numbers are release versions
 **Purpose:** isReleaseVersion accepts `0.5.1` and `v1.2`, refuses `dev`, `0.5.1-rc1` and the empty string (R3688)
@@ -81,6 +112,7 @@ downgrading an install.
 **Expected:** each in Remove or Kept as stated
 **Refs:** crc-Uninstaller.md, seq-install.md#8.2
 **Code:** cmd/ark/install_lifecycle_test.go
+**Alarm:** 8
 **Fire alarm:** treat every manifest file as unchanged; the edited file lands in Remove
 **Inject:** install_manifest.go:Unchanged
 
@@ -90,6 +122,7 @@ downgrading an install.
 **Expected:** unchanged files (patterns and README.md among them), emptied directories, our links, bookkeeping, the server's logs and pid file, and the exe gone; database, ark.toml, storage, tags.md, chimes.md, searching/, edited file, the real directory and the foreign link intact
 **Refs:** crc-Uninstaller.md, seq-install.md#8.5, seq-install.md#8.6, seq-install.md#8.8, seq-install.md#8.9
 **Code:** cmd/ark/install_lifecycle_test.go
+**Alarm:** 9
 **Fire alarm:** skip the IsOurLink check when planning links; the foreign link is removed. And skip the runtime-file removal; logs/ survives
 **Inject:** cmd/ark/uninstall.go:planLinks, cmd/ark/uninstall.go:Run
 
@@ -99,6 +132,7 @@ downgrading an install.
 **Expected:** every name has a manifest entry
 **Refs:** crc-Updater.md
 **Code:** cmd/ark/install_lifecycle_test.go
+**Alarm:** 10
 **Fire alarm:** drop `patterns` from refreshableAssetRoots; the test names patterns/lists.md as unrecorded
 **Inject:** cmd/ark/update.go:refreshableAssetRoots
 
@@ -108,5 +142,6 @@ downgrading an install.
 **Expected:** first two: nothing removed; third: the plan runs
 **Refs:** crc-Uninstaller.md, seq-install.md#8.3
 **Code:** cmd/ark/install_lifecycle_test.go
+**Alarm:** 11
 **Fire alarm:** treat EOF as yes; the EOF row removes files
 **Inject:** cmd/ark/uninstall.go:confirmed

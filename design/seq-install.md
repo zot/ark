@@ -120,15 +120,20 @@ registration; the marker without the executable reinstalls over the kept data
 
 ```
 7. CLI.cmdWingetInstall → WingetInstall.Run()
-   7.1. not Windows, or ~/.ark/ark a symlink → refuse, non-zero exit (R3686)
+   7.1. not Windows, or ~/.ark/ark a symlink → refuse, non-zero exit (R3793)
    7.2. no install present (R3683) → runGlobalSetup (1), fresh or reinstall over kept data (R3687)
+        7.2.1. setup failed → return its error; --silent → done, nothing printed or started (R3796)
+        7.2.2. Landing.Run(): no visible window station, or MessageBoxW answered No → print how to start later; done (R3794, R3796)
+        7.2.3. Yes: no server running → startServerDetached(~\.ark\ark.exe) — no console, own group, out of winget's job if allowed (R3798)
+        7.2.4. WaitUI: poll GET /status over the socket until UIRunning and UIPort, bounded; timeout → print how to start by hand (R3795)
+        7.2.5. OpenExternal(http://127.0.0.1:<port>); nothing in 7.2.2–7.2.5 fails the install (R3793)
    7.3. installed version (`~\.ark\ark.exe version`; unreadable or not a release version, such as `dev`, counts as older) < running version → upgrade (R3688):
         7.3.1. stopServerForInstall (R3481)
         7.3.2. SwapExe(arkDir, own bytes) — rename-aside (R3473); failure leaves the old exe
         7.3.3. Updater.RefreshInstalled — refresh from own bundle, model if missing (it does not register: the running exe is winget's download)
         7.3.4. Registration.Register(arkDir, ark.Version)
    7.4. installed version >= running → Registration.Register only; never downgrade (R3689)
-   7.5. never prompts; any error exits non-zero (R3686)
+   7.5. never prompts on the console; any error exits non-zero (R3793)
 ```
 
 ## Diagram 8: `ark uninstall` (remove the program, keep the data)

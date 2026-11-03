@@ -1,6 +1,6 @@
 package main
 
-// CRC: crc-WingetInstall.md | Seq: seq-install.md#7 | R3686, R3687, R3688, R3689
+// CRC: crc-WingetInstall.md | Seq: seq-install.md#7 | R3687, R3688, R3689, R3793, R3797
 //
 // `ark _winget-install`: what the winget package runs. winget downloads
 // ark.exe to a temporary folder and runs it with this verb on install and on
@@ -35,10 +35,12 @@ type WingetInstall struct {
 	Swap      func() error
 	Refresh   func() error
 	Register  func() error
+	Silent    bool   // --silent: the manifest's Silent switch only (R3797)
+	Land      func() // the fresh-install dialog (R3794)
 }
 
 // Run picks one of the three cases. Every error is returned, so the command
-// exits non-zero and winget reports the failure. R3686–R3689
+// exits non-zero and winget reports the failure. R3687–R3689, R3793
 func (w *WingetInstall) Run() error {
 	if w.GOOS != "windows" {
 		return fmt.Errorf("%s runs only on Windows; it is what the winget package runs", wingetInstallVerb)
@@ -49,7 +51,14 @@ func (w *WingetInstall) Run() error {
 	}
 	// R3687: nothing installed, or the data without its program.
 	if installState(w.ArkDir) != stateInstalled {
-		return w.Setup()
+		if err := w.Setup(); err != nil {
+			return err
+		}
+		// R3794, R3796: land after a fresh install, unless silent.
+		if !w.Silent {
+			w.Land()
+		}
+		return nil
 	}
 	// R3688: an older install, one whose version cannot be read, or one that is
 	// not a release (a plain `go build` reports dev) is upgraded.
@@ -79,13 +88,21 @@ func isReleaseVersion(v string) bool {
 	return v != ""
 }
 
-// wingetInstallCommand is the hidden verb's node. CRC: crc-CLI.md | R3686
+// wingetInstallCommand is the hidden verb's node. CRC: crc-CLI.md | R3793, R3797
 func wingetInstallCommand() *ucli.Command {
 	return &ucli.Command{
 		Name:   wingetInstallVerb,
 		Usage:  "internal: what the winget package runs (setup, upgrade from this binary, or registration)",
 		Hidden: true,
-		Action: func(context.Context, *ucli.Command) error { return newWingetInstall().Run() },
+		Flags: []ucli.Flag{&ucli.BoolFlag{
+			Name:  "silent",
+			Usage: "no dialog and no server start (the winget manifest's Silent switch)",
+		}},
+		Action: func(_ context.Context, c *ucli.Command) error {
+			w := newWingetInstall()
+			w.Silent = c.Bool("silent")
+			return w.Run()
+		},
 	}
 }
 
@@ -117,5 +134,6 @@ func newWingetInstall() *WingetInstall {
 			_, err := registerInstall(arkDir, ark.Version)
 			return err
 		},
+		Land: newLanding(arkDir).Run,
 	}
 }
