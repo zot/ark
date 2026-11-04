@@ -1858,7 +1858,7 @@ func (s *Searcher) filterAndResolve(results []SearchResultEntry, opts SearchOpts
 		if err != nil {
 			continue
 		}
-		r.Path = info.Names[0]
+		r.Path = info.Name
 		cn := int(r.ChunkNum)
 		if cn < len(info.Chunks) {
 			r.Range = info.Chunks[cn].Location
@@ -2046,7 +2046,7 @@ func (s *Searcher) FillFiles(results []SearchResultEntry) ([]SearchResultEntry, 
 		if err != nil {
 			continue
 		}
-		data, err := os.ReadFile(info.Names[0])
+		data, err := os.ReadFile(info.Name)
 		if err != nil {
 			continue
 		}

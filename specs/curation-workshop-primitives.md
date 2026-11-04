@@ -36,7 +36,7 @@ Field semantics:
 
 - `chunkID`, `fileID` — round-trip identifiers.
 - `path` — the canonical absolute path microfts2 stores
-  (`info.Names[0]`).
+  (`info.Name`).
 - `range` — the chunker-specific range identifier
   (`Chunk.Range`). Workshop's `absolute` locator emits this
   verbatim into the `@ext` TARGET.

@@ -371,12 +371,12 @@ func (idx *Indexer) RemoveByID(fileid uint64) error {
 		return fmt.Errorf("file info %d: %w", fileid, err)
 	}
 	if err := idx.store.WithTvidTxn(func(tt *TvidTxn) error {
-		return idx.fts.RemoveFileWithCallback(info.Names[0], idx.removeCallback(fileid, tt))
+		return idx.fts.RemoveFileWithCallback(info.Name, idx.removeCallback(fileid, tt))
 	}); err != nil {
 		return fmt.Errorf("fts remove %d: %w", fileid, err)
 	}
 	// Everything is deleted inside the removeCallback above (R1923, R3801).
-	idx.noteScheduleRemoval(info.Names[0])
+	idx.noteScheduleRemoval(info.Name)
 	return nil
 }
 
@@ -1378,7 +1378,7 @@ func (idx *Indexer) storeContentUnchanged(prep *scanPrep) bool {
 // unchanged chunks' ids.
 // CRC: crc-FilenameCase.md | R3631
 func spelledAsStored(info microfts2.FRecord, path string) bool {
-	return len(info.Names) == 0 || info.Names[0] == path
+	return info.Name == "" || info.Name == path
 }
 
 // storeScan applies a prepared scan on the write slot: the length+hash

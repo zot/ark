@@ -3028,15 +3028,15 @@ func (db *DB) resolveOverlayChunk(chunkID uint64) (path, location string, ok boo
 // plus the chunk's Location. CRC: crc-DB.md | R1976, R1977
 func (db *DB) locateChunkInFile(chunkID, fileID uint64) (path, location string, ok bool) {
 	info, err := db.fts.FileInfoByID(fileID)
-	if err != nil || len(info.Names) == 0 {
+	if err != nil || info.Name == "" {
 		return "", "", false
 	}
 	for _, c := range info.Chunks {
 		if c.ChunkID == chunkID {
-			return info.Names[0], c.Location, true
+			return info.Name, c.Location, true
 		}
 	}
-	return info.Names[0], "", true
+	return info.Name, "", true
 }
 
 // ResolveExtTarget returns chunkids identified by an @ext TARGET.
@@ -3421,10 +3421,10 @@ func (db *DB) ChunkFileID(chunkID uint64) (uint64, bool) {
 // CRC: crc-DB.md | R2000
 func (db *DB) fileIDPath(fileID uint64) (string, bool) {
 	info, err := db.fts.FileInfoByID(fileID)
-	if err != nil || len(info.Names) == 0 {
+	if err != nil || info.Name == "" {
 		return "", false
 	}
-	return info.Names[0], true
+	return info.Name, true
 }
 
 // ChunkInfo is the per-chunk metadata bundle the curation workshop UI
@@ -3433,7 +3433,7 @@ func (db *DB) fileIDPath(fileID uint64) (string, bool) {
 type ChunkInfo struct {
 	ChunkID       uint64
 	FileID        uint64
-	Path          string // canonical absolute path (FRecord.Names[0])
+	Path          string // canonical absolute path (FRecord.Name)
 	Range         string // chunker-specific range identifier (FileChunkEntry.Location)
 	ByteStart     uint64 // half-open [ByteStart, ByteEnd) byte range in the file
 	ByteEnd       uint64
@@ -3460,10 +3460,10 @@ func (db *DB) ChunkInfo(chunkID uint64) (ChunkInfo, error) {
 		return ChunkInfo{}, errors.New("chunk not found")
 	}
 	info, err := db.fts.FileInfoByID(fileID)
-	if err != nil || len(info.Names) == 0 {
+	if err != nil || info.Name == "" {
 		return ChunkInfo{}, errors.New("chunk not found")
 	}
-	path := info.Names[0]
+	path := info.Name
 	var entry microfts2.FileChunkEntry
 	found := false
 	for _, c := range info.Chunks {
@@ -5703,10 +5703,10 @@ func (db *DB) resolveFilePath(fileID uint64) (string, bool) {
 		return "", false
 	}
 	info, err := db.fts.FileInfoByID(fileID)
-	if err != nil || len(info.Names) == 0 {
+	if err != nil || info.Name == "" {
 		return "", false
 	}
-	return info.Names[0], true
+	return info.Name, true
 }
 
 // InboxEntry is a message from the cross-project messaging system.
@@ -5861,7 +5861,7 @@ func (db *DB) TagDefs(tags []string) ([]TagDefInfo, error) {
 		results = append(results, TagDefInfo{
 			Tag:         rec.Tag,
 			Description: rec.Description,
-			Path:        info.Names[0],
+			Path:        info.Name,
 		})
 	}
 	return results, nil
@@ -5941,7 +5941,7 @@ func (db *DB) TagContext(tags []string) ([]TagContextEntry, error) {
 			if err != nil {
 				continue
 			}
-			g = &fileGroup{path: info.Names[0]}
+			g = &fileGroup{path: info.Name}
 			groups[rec.FileID] = g
 		}
 		g.tags = append(g.tags, rec.Tag)

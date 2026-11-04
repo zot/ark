@@ -46,7 +46,7 @@ time, as `db-split`; renamed `storage` the same day when the profiling pass
 - [x] ~~**Item 12 — each search argument is a required phrase.**~~ **LANDED (2026-11-03 — `#206`.)** `/mini-spec`. See Item 12.
 - [x] ~~**Item 13 — stacked rows from `/search/grouped` narrow the results.**~~ **LANDED (2026-11-04 — `#209`.)**
       `/mini-spec`. See Item 13.
-- [ ] **Item 14 — a file record has one name.** **OPEN (#213.)**
+- [x] ~~**Item 14 — a file record has one name.**~~ **LANDED (2026-11-04 — `#213`.)**
       `/mini-spec`, in microfts2 then ark. See Item 14.
 
 <a id="problem"></a>
@@ -618,6 +618,16 @@ F record from the old layout to the new and stamps the new version. It also
 deletes every `M` (missing-file) record, whose class symlinks Item 10 retires
 (Bill, 2026-11-04). The program is a throwaway in `.scratch/`, deleted once it
 has run.
+
+LANDED (2026-11-04, #213). microfts2's format is `"4"`: `FRecord.Name`, the
+F record `[chunkerVersion] [name]` with no count, and `Open` refusing `"3"`
+(its migration `complete/004-f-one-name.md`, R759-R764; R235, R245, R717,
+R718, R721, R741, R744 retired). ark's readers use `Name`. Bill's index was
+converted the same day by the throwaway program, after a dry run: 9,887 F
+records rewritten and checked by the new decoder before the commit, and 29
+`M` records deleted. The first start on the new binary reported `db format:
+4` with all 9,887 files, and its reconcile removed the files that had been
+on the missing list. The pre-migration copy is `~/.ark/index.db.pre213`.
 ## Decisions
 
 - DECIDED (Bill, 2026-11-02): the split is its own carve, apart from

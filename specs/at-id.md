@@ -45,7 +45,7 @@ Given a UUID, the resolution path is:
 TvidMap.Lookup("id", UUID)              → tvid
 Store.TagValueFiles("id", UUID)         → []chunkid
 microfts2 CRecord.FileIDs (per chunkid) → fileid
-microfts2.FileInfoByID(fileid).Names    → path
+microfts2.FileInfoByID(fileid).Name     → path
 microfts2 FileChunkEntry.Location       → range within file
 ```
 

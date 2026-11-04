@@ -37,7 +37,7 @@ under that spelling.
 - DB: injectPath splits and joins `PATH` with the platform list separator. R3639
 - DB: extMirrorPath drops a drive's colon from the mirror slug. R3640
 - Indexer: the scan store's unchanged-content skip also requires spelledAsStored (the
-  committed `Names[0]` equals the path), so a case-only rename re-indexes and
+  committed `Name` equals the path), so a case-only rename re-indexes and
   stores its new spelling; RefreshStale (before its pattern match) and
   RefreshAsync spell each stale path, which the index gives in its stored
   spelling, as the disk does. R3631

@@ -126,8 +126,8 @@ func TestCaseRenameKeepsOneIndexedFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(rec.Names) == 0 || rec.Names[0] != newPath {
-		t.Errorf("stored spelling %v, want %q", rec.Names, newPath)
+	if rec.Name != newPath {
+		t.Errorf("stored spelling %q, want %q", rec.Name, newPath)
 	}
 }
 
@@ -201,13 +201,13 @@ func TestCaseRenameRespellsOnRefresh(t *testing.T) {
 	if err := SyncVoid(db, func(db *DB) error { return db.IndexPathsAsync([]string{DiskSpelling(oldPath)}) }); err != nil {
 		t.Fatal(err)
 	}
-	var names []string
+	var name string
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
 		if st, err := db.fts.CheckFile(newPath); err == nil {
 			if rec, err := db.fts.FileInfoByID(st.FileID); err == nil {
-				names = rec.Names
-				if len(names) > 0 && names[0] == newPath {
+				name = rec.Name
+				if name == newPath {
 					// A full reindex takes a new file id, as any edit does; what
 					// carries embeddings and routings is the chunk ids.
 					if got := chunkIDs(st.FileID); fmt.Sprint(got) != fmt.Sprint(chunksBefore) {
@@ -224,7 +224,7 @@ func TestCaseRenameRespellsOnRefresh(t *testing.T) {
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	t.Errorf("stored spelling after the watcher's scan %v, want %q: the unchanged skip kept the old name", names, newPath)
+	t.Errorf("stored spelling after the watcher's scan %q, want %q: the unchanged skip kept the old name", name, newPath)
 }
 
 // TestCaseRenameRespellsOnStaleRefresh: a rename that also edits the file makes
@@ -270,8 +270,8 @@ func TestCaseRenameRespellsOnStaleRefresh(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(rec.Names) == 0 || rec.Names[0] != newPath {
-		t.Errorf("stored spelling after a stale refresh %v, want %q", rec.Names, newPath)
+	if rec.Name != newPath {
+		t.Errorf("stored spelling after a stale refresh %q, want %q", rec.Name, newPath)
 	}
 	if st.Status != "fresh" {
 		t.Errorf("status %q after refresh, want fresh: the refresh did not run", st.Status)
@@ -309,20 +309,20 @@ func TestCaseRenameRespellsOnReconcile(t *testing.T) {
 	if err := SyncVoid(db, func(db *DB) error { return db.RefreshAsync() }); err != nil {
 		t.Fatal(err)
 	}
-	var names []string
+	var name string
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
 		if st, err := db.fts.CheckFile(newPath); err == nil && st.Status == "fresh" {
 			if rec, err := db.fts.FileInfoByID(st.FileID); err == nil {
-				names = rec.Names
-				if len(names) > 0 && names[0] == newPath {
+				name = rec.Name
+				if name == newPath {
 					return
 				}
 			}
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	t.Errorf("stored spelling after the reconcile %v, want %q", names, newPath)
+	t.Errorf("stored spelling after the reconcile %q, want %q", name, newPath)
 }
 
 // TestCaseRenamedLinkIsUnresolvable: a directory link renamed only in case
