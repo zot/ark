@@ -1,5 +1,5 @@
 # Config
-**Requirements:** R8-14, R22-27, R143-146, R148-151, R157-159, R194, R195, R200, R201, R203, R205-209, R340, R341, R396, R397, R624, R625, R631-635, R646, R853-856, R938, R943, R947-960, R1012, R1274, R1588-1592, R1919-1922, R1938, R2125, R2143-2150, R2728-2741, R2767, R2768, R2781, R2798-2800, R2811, R2822, R2830-2837, R2856, R2862, R2886, R2892, R2964-2966, R2968, R3041, R3135, R3171, R3195, R3198-3203, R3218, R3220, R3268, R3278, R3288-3290, R3292, R3329-3331, R3354, R3381, R3487, R3581-3583, R3589, R3673, R3674, R3676, R3678, R3714, R3743, R3783, R3807-3809
+**Requirements:** R8-14, R22-27, R143-146, R148-151, R157-159, R194, R195, R200, R201, R203, R205-209, R340, R341, R396, R397, R624, R625, R631-635, R646, R853-856, R938, R943, R947-960, R1012, R1274, R1588-1592, R1919-1922, R1938, R2125, R2143-2150, R2728-2741, R2767, R2768, R2781, R2798-2800, R2811, R2822, R2830-2837, R2856, R2862, R2886, R2892, R2964-2966, R2968, R3041, R3135, R3171, R3195, R3198-3203, R3218, R3220, R3268, R3278, R3288-3290, R3292, R3329-3331, R3354, R3381, R3487, R3581-3583, R3589, R3673, R3674, R3676, R3678, R3714, R3743, R3783, R3807-3809, R3824, R3831
 
 Parses, validates, and mutates ark.toml. Provides the effective pattern
 sets for each source directory. Explains pattern resolution for any file.
@@ -106,7 +106,8 @@ Per-tag config block parsed from `[schedule.tag.X]`. (R2830, R2831)
   chat-jsonl; the `~/.claude/projects/**` search exclusion keeps it out of
   ordinary search. Called alongside EnsureArkSource at server start and config
   reload. (R3135)
-- Save(path): write current Config state to ark.toml
+- Both Ensure methods mark the entry they add as built-in (an unexported field, so TOML never sees it), which is how SaveConfig leaves it out; an entry the file already names is the file's, never marked (R3831).
+- SaveConfig(path): write the config to ark.toml through ConfigFile's merge, so a save changes only what changed and keeps every other byte of the file (R3824, R3825). The entries it writes are `allSources()` minus the built-in ones the Ensure methods added (R3831); the result is verified and written atomically (R3832, R3833).
 - Validate(): check for identical include/exclude strings, report errors
 - EffectivePatterns(source): for each of include/exclude, return the per-source patterns when set, else the corresponding default (R2143, R2144). Per-source replaces, not merges.
 - LuhmannConfig.EffectiveChildArgv(model): resolve the pty child's argv, and the **only** place the resolution rule lives — the host asks, it does not compose. Three levels, explicit parameter → `[luhmann] model` → the compiled-in `luhmannDefaultModel`, yielding `claude --model <resolved>` (R3329). A non-empty `[luhmann] command` short-circuits all of it and is returned verbatim (R3330). An explicit model *with* a command override returns an error rather than picking one (R3331) — both cannot be honored and silently dropping a typed parameter is the expensive kind of wrong. Pure and collaborator-free, so it is unit-testable against a zero-value config with no DB, server, or pty.
@@ -234,6 +235,7 @@ Per-tag config block parsed from `[schedule.tag.X]`. (R2830, R2831)
 
 ## Collaborators
 - Matcher: uses patterns from Config for classification and ShowWhy resolution
+- ConfigFile: merges a save into the existing ark.toml text and verifies it
 
 ## Sequences
 - seq-add.md

@@ -226,6 +226,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 ### CRC Cards
 - [ ] crc-DB.md → `db.go`, `locator.go`, `compact.go`, `util.go`, `memory.go`, `indexstate.go`
 - [x] crc-Config.md → `config.go`, `ptyhost.go`
+- [x] crc-ConfigFile.md → `configfile.go`
 - [x] crc-Matcher.md → `match.go`
 - [ ] crc-TagMatcher.md → `tagmatch.go`
 - [x] crc-Store.md → `store.go`, `vec_int8.go`
@@ -439,6 +440,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] test-Recurrence.md → `scheduler_test.go`
 - [x] test-ScheduleErrors.md → `schedule_errors_test.go`, `errorfiles_test.go`, `cmd/ark/status_errors_test.go`, `reschedule_test.go`
 - [x] test-Config.md → `config_test.go`
+- [x] test-ConfigSave.md → `configfile_test.go`
 - [x] test-ExtMirror.md → `ext_mirror_test.go`
 - [x] test-ContentView.md → `contentview_test.go`
 - [x] test-ExtAnchor.md → `ext_anchor_test.go`
@@ -1361,7 +1363,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - T316: R104 retired (2026-11-04 symlinks Item 10: the M record class is retired; nothing writes or reads it)
 - T317: R99 retired (2026-11-04 symlinks Item 10: the missing list and its dismiss endpoint are gone)
 - [ ] O253: The ark app still carries the retired missing-file UI (symlinks Item 10, 2026-11-04): `apps/ark/app.lua` defaults `isMissing = false` on source-tree nodes and the `Ark.Node.list-item.html` viewdef binds `ui-class-missing`, though the server no longer sends the field; and the Searching header's status text parses a `missing:` line `ark status` no longer prints, so its 👻 count reads 0 forever. Remove both in a `/ui-fast` pass (Frictionless, kept apart from the mini-spec stream).
-- [ ] O254: Saving the config writes the in-memory built-in sources into ark.toml: `EnsureArkSource` and `EnsureLuhmannSource` add them to the live config, and every save of it (server `configMutate` behind `ark config ...`, and since #212 the emptied-source answer) writes them out, though `EnsureArkSource` says its source "does not appear in ark.toml". Seen 2026-11-04: Bill's `~/.ark/ark.toml` holds `dir = "/home/deck/.ark"` (line 117), and the dialog rig's saved ark.toml held both built-ins with the full ark-home allowlist. A written copy freezes the user on that day's allowlist. The fix is likely `allSources()` leaving out the ensured sources when it writes.
+- [x] O254: Saving the config writes the in-memory built-in sources into ark.toml: `EnsureArkSource` and `EnsureLuhmannSource` add them to the live config, and every save of it (server `configMutate` behind `ark config ...`, and since #212 the emptied-source answer) writes them out, though `EnsureArkSource` says its source "does not appear in ark.toml". Seen 2026-11-04: Bill's `~/.ark/ark.toml` holds `dir = "/home/deck/.ark"` (line 117), and the dialog rig's saved ark.toml held both built-ins with the full ark-home allowlist. A written copy freezes the user on that day's allowlist. The fix is likely `allSources()` leaving out the ensured sources when it writes. **RESOLVED 2026-11-04 (#217):** `SaveConfig` leaves out the sources the Ensure methods added (an unexported built-in mark) and keeps a built-in dir the file itself names (R3831). Bill's own `~/.ark/ark.toml` still holds the copy written before the fix (`dir = "/home/deck/.ark"`); it is his entry now, and stays until he deletes it.
 - T318: R3745 retired by R3818 (2026-11-04 pack-and-truncate (storage Item 2) replaces the full copy, kept as the fallback; threshold 5%)
 - T319: R3746 retired by R3823 (2026-11-04 pack-and-truncate (storage Item 2) replaces the full copy, kept as the fallback; threshold 5%)
 - T320: R2087 retired by R3819 (2026-11-04 pack-and-truncate (storage Item 2) replaces the full copy, kept as the fallback; threshold 5%)

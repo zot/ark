@@ -169,6 +169,11 @@ ambient watcher.
 - "Owner" names the per-feature spec that defines the
   behavior. When a knob's contract changes, edit the owner
   spec first, then mirror to this index.
+- Saving: when ark writes `ark.toml` (an `ark config` change, a source
+  added or removed), it changes only the keys and tables that changed and
+  keeps every comment and byte it does not touch. The built-in sources (the
+  ark home, the Luhmann project directory) are never written. Owner:
+  [config-save.md](config-save.md).
 - Live reload: `ark serve` re-reads `ark.toml` on the existing
   config-reload path. A subset of changes are classified
   "deferred" (require restart) and produce an E record; the

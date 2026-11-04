@@ -29,9 +29,9 @@ time, as `db-split`; renamed `storage` the same day when the profiling pass
       choosing any. See Item 3.
 - [ ] **Item 4 — the storage engine.** **OPEN (not queued.)** Whether bbolt is
       still the right engine; SQLite is the candidate Bill raised. See Item 4.
-- [ ] **Item 5 — minified and generated files.** **OPEN (#217.)** Detect
-      them, keep them out of the index, and record each in its source's
-      exclude list. See Item 5.
+- [x] ~~**Item 5 — a lossless ark.toml writer.**~~ **LANDED (2026-11-04 — `#217`.)** Config saves
+      keep every comment and every byte they do not change; the prerequisite
+      for Item 17. See Item 5.
 - [x] ~~**Item 6 — the compaction savings check.**~~ **LANDED (2026-11-02 — `#194`.)** Copy
       only when the freelist promises 15%. See Item 6.
 - [x] ~~**Item 7 — int8 vectors.**~~ **LANDED (2026-11-02 — `#195`.)** Store chunk vectors as
@@ -54,6 +54,10 @@ time, as `db-split`; renamed `storage` the same day when the profiling pass
       `/mini-spec`, in microfts2 then ark. Never read; 94.7% of F. See Item 15.
 - [ ] **Item 16 — postings carry the counts; chunks carry no lists.** **OPEN (not
       queued.)** `/mini-spec`, a microfts2 redesign. See Item 16.
+- [ ] **Item 17 — minified and generated files.** **OPEN (not queued.)**
+      Detect them and propose each as a commented-out exclude in its source,
+      for a person to accept. Needs Item 5. See Item 5 (the measurements) and
+      Item 17.
 
 <a id="problem"></a>
 ## The problem
@@ -565,6 +569,8 @@ it, and erase anything a person wrote there. The prerequisite is a lossless
 keys, `[[source]]` tables and their keys) and re-emit every other byte as it
 was, comments included.
 
+**Landed as #217 (2026-11-04).** The writer is a merge into the file's text, and its behavior now lives in `specs/config-save.md` (R3824-R3833). Detection and the proposals are Item 17.
+
 **Item 6.** The compaction savings check: startup compaction reads the
 freelist first and copies only when free pages are at least 15% of the file,
 logging the estimate either way and the actual saving when it copies. Grew out
@@ -890,6 +896,11 @@ having only if this does not. To settle in design: whether search speed holds
 decodes candidates' `C` records), the lazy-deletion set's lifetime, and the
 migration (likely a rebuild, since every `C`, `T` and `W` record changes).
 
+**Item 17.** Split from Item 5 on 2026-11-04 (DECIDED below): the detection
+of minified and generated files and the proposals written as comments, whose
+measurements and open design questions are still in Item 5's text. Item 5
+became the writer they need.
+
 ## Decisions
 
 - DECIDED (Bill, 2026-11-02): the split is its own carve, apart from
@@ -921,6 +932,13 @@ migration (likely a rebuild, since every `C`, `T` and `W` record changes).
   15% to 5%, since the operation costs seconds, not a minute; packing passes
   are adaptive, repeating while a pass lowers the highest live page by at
   least 1% of the file, at most 3.
+
+- DECIDED (Bill, 2026-11-04): Item 5 is the lossless ark.toml writer alone
+  (#217, with gap O254's fix), and detection with its proposals is Item 17.
+  The writer is a merge: `SaveConfig` keeps its signature, encodes the config
+  it is given, and changes only the keys, tables and `[[source]]` entries
+  (matched by `dir`) whose values differ, leaving every other byte alone, so
+  no caller changes. Edit operations per caller were the alternative.
 
 ## Open questions
 

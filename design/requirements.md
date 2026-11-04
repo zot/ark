@@ -5657,3 +5657,17 @@ reason.
 - **R3813:** When no dialog can be shown, or the user quits, `ark serve` exits with an error naming each emptied source, its indexed-file count, and the fix (mount it, or `ark config disable-source` / `remove-source`)
 - **R3814:** The dialog is a Windows `MessageBox` (Yes/No/Cancel = disable/remove/quit) when the process's window station is visible, or on Linux `zenity` or else `kdialog` with labeled buttons when `DISPLAY` or `WAYLAND_DISPLAY` is set and `SSH_CONNECTION` is not; elsewhere there is none
 
+
+## Feature: saving ark.toml
+**Source:** specs/config-save.md
+
+- **R3824:** `Config.SaveConfig(path)` keeps its signature and is the one path every ark.toml write takes; with no file at path it writes the encoded config
+- **R3825:** With a file at path, a save merges the encoded config into the file's text, and every byte it does not need to change (comments, blank lines, commented-out keys, formatting) is written back as read
+- **R3826:** A key whose value is unchanged keeps its bytes; a key whose value changed has only its value rewritten, keeping the key, the spacing around `=`, and a trailing comment on its line
+- **R3827:** A key the config holds and the file does not is added after the last key of its table, indented like the table's other keys; a key the file holds and the config no longer does is removed with its value's continuation lines
+- **R3828:** A key that does not decode into the config is left as it is
+- **R3829:** Tables are matched by name, `[[source]]` entries by `dir`, `[[chunker]]` entries by `name`, other repeated-table entries by position among their siblings, and a sub-table belongs to the entry above it
+- **R3830:** A new table or entry is added after the last one of its kind, or at the end of the file; a table or entry the config no longer holds is removed from its header through its last key, leaving the comments and blank lines around it
+- **R3831:** A save does not write the built-in sources ark adds at load (its home and the Luhmann project directory) unless the file already names them
+- **R3832:** The merged text is decoded and compared with the config being saved; when they differ, the save fails with an error naming the first differing key and the file is left as it was
+- **R3833:** The save writes a sibling file and renames it over ark.toml, so a crash leaves the old file or the new one

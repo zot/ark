@@ -5,7 +5,9 @@ package ark
 import (
 	"bufio"
 	"bytes"
+	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"os"
 	"os/user"
@@ -740,6 +742,10 @@ type Source struct {
 	// path resolves it by name only, so no vendor's directory-naming scheme
 	// enters the query. R3288, R3289
 	LogsFor string `toml:"logs_for,omitempty"`
+
+	// builtin marks an entry EnsureArkSource or EnsureLuhmannSource added in
+	// memory, which a save leaves out (R3831). Unexported, so TOML never sees it.
+	builtin bool
 }
 
 // PatternSpec is a per-source include or exclude pattern list.
@@ -848,6 +854,14 @@ func LoadConfig(path string) (*Config, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read config: %w", err)
 	}
+	return parseConfigData(data, filepath.Dir(path))
+}
+
+// parseConfigData is LoadConfig after the read: decode, defaults, path
+// normalization. dir is the file's directory. A save's check reads through it
+// too, so a save is compared the way the next load will see it (R3832).
+// CRC: crc-Config.md | R23
+func parseConfigData(data []byte, dir string) (*Config, error) {
 	var cfg Config
 	if err := toml.Unmarshal(data, &cfg); err != nil {
 		return nil, fmt.Errorf("parse config: %w", err)
@@ -859,7 +873,7 @@ func LoadConfig(path string) (*Config, error) {
 	// same value. Side effect, deliberate: RemoveSource's ark-directory guard
 	// (R340) now also fires on the cold-start CLI path, where a nil dbPath
 	// previously disabled it.
-	cfg.dbPath = filepath.Dir(path)
+	cfg.dbPath = dir
 	cfg.validate()
 	cfg.initEmbedTiers() // R1590, R1591
 	if cfg.AboutCentroidThreshold == 0 {
@@ -1050,6 +1064,7 @@ func (c *Config) EnsureArkSource() {
 	c.Sources = append(c.Sources, Source{
 		Dir:     c.dbPath,
 		Include: PatternSpec{Replace: strings.Fields(arkSourceIncludePatterns)},
+		builtin: true, // R3831
 	})
 }
 
@@ -1075,6 +1090,7 @@ func (c *Config) EnsureLuhmannSource() {
 	c.Sources = append(c.Sources, Source{
 		Dir:     dir,
 		Include: PatternSpec{Replace: []string{"*.jsonl"}},
+		builtin: true, // R3831
 	})
 }
 
@@ -1492,16 +1508,50 @@ func expandTildeList(p *[]string) *[]string {
 	return &out
 }
 
-// SaveConfig writes the current config state to an ark.toml file.
+// SaveConfig writes the config to an ark.toml file. With no file there it
+// writes the encoding; otherwise it merges the encoding into the file's text,
+// changing only what changed, checks the result loads to the same config, and
+// replaces the file atomically (specs/config-save.md).
+// CRC: crc-Config.md | R3824, R3825, R3832, R3833
 func (c *Config) SaveConfig(path string) error {
 	var buf bytes.Buffer
-	enc := toml.NewEncoder(&buf)
 	out := *c
-	out.Sources = c.allSources() // R3807: the disabled entries go back in
-	if err := enc.Encode(&out); err != nil {
+	out.Sources = c.savedSources()
+	if err := toml.NewEncoder(&buf).Encode(&out); err != nil {
 		return fmt.Errorf("encode config: %w", err)
 	}
-	return os.WriteFile(path, buf.Bytes(), 0644)
+	desired := buf.String()
+	existing, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return writeConfigAtomic(path, desired)
+	}
+	if err != nil {
+		return fmt.Errorf("read config: %w", err)
+	}
+	merged, err := mergeConfigText(string(existing), desired)
+	if err == nil {
+		err = verifySave(merged, desired, filepath.Dir(path))
+	}
+	if err != nil {
+		return fmt.Errorf("%s not saved: %w", path, err)
+	}
+	if merged == string(existing) {
+		return nil
+	}
+	return writeConfigAtomic(path, merged)
+}
+
+// savedSources is what a save writes: every configured entry, active then
+// disabled (R3807), less the built-in ones the Ensure methods added (R3831).
+// CRC: crc-Config.md | R3807, R3831
+func (c *Config) savedSources() []Source {
+	var out []Source
+	for _, src := range c.allSources() {
+		if !src.builtin {
+			out = append(out, src)
+		}
+	}
+	return out
 }
 
 // IsGlob returns true if dir contains glob characters (*, ?, [).
