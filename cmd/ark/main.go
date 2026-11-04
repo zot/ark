@@ -2939,6 +2939,27 @@ func printDBCounts(counts *ark.DBRecordCounts, mapUsed, mapTotal int64) {
 		fmt.Printf(" in %s map", formatBytes(mapUsed))
 	}
 	fmt.Println(")")
+	if counts.Bolt != nil {
+		fmt.Print(formatBoltStats(counts.Bolt))
+	}
+}
+
+// formatBoltStats renders the bbolt counters under a header naming whose
+// handle they describe: the server's, or this process's own, just opened.
+// CRC: crc-CLI.md | R3816, R3817
+func formatBoltStats(b *ark.BoltStats) string {
+	var sb strings.Builder
+	if b.Served {
+		sb.WriteString("\nbbolt (the server's handle):\n")
+	} else {
+		sb.WriteString("\nbbolt (no server: this process's own handle, just opened):\n")
+	}
+	fmt.Fprintf(&sb, "  open read transactions      %d\n", b.OpenReadTxns)
+	fmt.Fprintf(&sb, "  read transactions started   %d\n", b.ReadTxnsStarted)
+	fmt.Fprintf(&sb, "  free pages                  %d  (%s)\n", b.FreePages, formatBytes(int64(b.FreeBytes)))
+	fmt.Fprintf(&sb, "  pending pages               %d\n", b.PendingPages)
+	fmt.Fprintf(&sb, "  freelist memory             %s\n", formatBytes(int64(b.FreelistBytes)))
+	return sb.String()
 }
 
 func printRecordSection(name string, recs []ark.RecordCount, totalRecs *int64, totalKeys, totalVals *int64) {

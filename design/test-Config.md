@@ -157,7 +157,8 @@ mutating the returned slice does not reach back into the loaded config.
 **Alarm:** 3
 **Fire alarm:** normalise an empty list to nil at the top of SaveConfig, which is what `omitempty` on a plain `[]string` did (changing the field type itself breaks the build, so it cannot ring); red, the saved file lost `search_exclude = []`
 **Inject:** config.go:Config.SaveConfig
-**Pulled:** 2026-10-25 — rang
+@alarm-hash: 6a273f8d71ec1261
+**Pulled:** 2026-11-04 — rang — empty list normalised to nil after allSources in SaveConfig: TestExplicitEmptyExcludeSurvivesSave red, "saved ark.toml lost the explicit empty list" and reloaded got the default exclude; restored clean *Earlier —* 2026-10-25 — rang
 
 ## Test: context_limit defaults to 80000
 **Purpose:** R3743. The secretaries' recycle ceiling sits under Haiku 5.5's

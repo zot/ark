@@ -20,14 +20,16 @@ time, as `db-split`; renamed `storage` the same day when the profiling pass
 
 - [ ] **Item 1 — the vector store in its own file.** **OPEN (not queued.)** See
       Item 1.
-- [ ] **Item 2 — incremental compaction.** **OPEN (not queued.)** Whether bbolt
-      can be compacted in pieces instead of by a full copy. See Item 2.
-- [ ] **Item 3 — the storage profile.** **OPEN (not queued.)** Measure where the
+- [x] ~~**Item 2 — incremental compaction.**~~ **LANDED (2026-11-04 — `#216`.)** Startup
+      compaction packs and truncates in place; the full copy is the fallback.
+      Behavior in `specs/serve-compact.md`. Regrowth after a copy stays open.
+      See Item 2.
+- [x] ~~**Item 3 — the storage profile.**~~ **LANDED (2026-11-04 — `#215`.)** Measure where the
       bytes go per bucket and what each lever would save and cost, before
       choosing any. See Item 3.
 - [ ] **Item 4 — the storage engine.** **OPEN (not queued.)** Whether bbolt is
       still the right engine; SQLite is the candidate Bill raised. See Item 4.
-- [ ] **Item 5 — minified and generated files.** **OPEN (not queued.)** Detect
+- [ ] **Item 5 — minified and generated files.** **OPEN (#217.)** Detect
       them, keep them out of the index, and record each in its source's
       exclude list. See Item 5.
 - [x] ~~**Item 6 — the compaction savings check.**~~ **LANDED (2026-11-02 — `#194`.)** Copy
@@ -48,6 +50,10 @@ time, as `db-split`; renamed `storage` the same day when the profiling pass
       `/mini-spec`. See Item 13.
 - [x] ~~**Item 14 — a file record has one name.**~~ **LANDED (2026-11-04 — `#213`.)**
       `/mini-spec`, in microfts2 then ark. See Item 14.
+- [ ] **Item 15 — drop the F record's token bag.** **OPEN (#218.)**
+      `/mini-spec`, in microfts2 then ark. Never read; 94.7% of F. See Item 15.
+- [ ] **Item 16 — postings carry the counts; chunks carry no lists.** **OPEN (not
+      queued.)** `/mini-spec`, a microfts2 redesign. See Item 16.
 
 <a id="problem"></a>
 ## The problem
@@ -111,6 +117,113 @@ data toward the front of the file. It cannot shrink the file, since nothing
 lowers the high-water mark; that would mean editing the meta pages and freelist
 by hand while the file is closed. The hashmap freelist does not allocate
 lowest-first, so the trick depends on the array type.
+
+**The trick, tried 2026-11-04 (#216's probe)** on a copy of
+`~/.ark/index.db.pre213` (324,248 pages of 4 KB, 55,021 free), by a `measurer`
+(`~/storage-probe-20261104/pack/`): every key of both buckets rewritten with
+its own value, 2,000 keys a transaction, array freelist, twice.
+
+| | before | after pass 1 | after pass 2 |
+|---|---|---|---|
+| highest live page | 311,321 | 313,299 | 277,688 |
+| free pages in the top 10% | 25,939 of 32,424 | 29,892 | 32,424 (all) |
+| free pages in all | 55,021 | 54,929 | 54,929 |
+| file size | 1,344,901,120 | unchanged | unchanged |
+
+Passes took 9.9 s and 5.9 s (992 transactions each). So the packing works
+but needed a second pass: after it, the top 46,560 pages (about 182 MB, 14% of
+the file) hold no live data. The first pass moved the highest live page *up*;
+a likely reason, not measured, is that a transaction cannot reuse pages it
+freed itself until it commits, so early batches had to extend into the tail.
+It frees no space (the free total is unchanged, as rewriting only moves data)
+and cannot shrink the file: getting the tail back means lowering bbolt's
+high-water mark in the meta page and truncating while closed. A full
+compaction copy would bring the file to about 1.10 GB, all 215 MB of free
+pages, not just the tail. Method notes: `tx.Page` describes nothing on a
+read-only open (the freelist is not loaded), so the page maps came from a
+read-write open with nothing committed; overflow continuation pages were
+classified by the probe from each page's overflow count; pass 1 skipped 1,762
+empty-value keys in `ark`, which pass 2 rewrote.
+
+**Is fragmentation what grows the file?** (measured the same day,
+`~/storage-probe-20261104/pack/hist/`). bbolt's array freelist gives each
+write a contiguous run, so if free pages lay in runs shorter than the values
+being written, the file would grow despite 55,021 free pages; packing would
+then delay growth (Bill's suggestion: pack early and often, and compaction is
+seldom needed). The histograms do not support that for this index. Before
+packing, 53,173 of the 55,021 free pages (97%) were in runs of 2 or more, and
+the median overflow chain is 2 pages (30,436 of 42,196 chains); single free
+pages, which no chain can use, were 1,848. Long chains are the only place runs
+could be short: 1,012 chains of 17 to 445 pages (the long posting lists and
+large `F` records), against 616 free runs of 17 or more pages already there
+(38,622 pages, among them a 12,926-page run at the tail). Packing does
+consolidate (5,095 runs become 398, the longest 46,559 pages), but nothing here
+shows short runs were driving growth. That moves the weight to the other two
+candidates, pinned pages (the `ark status --db` bbolt counters, R3816) and the
+volume of rewrites (the growth sample).
+
+**Packing then truncating: it works** (measured the same day,
+`~/storage-probe-20261104/trunc/`, on a copy). bbolt rebuilds its freelist at
+open, by scanning reachable pages, when the meta page's `freelist` is
+`PgidNoFreelist` (`0xffffffffffffffff`; `db.go` `loadFreelist`), so shrinking
+needs no freelist surgery: pack (two passes), set the current meta's `freelist`
+to `PgidNoFreelist` and its `pgid` to the highest live page plus one,
+recompute its checksum (FNV-64a over the meta's first 56 bytes), truncate,
+then open read-write and commit once so bbolt persists a fresh freelist and
+writes the other meta slot. Result: 1,344,901,120 bytes to 1,137,414,144
+(207.5 MB, 15.4%); every one of 1,982,209 keys and values identical by
+per-bucket SHA-256 after a read-write open and again after a read-only one;
+`tx.Check()` 0 errors. Pack 7.2 s, meta edit 0.17 s, truncate 0.01 s, open
+and commit 0.30 s: about 8 s, against 62 s for the full copy. A full copy
+would reach about 1.10 GB, since the 8,461 free pages left inside the packed
+region (about 33 MB) stay.
+
+Before this touches a real index: the probe truncated before the commit that
+rewrites the second meta slot, so a crash between the two leaves a slot
+describing the old, longer file. The safe order is edit, open and commit (bbolt
+accepts a file longer than its high-water mark), then truncate, so the
+truncation comes last, with both slots agreeing. And it writes bbolt's meta
+layout by hand, so it must refuse any bbolt version other than the one it was
+written against (v1.4.3).
+
+**Landed as #216 (2026-11-04).** `CompactDB` packs and truncates in place in
+that safe order, behind a guard on the bbolt version, and falls back to the
+copy otherwise; the threshold is 5% and the passes adaptive (DECIDED below).
+The behavior now lives in `specs/serve-compact.md` (R3818-R3823). One finding
+from its fire alarms: on a small test file, truncating before the commit and
+then losing the newest meta still opened cleanly, because the older slot's tree
+also lay below the cut. The hazard needs a tree with live pages above the cut
+in the older slot, which a small fixture does not produce, so the order is
+pinned by a trace of the steps rather than by a crash test.
+
+**Why the file regrows after a copy-compaction** (found 2026-11-04 by #215's
+samples). Every copy-compacted start that day regrew quickly: 14:53, 1.2 GB
+compacted to 1.0 GB, then 1,361,100,800 bytes by 14:55; 16:25, 1.3 GB to 1.0
+GB, then 1,146,019,840 by 16:31 and 1,186,631,680 by 17:00; after which the
+size held flat (the 90-minute sample, 14:55 to 16:24, never moved). The
+control: the 17:01 start skipped compaction (8.4% free, under 15%) and in four
+minutes of 1 s samples through the same startup work the file did not grow at
+all. The Nov 2 readings (+219 MB within 19 minutes of one compaction, about
++200 MB within 2 of another) are the same shape. And with `auto_compact` on,
+each start finds the regrown file 17 to 20% free and copies again, a loop.
+
+**A candidate cause, only partly supported.** `bbolt.Compact` sets
+`b.FillPercent = 1.0` (bbolt v1.4.3 `compact.go:61`), writing leaves full,
+while ordinary writes split a full leaf at `DefaultFillPercent` 0.5, so writes
+after a copy split leaves and add pages. Tested the same day
+(`~/storage-probe-20261104/regrow/`): the same 12,000 writes (10,000 rewrites
+of existing keys, 2,000 inserts, 60 transactions, seed 20261104) on three
+copies raised the high-water mark of the copy-compacted one by 2,573 pages
+(10.5 MB) and of the packed-and-truncated and the untouched ones by none. The
+direction fits; the size does not: the live regrowth was 61 MB in five minutes
+(16:25) and 276 MB in seventy seconds (14:53, the start after the crashed one),
+so either startup writes far more than the log shows or something else grows
+the file too. Still open. That probe's page-type counts and leaf-fill figures
+are not usable: it reports 50,343 leaves for the untouched file, which the
+earlier page map counted at 156,112, and 148,018 after only 12,000 writes, so
+its overflow classification went wrong; its file sizes and high-water marks
+stand. What it does support for #216: pack-and-truncate's file did not grow
+under the workload at all.
 
 What incremental compaction would buy is mostly disk space: free pages inside
 the file are reused anyway. With the vectors in their own file, "compact" for
@@ -261,6 +374,119 @@ the database in one bbolt write transaction (`txMaxSize` 0), whose dirty pages
 stay in the Go heap until commit; bbolt's own comment on `Compact` warns that
 this runs out of memory on large datasets. Bounded to 64 MB per transaction on
 2026-11-02. The peak before and after was not measured.
+
+**Measured 2026-11-04 (#215)** on `~/.ark/index.db.pre213` (Bill's index
+just before #213, whose `C`, `T` and `W` records are byte-identical to the
+live ones), opened read-only by two `measurer` probes in
+`~/storage-probe-20261104/` (outside the repo):
+
+- **`T` and `W` postings are already sorted.** All 204,510 `T` lists and
+  921,271 `W` lists are strictly ascending, with no duplicates, so delta
+  coding needs no sort. `T`: 169.1 MB for 57,556,003 ids, 63.6 MB delta-coded
+  as uvarint gaps (0.38). `W`: 32.7 MB for 11,127,434 ids, 16.3 MB (0.50). The
+  bytes sit in long lists: `T` lists over 1,000 ids are 5,984 of 204,510 and
+  hold 88% of its bytes, coding at 0.36.
+- **`C` records** (220,210, all parsed): 348.3 MB, of which trigrams 230.6 MB,
+  tokens 103.2 MB, the rest (hash, length, attrs, fileids) 14.5 MB. flate
+  level 6: 225.4 MB per value (0.65), 210.2 MB in blocks of 64, 208.9 MB in
+  blocks of 256 (0.60). Decompressing one value: median 17 µs, p99 93 µs
+  (GOMAXPROCS 8).
+- **Every posting is stored twice.** The `C` trigram entries number
+  57,556,003 and the `C` token entries 11,127,434, exactly the `T` and `W` id
+  counts: each (chunk, trigram) pair is held forward in `C` and inverted in
+  `T`. Observed, not yet weighed: what the forward copy is read for, and
+  whether its trigrams are sorted (delta-codable like the postings), are the
+  next questions.
+- **The common trigrams hold most of `T`.** Of 204,510 trigrams, the 128
+  commonest hold 16.4% of all postings, the top 1,000 55.4%, the top 6,000
+  88.4% (`~/storage-probe-20261104/top128/`). The commonest, `" th"`, is in
+  160,791 chunks, 73% of all 220,210. Not measured, a lever to weigh: a list
+  covering most chunks is cheaper as a bitmap over the chunk ids (220,210 bits,
+  about 27 KB) or as the complement it is absent from, than as varints; and
+  such a trigram barely narrows a search.
+- **Trigrams by rank (Bill's idea, 2026-11-04).** Rank = position by posting
+  count, commonest first, stored as a uvarint in place of the fixed 3 bytes.
+  Over the 57,556,003 `C` trigram entries (`~/storage-probe-20261104/rank/`):
+  the 3-byte fields are 172.7 MB today, 108.0 MB as plain ranks (9.4 M take 1
+  byte, 45.7 M 2 bytes, 2.4 M 3 bytes, none more), and 62.9 MB with each
+  chunk's entries sorted by rank and delta-coded (52.3 M one-byte gaps). The
+  whole trigram section: 230.6 MB, 166.0 MB, 120.8 MB. Today's per-chunk order
+  is not sorted (296 of 220,210 chunks happen to be), so the sorted form sorts
+  at write time. What is left is the count varints, 57.6 MB and unchanged by
+  either form; most counts are likely 1 (not measured). Every trigram in a `C`
+  record has its `T` record. Bill's scheme for applying it: assign ranks right
+  after a compaction, which copies every record anyway, mapping the old
+  encoding to the new; the first assignment can use the existing trigram order
+  and is never larger than today, since 204,510 trigrams fit a 3-byte uvarint.
+  A microfts2 format change, with a stored trigram-to-rank table (about 1 MB).
+- **Does a chunk need its trigram list at all? (Bill, 2026-11-04.)** Each
+  trigram's `T` record already lists its chunks. Read from microfts2's code,
+  the chunk's own list has three readers and two jobs. *Removal*
+  (`dropChunk`): an orphaned chunk's id must come out of each `T` list it is
+  in, and the chunk's list is how microfts2 knows which; the file may be gone,
+  so the list cannot be regenerated. *Counts* (`collectCandidates`,
+  `ScoreFile`): each candidate gets a trigram → count map for the score
+  function. Only `scoreDensity` and `ScoreBM25` use counts; `scoreCoverage`
+  (the default) and `fuzzyTermScore` need presence alone, which the `T`
+  walk that finds the candidates already knows. So the list could go:
+  presence from the postings, counts carried in the postings (a gap varint
+  whose low bit says a count follows, so a count of 1 costs nothing), and
+  removal by lazy deletion (a set of dead chunk ids filtered at query time,
+  dropped from a list whenever it is rewritten anyway, as `applyPostings`
+  already filters removed ids, or by one `T` scan per removal batch). It
+  would also spare search decoding each candidate's whole `C` record. Saving:
+  the 172.7 MB of 3-byte trigram fields, with the 57.6 MB of counts moving
+  into `T`; the same question applies to `C`'s token list (103 MB) and `W`. A
+  microfts2 format change of some size: lazy deletion, a posting encoding with
+  counts, and a scoring path that reads no `C` trigrams.
+  **Measured the same day** (`~/storage-probe-20261104/counts/`, chunks walked
+  in ascending id so each posting's gap comes out exactly; its delta-only total
+  matches the posting measurer's to the byte). A trigram's count in a chunk is
+  1 for 69.7% of the 57,556,003 entries, 2 for 15.7%, 3 for 5.7%, 4 to 7 for
+  6.1%, 8 or more for 2.7%; a token's count is 1 for 82.7%. `T` with counts:
+  every count as a varint after its gap, 121.2 MB; a gap whose low bit says a
+  count follows, the count only when above 1, 83.8 MB; gaps alone 63.6 MB;
+  today 169.1 MB. So trigram storage as a whole would go from 399.7 MB today
+  (`T` 169.1, `C` trigram lists 230.6) to 83.8 MB, against 184.4 MB for the
+  rank encoding with delta postings.
+
+  **The token side, measured the same day** (`~/storage-probe-20261104/tokens/`;
+  its `W` delta-only total matches the posting measurer's to the byte). A
+  chunk's token list has four readers and none needs the token as a string:
+  removal hashes each token to find its `W` list (`dropChunk`); orphaning
+  subtracts the counts from the corpus total BM25 uses (`cascadeOrphan`);
+  appends keep the file's token bag current (`dropOccurrenceInline`,
+  `appendPrepared`); and scoring takes `len(crec.Tokens)`, the distinct-token
+  count, as the chunk's length. So each chunk could carry two numbers: 103.2
+  MB of lists today (91.8 MB of it token strings) against 0.5 MB.
+  `W` with counts in the postings (a has-count bit, the count only above 1):
+  19.1 MB, against 32.7 MB today and 16.3 MB for gaps alone.
+
+  **The F record's token bag is never read.** It is written when a file is
+  indexed, kept current on every append, and built for the overlay, but its
+  only readers are those writers; nothing ranks or filters by it, though
+  microfts2's `storage.md` lists it for "File-level ranking, pre-filtering". It
+  is 113.8 MB of F's 120.2 MB (94.7% of every record), so without it F is about
+  6.3 MB, and every append to a chat log rewrites its file's bag. A second
+  designed-and-never-used structure, like the name list #213 removed.
+
+  **Together:** trigrams 399.7 MB today against 83.8 MB, tokens 249.7 MB
+  against 19.6 MB, so 649.4 MB against 103.4 MB: about 546 MB of the index's
+  roughly 1.1 GB of key and value data, more than the vectors (Item 1, about
+  500 MB). The F bag can go on its own, a small format change; the rest is one
+  microfts2 redesign (no per-chunk lists, counts in the postings, lazy
+  deletion).
+- **Memory, live server at one minute up** (2026-11-04 14:55, the
+  post-#213 binary): 303 MB resident, 128 MB anonymous and 175 MB
+  file-backed; `index.db` mapped at 2 GB with 112 MB resident, all clean (so
+  reclaimable). One minute is too early to stand for the working set; a
+  reading after a busy hour is still owed.
+- **Seen on the way, unexplained:** the first start of that binary (14:35)
+  died about 15 seconds in, right after its first reconcile, with no shutdown
+  line in the log; its stderr went to `/dev/null`, so a panic would not have
+  shown. The second start (14:54) is healthy, its stderr captured to
+  `/tmp/ark-serve-stderr.log`. The first reconcile was the one that removed
+  the 29 formerly missing files in a batch.
 
 **The savings check landed 2026-11-02** (`specs/serve-compact.md`, R3744 to
 R3748, retiring R2090's after-the-fact 5% rule). Startup compaction now reads
@@ -628,6 +854,42 @@ records rewritten and checked by the new decoder before the commit, and 29
 `M` records deleted. The first start on the new binary reported `db format:
 4` with all 9,887 files, and its reconcile removed the files that had been
 on the missing list. The pre-migration copy is `~/.ark/index.db.pre213`.
+**Item 15.** Found 2026-11-04 by #215 (Item 3's token measurements). The F
+record ends in a file-level token bag, every token of the file with its count,
+written when a file is indexed, kept current on every append (merged and
+subtracted as chunks are added and dropped), and built for the overlay; but
+nothing reads it except those writers, though microfts2's `storage.md` lists it
+for "File-level ranking, pre-filtering" and `api.md` calls the F record
+"Metadata, ordered chunks, file-level token bag". It is 113.8 MB of F's 120.2
+MB, 94.7% of every record, and each append to a chat log rewrites it. Drop it:
+the field, its encoding, the append and overlay bookkeeping, and the spec
+claims, a microfts2 format bump like #213's (format "5"), with Bill's index
+converted by a throwaway splice or a rebuild. Independent of Item 16, and small
+next to it, so it can go first. Not measured: the time appends spend on the
+bag.
+
+**Item 16.** Found 2026-11-04 by #215, from Bill's question whether a chunk
+needs its trigram list when every trigram already lists its chunks. Each `C`
+record repeats, as a forward list, what the `T` and `W` postings hold inverted
+(57,556,003 trigram entries and 11,127,434 token entries, exactly the posting
+counts). The forward lists serve removal (which postings to edit) and the
+counts that density and BM25 scoring read; coverage and fuzzy scoring, the
+default, need presence only, which the posting walk that finds the candidates
+already knows. The redesign: postings sorted and delta-coded (they are already
+sorted), each posting carrying its count behind a has-count bit (69.7% of
+trigram counts and 82.7% of token counts are 1); chunks keeping only their
+distinct-token count and token total; removal by lazy deletion (a dead-chunk
+set filtered at query time, purged when a list is next rewritten, as
+`applyPostings` already filters removed ids, and by compaction or packing);
+and scoring from the postings. Measured (Item 3): trigram storage 399.7 MB to
+83.8 MB, tokens 249.7 MB to 19.6 MB once Item 15 has removed the bag; with
+Item 15, 649.4 MB to 103.4 MB in all. Bill's rank encoding of trigrams (Item 3)
+shrinks the `C` lists this removes, so it is moot if this lands, and worth
+having only if this does not. To settle in design: whether search speed holds
+(the walk must now carry each candidate's hits and counts, and no longer
+decodes candidates' `C` records), the lazy-deletion set's lifetime, and the
+migration (likely a rebuild, since every `C`, `T` and `W` record changes).
+
 ## Decisions
 
 - DECIDED (Bill, 2026-11-02): the split is its own carve, apart from
@@ -646,8 +908,22 @@ on the missing list. The pre-migration copy is `~/.ark/index.db.pre213`.
   uncommenting. This requires comment-preserving `ark.toml` writes first
   (Item 5).
 
+- DECIDED (Bill, 2026-11-04): Items 3, 2 and 5 come before Items 1 and 4, in
+  that order, so the vector split and the engine choice are made knowing what
+  the measurements say. Item 3's open questions first, since they also say how
+  much Item 2's packing could win (free pages it can reuse, against half-filled
+  leaves it cannot touch); Item 5's lossless ark.toml writer shares nothing
+  with the other two and may run beside them.
+
+- DECIDED (Bill, 2026-11-04): pack-and-truncate replaces the full copy in
+  startup compaction (Item 2, #216), with the copy kept only as the fallback
+  when the bbolt-version guard refuses; the free-space threshold drops from
+  15% to 5%, since the operation costs seconds, not a minute; packing passes
+  are adaptive, repeating while a pass lowers the highest live page by at
+  least 1% of the file, at most 3.
+
 ## Open questions
 
 @undecided: which buckets beyond the four vector classes move with Item 1; settled in Item 1's design.
-@undecided: whether Item 2 is still worth doing once vectors can be rebuilt by deleting their file; settled after Item 1 lands.
+~~@undecided: whether Item 2 is still worth doing once vectors can be rebuilt by deleting their file; settled after Item 1 lands.~~ Superseded 2026-11-04: Item 2 now comes before Item 1 (see Decisions).
 @undecided: bbolt or SQLite (or another engine); settled after Item 3's measurements say whether the growth is the engine's or our usage's.

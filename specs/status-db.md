@@ -1,6 +1,6 @@
 # Status --db: Record Counts
 
-`ark status` shows operational health (files, stale, missing). But
+`ark status` shows operational health (files, stale, unresolved). But
 sometimes you want to know what's actually in the database — how many
 records of each type, across both buckets. This is a developer
 diagnostic: "what did the indexer produce?"
@@ -78,7 +78,6 @@ db: ark
   EV tag-value-embeds       0  keys 0 B         vals 0 B
   F  file-tags           1973  keys 23.3 KB     vals 11.6 KB
   I  settings              17  keys 201 B       vals 4.6 KB
-  M  missing                0  keys 0 B         vals 0 B
   PC page-content         767  keys 3.7 KB      vals 866.4 KB
   T  tag-totals           170  keys 1.5 KB      vals 680 B
   U  unresolved          1862  keys 129.2 KB    vals 267.3 KB
@@ -92,6 +91,39 @@ Record types are sorted alphabetically within each bucket.
 Counts are right-aligned for readability. A total line summarizes
 all records across both buckets with aggregate key/value sizes
 and the on-disk database file size.
+
+## bbolt state
+
+After the totals, a `bbolt` section reports the database handle's own
+counters, from bbolt's `Stats()`:
+
+```
+bbolt (the server's handle):
+  open read transactions      2
+  read transactions started   48211
+  free pages                  25692  (105.2 MB)
+  pending pages               311
+  freelist memory             201.4 KB
+```
+
+- **open read transactions**: read transactions open right now.
+- **read transactions started**: since the handle opened.
+- **free pages**: pages bbolt can hand to the next write.
+- **pending pages**: pages a write has freed that bbolt cannot reuse yet,
+  because a read transaction older than that write is still open.
+- **freelist memory**: what the freelist itself takes.
+
+Pending pages are why the section exists. A long-lived read transaction
+pins every page freed after it began, so each write in the meantime takes
+new pages from the end of the file instead of reusing free ones, and the
+file grows. A persistently high pending count, with open read transactions
+that do not drop to zero, is that pattern. Seen once from the outside, the
+numbers say what the storage carve's Item 3 could only guess (2026-11-04).
+
+The counters belong to the process that holds the handle. Through a running
+server they are the server's, which is the case that matters. With no server,
+`ark status --db` opens the index itself and reports its own handle, fresh,
+with no history; the header says which.
 
 ## Server Endpoint
 

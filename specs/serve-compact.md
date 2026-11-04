@@ -5,9 +5,15 @@ overwrites are reused for new writes, but the file itself never
 shrinks. After months of indexing, reindexing, and removal the
 on-disk size drifts well above what the live data needs.
 
-bbolt's `Compact` writes a fresh copy of the database containing
-only live data. The result is a defragmented database equivalent
-to the original from the caller's perspective.
+Compaction gives that space back. It **packs** the file and then
+**truncates** it: bbolt is copy-on-write and its array freelist hands
+each write the lowest free pages, so rewriting every record a batch at
+a time moves the live data toward the front of the file, leaving the
+tail free; the tail is then cut off. On today's index (measured
+2026-11-04, storage carve Item 2) that took about 8 seconds and
+reclaimed 207 MB of 1.34 GB, against a minute and about 215 MB for
+bbolt's `Compact`, which copies every live record into a fresh file.
+The copy remains as the fallback.
 
 `ark serve -compact` runs that compaction as a startup step before
 the server begins handling requests. When the flag is absent,
@@ -24,24 +30,49 @@ When `-compact` is passed (or `auto_compact` is set, below):
    bytes in free pages, which bbolt reports without walking the
    file. The **estimated saving** is those free bytes as a share of
    the file's size.
-3. **The savings check.** When the estimated saving is under 15%,
-   skip the copy, log why, and proceed with normal startup. Copying
-   the whole database costs about a minute on a 1.6 GB index
-   (measured 2026-11-02), so the copy is made only when it is
-   expected to pay.
-4. Otherwise copy every key and value into a sibling file with
-   bbolt's `Compact`, committing in transactions of at most 64 MB.
-   A single transaction would hold the whole copy's dirty pages in
-   memory until it commits, so the peak would track the database's
-   size.
-5. On success, when the copy is smaller than the original, rename
-   it over the live file atomically. The copy has already been paid
-   for, so any saving is kept.
-6. On failure: leave the original in place, remove the partial
-   copy, log the error, and continue startup with the
-   uncompacted DB. Compaction is best-effort — a failure here
-   must not block service.
-7. Open the database and proceed with normal startup.
+3. **The savings check.** When the estimated saving is under 5%,
+   skip compaction, log why, and proceed with normal startup. The
+   threshold was 15% while compaction meant a minute-long copy; pack
+   and truncate costs seconds, so it pays at a smaller saving.
+4. **The guard.** Packing and truncating writes bbolt's meta page by
+   hand, which depends on bbolt's internal layout. It runs only when the
+   binary was built with the bbolt version it was last checked against
+   (v1.5.0; written against v1.4.3, whose meta layout, freelist rebuild and
+   allocation order v1.5.0 keeps) and the meta page carries the expected magic, version and
+   page size. Otherwise compaction makes the full copy instead (step 9).
+5. **Mark the index dirty** (see `index-durability.md`), so a crash at
+   any later step leads the next start to check the index and rebuild
+   it if damaged.
+6. **Pack.** Rewrite every key of every top-level bucket with its own
+   value, in write transactions of 2,000 keys with no per-commit sync.
+   Repeat while a pass lowers the highest live page by at least 1% of
+   the file's pages, at most three passes (one pass can move it up:
+   a transaction cannot reuse the pages it freed until it commits).
+   Then sync.
+7. **Lower the high-water mark.** With the database closed, on the
+   current meta page (the valid one with the larger transaction id),
+   set the freelist to bbolt's "not persisted" value and the page count
+   to the highest live page plus one, recompute the meta checksum, and
+   sync. bbolt rebuilds a freelist that is not persisted at its next
+   open, by scanning the reachable pages, so the freelist needs no
+   editing.
+8. **Commit, then truncate.** Open the database read-write and commit
+   one empty transaction: bbolt rebuilds and saves the freelist and
+   writes the other meta slot, so both slots now describe the shorter
+   file. Only then truncate the file to the page count, sync, and mark
+   the index clean. Truncation comes last so that a crash anywhere
+   before it leaves a file whose metas still fit it.
+9. **The fallback copy** (when the guard refuses): copy every key and
+   value into a sibling file with bbolt's `Compact`, committing in
+   transactions of at most 64 MB (a single transaction would hold the
+   whole copy's dirty pages in memory until it commits), and rename it
+   over the live file atomically when it is smaller.
+10. On failure at any step: leave what is in place, remove a partial
+    copy, log the error, and continue startup. Compaction is
+    best-effort — a failure here must not block service. A failure
+    after step 5 leaves the index marked dirty, so the next start
+    checks it.
+11. Open the database and proceed with normal startup.
 
 The compaction window is single-process: server is not yet
 listening, no clients are connected. No write transactions can be
@@ -50,17 +81,20 @@ in flight. Read-only is sufficient for the source database.
 The index is one bbolt file, `~/.ark/index.db`, holding both
 microfts2's and ark's records, so there is one database to compact.
 
-The estimate is a lower bound. It counts free pages only, while a
-copy also repacks leaves that writes have split to half full, so
-the real saving can exceed it. Logging both numbers whenever a copy
-runs is how the estimate is checked against what it predicts.
+The estimate is close to what packing and truncating reclaims, a
+little above it: the free pages left inside the packed region stay in
+the file (8,461 pages, about 33 MB, on the 2026-11-04 probe). A copy
+also repacks leaves that writes have split to half full, so it can
+reclaim slightly more. Logging the estimate beside the result is how
+it is checked.
 
 ## Why startup, not on-demand
 
-Compaction is non-trivial — it copies every live page. Doing it
-mid-session would require quiescing writes and is not worth the
-complexity. Startup is the natural moment: the user has already
-chosen to restart, and the savings check keeps the cost to the
+Compaction rewrites every live record. Doing it mid-session would
+require quiescing writes, and any open read transaction would pin
+the pages packing frees, so it would pack nothing. Startup is the
+natural moment: the user has already chosen to restart, nothing
+else has the file open, and the savings check keeps the cost to the
 startups where it buys something.
 
 ## Reporting
@@ -69,14 +103,22 @@ Log lines, before the normal `serving on …` line. A skipped copy
 names the numbers that decided it:
 
 ```
-compact: 98.0 MB free of 1.6 GB (6.1%), under the 15% threshold; skipping
+compact: 48.0 MB free of 1.3 GB (3.6%), under the 5% threshold; skipping
 ```
 
-A copy that ran reports the estimate beside the result:
+A compaction that ran reports the estimate, the packing, and the
+result:
 
 ```
-compact: 412.0 MB free of 1.9 GB (21.2%); compacting
-compacting ark: 1.9 GB → 1.5 GB (estimated 21.2%, actual 23.4%)
+compact: 214.6 MB free of 1.3 GB (16.0%); packing
+compact: 2 passes, highest live page 311321 → 277688
+compacting ark: 1.3 GB → 1.1 GB (estimated 16.0%, actual 15.4%)
+```
+
+A fallback names its reason before the copy's lines:
+
+```
+compact: bbolt v1.5.1, not v1.5.0: copying instead of packing
 ```
 
 ## `auto_compact` in ark.toml

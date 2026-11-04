@@ -1776,6 +1776,8 @@ Bigrams removed from microfts2 (2026-03-22). Typo tolerance now via SearchFuzzy.
 - **R2482:** (inferred) microfts2 needs a RecordCounts method returning counts per prefix byte
 - **R1130:** A total summary line shows aggregate record count, key bytes, value bytes, and proportion of the database file size
 - **R3078:** The CLI's package-level `arkLabels` map is the status-db allowlist realizing R2479: one label per shown ark record class. `buildRecordCounts` iterates `arkLabels`, so a record class absent from it is silently omitted from `ark status -db`. The map covers `HC` (hot-correlations), `RC` (recall-candidate), `RD` (recall-discussed), `RF` (recall-freshness), and `RJ` (recall-judgment) alongside the pre-existing classes, extending R2162's per-class precedent (ED) to the full inventory; `S` is deliberately excluded (no status display).
+- **R3816:** `ark status --db` reports the database handle's bbolt counters after the totals: open read transactions, read transactions started, free pages (with their bytes), pending pages, and freelist memory, from bbolt's `Stats()`
+- **R3817:** The bbolt section says whose handle it describes: the server's when the CLI reaches a running server, or the CLI's own freshly opened handle when it opens the index itself
 
 ## Feature: Search Profiling
 **Source:** specs/search-profiling.md
@@ -3665,16 +3667,22 @@ implementation, not a separate format break.
 
 - **R2085:** `ark serve` accepts a `-compact` flag. When absent, startup is unchanged.
 - **~~R2086:~~** (Retired T157 — see R2981) When `-compact` is set, startup runs `mdb_env_copy2(MDB_CP_COMPACT)` against each LMDB environment under `~/.ark/` (microfts2 and ark) before the server begins handling requests.
-- **R2087:** Compaction copies into a sibling path (`<dbpath>.compact`); on success the original is replaced via atomic rename. On failure, the original is left in place, the partial copy is removed, and the error is logged.
+- **~~R2087:~~** (Retired T320 — see R3819) Compaction copies into a sibling path (`<dbpath>.compact`); on success the original is replaced via atomic rename. On failure, the original is left in place, the partial copy is removed, and the error is logged.
 - **R2088:** Compaction failure must not block service. Startup continues with the uncompacted database.
 - **R2089:** Compaction occurs while the file lock on `~/.ark/` is held and the server is not yet listening; no read-only or read-write transactions are in flight from clients.
 - **~~R2090:~~** (Retired T301 — see R3748) When the post-compaction size of an environment is within 5% of the original size, the rename is skipped and the message "already compact" is logged. (inferred — avoids unnecessary I/O on a fresh DB or one compacted recently.)
 - **R2091:** Compaction emits a stdout line per environment of the form `compacting <env>: <oldSize> → <newSize>` before the normal `serving on …` message.
 - **R3744:** Before copying, compaction opens the database read-only and estimates the saving as the free-page bytes its freelist reports, as a share of the file's size, without walking the file's pages.
-- **R3745:** When the estimated saving is under 15%, the copy is skipped and a log line names the free bytes, the file size, the estimated share, and the threshold.
-- **R3746:** When the estimated saving is 15% or more, a log line names the estimate before the copy starts, and the result line reports the old size, the new size, the estimated share, and the actual share.
-- **R3747:** The compaction copy commits in write transactions of at most 64 MB, so its peak memory does not track the database's size.
-- **R3748:** After a copy, the compacted file replaces the original whenever it is smaller.
+- **~~R3745:~~** (Retired T318 — see R3818) When the estimated saving is under 15%, the copy is skipped and a log line names the free bytes, the file size, the estimated share, and the threshold.
+- **~~R3746:~~** (Retired T319 — see R3823) When the estimated saving is 15% or more, a log line names the estimate before the copy starts, and the result line reports the old size, the new size, the estimated share, and the actual share.
+- **~~R3747:~~** (Retired T321 — see R3819) The compaction copy commits in write transactions of at most 64 MB, so its peak memory does not track the database's size.
+- **~~R3748:~~** (Retired T322 — see R3819) After a copy, the compacted file replaces the original whenever it is smaller.
+- **R3818:** When the estimated saving is under 5%, compaction is skipped and a log line names the free bytes, the file size, the estimated share, and the threshold
+- **R3819:** Compaction packs then truncates when the binary's bbolt is v1.5.0 (the version the hand-written meta edit was last checked against) and the meta page carries the expected magic, version and page size; otherwise it makes the full copy (a sibling file, transactions of at most 64 MB, renamed over the original when smaller) and logs why it fell back
+- **R3820:** Packing marks the index dirty, then rewrites every key of every top-level bucket with its own value in 2,000-key write transactions without per-commit syncs, repeating while a pass lowers the highest live page by at least 1% of the file's pages, at most 3 passes, then syncs
+- **R3821:** After packing, with the database closed, the current meta page (valid, larger transaction id) gets freelist = bbolt's not-persisted value and page count = highest live page + 1, with its checksum recomputed and the page synced
+- **R3822:** Then compaction opens the database read-write and commits one empty transaction, so both meta slots describe the shorter file, and only then truncates the file to the page count, syncs, and marks the index clean: truncation is the last step
+- **R3823:** A compaction that runs logs the estimate before it starts, then the passes and the highest live page before and after, and a result line with the old size, the new size, the estimated share and the actual share
 
 ## Feature: ark tag verify
 **Source:** specs/tag-verify.md

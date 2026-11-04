@@ -4665,6 +4665,20 @@ type RecordStats struct {
 type DBRecordCounts struct {
 	Microfts2 []RecordCount `json:"microfts2"`
 	Ark       []RecordCount `json:"ark"`
+	Bolt      *BoltStats    `json:"bolt,omitempty"` // R3816
+}
+
+// BoltStats is the database handle's bbolt counters, for seeing a pinned-page
+// pattern from outside: a read transaction that stays open makes the pages
+// later writes free pending, so those writes take new pages instead. R3816
+type BoltStats struct {
+	OpenReadTxns    int  `json:"openReadTxns"`    // read transactions open now
+	ReadTxnsStarted int  `json:"readTxnsStarted"` // since the handle opened
+	FreePages       int  `json:"freePages"`       // reusable by the next write
+	FreeBytes       int  `json:"freeBytes"`       // bytes in those pages
+	PendingPages    int  `json:"pendingPages"`    // freed, held back by an older reader
+	FreelistBytes   int  `json:"freelistBytes"`   // the freelist's own memory
+	Served          bool `json:"served"`          // R3817: the server's handle, not this process's
 }
 
 // StatusInfo holds database status counts and LMDB map usage.
@@ -4796,6 +4810,16 @@ func (db *DB) StatusDB() (*DBRecordCounts, error) {
 	}
 	result.Ark = buildRecordCounts(arkCounts, arkLabels)
 
+	// R3816: the handle's own counters; the view shares the bbolt handle.
+	st := db.fts.DB().Stats()
+	result.Bolt = &BoltStats{
+		OpenReadTxns:    st.OpenTxN,
+		ReadTxnsStarted: st.TxN,
+		FreePages:       st.FreePageN,
+		FreeBytes:       st.FreeAlloc,
+		PendingPages:    st.PendingPageN,
+		FreelistBytes:   st.FreelistInuse,
+	}
 	return result, nil
 }
 

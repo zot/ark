@@ -1846,6 +1846,9 @@ func (o *statusOp) run() (any, error) {
 			if err != nil {
 				return statusResult{}, err
 			}
+			if dbCounts.Bolt != nil {
+				dbCounts.Bolt.Served = true // R3817: the view shares the server's handle
+			}
 		}
 		return statusResult{status, dbCounts}, nil
 	})
