@@ -34,7 +34,7 @@ RefreshStale                  Workers (N=NumCPU)              ChanSvc (writeCh)
     |-- close(writeCh) -----------|----------------------------->|
     |-- wait for ChanSvc ---------|----------------------------->|
     |                              |                              |
-    |<- missing files, errors      |                              |
+    |<- all file statuses, errors  |                              |
 ```
 
 ## Notes
@@ -43,4 +43,5 @@ RefreshStale                  Workers (N=NumCPU)              ChanSvc (writeCh)
 - Workers send `func()` closures to `writeCh`
 - ChanSvc drains `writeCh` sequentially — index single-writer satisfied
 - Worker errors are collected via error channel, not panics
-- Missing files bypass workers entirely (collected in initial scan)
+- Missing files bypass workers entirely; RefreshStale returns every status and
+  Refresh removes the missing ones in bounded batches (R3803)

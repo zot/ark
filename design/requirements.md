@@ -83,7 +83,7 @@
 
 - **R43:** Refresh re-indexes stale files using microfts2 staleness detection (modtime + content hash)
 - **~~R44:~~** (Retired T24 — no replacement) For each stale file: re-add to microfts2, remove old vectors from microvec, add new vectors
-- **R45:** Missing files are not auto-deleted — added to ark's missing files list for review
+- **~~R45:~~** (Retired T310 — see R3803) Missing files are not auto-deleted — added to ark's missing files list for review
 - **R3568:** `ark refresh --force PATTERN...` re-chunks every indexed file the patterns match, stale or not, in place: each is dispatched as its own forced file scan, chunked off the DB actor and stored on it (R3419, R3433), so the server stays responsive and the command answers at once with how many files it queued. A forced scan never takes the append path and never skips an unchanged file (R2864, R3423), since both would leave the chunks the old chunker rules made; a file missing from disk is not removed (R45). Unchanged chunk text keeps its chunk id (microfts2 R673), so its embedding and every record pointing at it survive; chunks the current rules no longer produce are orphaned and cleaned up, and new chunks are embedded.
 - **R3569:** `--force` requires at least one pattern; without one the command refuses and says why, since forcing the whole index is rarely meant. `/**` forces the whole index deliberately.
 
@@ -140,8 +140,8 @@
 - **R80:** `ark status` shows counts: files, stale, missing, unresolved, index built, server running
 - **R81:** `ark files [<pattern>...]` lists indexed files; if patterns given, only matching files
 - **R82:** `ark stale [<pattern>...]` lists files needing re-indexing; if patterns given, only matching
-- **R83:** `ark missing [<pattern>...]` lists missing files; if patterns given, only matching
-- **R84:** `ark dismiss` removes missing files from list and both engines; accepts paths or glob patterns
+- **~~R83:~~** (Retired T311 — no replacement) `ark missing [<pattern>...]` lists missing files; if patterns given, only matching
+- **~~R84:~~** (Retired T312 — no replacement) `ark dismiss` removes missing files from list and both engines; accepts paths or glob patterns
 - **R85:** `ark config` shows current source configuration
 - **R86:** `ark unresolved` lists files not matching any include or exclude pattern
 - **R87:** `ark resolve` dismisses unresolved files by glob pattern (removes from list, no permanent rule)
@@ -158,8 +158,8 @@
 - **R95:** `GET /status` — database status (counts)
 - **R96:** `GET /files` — list indexed files
 - **R97:** `GET /stale` — list stale files
-- **R98:** `GET /missing` — missing files list
-- **R99:** `POST /dismiss` — dismiss missing files
+- **~~R98:~~** (Retired T313 — no replacement) `GET /missing` — missing files list
+- **~~R99:~~** (Retired T317 — no replacement) `POST /dismiss` — dismiss missing files
 - **R100:** `GET /config` — current source configuration
 - **R101:** `GET /unresolved` — unresolved files list
 - **R102:** `POST /resolve` — dismiss unresolved files by pattern
@@ -167,7 +167,7 @@
 ### Ark Bucket
 
 - **~~R103:~~** (Retired T154 — see R2975) LMDB subdatabase named `ark`
-- **R104:** `M` prefix + fileid (8 bytes) → JSON missing file record (path, lastSeen timestamp)
+- **~~R104:~~** (Retired T316 — no replacement) `M` prefix + fileid (8 bytes) → JSON missing file record (path, lastSeen timestamp)
 - **R105:** `U` prefix + path bytes → JSON unresolved file record (path, firstSeen timestamp, dir)
 - **R106:** Unresolved files that no longer exist on disk are removed silently during scans
 - **~~R107:~~** (Retired T221 — see R1571) `I` key → JSON ark-level settings (sourceConfig, dotfiles boolean)
@@ -1473,8 +1473,8 @@ Bigrams removed from microfts2 (2026-03-22). Typo tolerance now via SearchFuzzy.
 - **R840:** Classification checks global and per-source include/exclude patterns plus .gitignore/.arkignore patterns
 - **R841:** Entries are sorted: directories first, then alphabetically by name
 - **R842:** Directory entries include hasIgnoreFile (boolean) — true when .gitignore or .arkignore exists in that directory
-- **R843:** Missing files (in index but not on disk) at the listed directory level are included with isMissing = true
-- **R844:** (inferred) Missing file detection uses the DB's existing missing list, not a separate scan
+- **~~R843:~~** (Retired T314 — no replacement) Missing files (in index but not on disk) at the listed directory level are included with isMissing = true
+- **~~R844:~~** (Retired T315 — no replacement) (inferred) Missing file detection uses the DB's existing missing list, not a separate scan
 
 ### Prototype wiring
 
@@ -2721,6 +2721,7 @@ Bigrams removed from microfts2 (2026-03-22). Typo tolerance now via SearchFuzzy.
 
 ## Feature: files-status
 **Source:** specs/files-status.md
+- **R3805:** `ark files --status` marks a file `M` when its status walk finds it missing from disk, from the same walk that marks `S`, not from stored records
 
 ### Filtering
 
@@ -3815,6 +3816,7 @@ implementation, not a separate format break.
 - **R2140:** A file whose claiming source has been removed from configuration is also swept — no source claims it, so it cannot be classified `Included`.
 - **R2141:** Sweep removal goes through the same removal path as `ark remove`, so all derived state — chunks (via microfts2 refcounting), tag values, and ext routings — is dropped consistently. Sweep does not bypass that path.
 - **R2142:** Sweep runs every Reconcile cycle, not only the post-mutation ones. Startup, hand-edits to ark.toml caught by fsnotify, and any other entry into Reconcile produce the same result.
+- **R3806:** The reconcile sweep removes the files it drops in bounded batches through `Indexer.RemoveFiles`, not one transaction per file
 
 ## Feature: default vs per-source patterns (replace semantics)
 **Source:** specs/main.md
@@ -5621,4 +5623,29 @@ reason.
 - **R3730:** Every error-file write is read back: the file is parsed again after the edit and the edit must be present as intended
 - **R3731:** The server parses every error file on first use and keeps them as a write-through cache for its lifetime, owned by the DB actor; edits go to the cache and the changed files are written to disk off the actor
 - **R3732:** When indexing sees an error file change, the server re-reads it into the cache unless its content equals what the server last wrote to that file
+
+
+## Feature: File removal
+**Source:** specs/indexing.md
+- **R3801:** Removing a file deletes everything ark keeps for it (orphaned chunks' records, its encoding and centroid, its tag definitions, its page contents) inside microfts2's write transaction, so the removal is whole or not at all
+- **R3802:** `Indexer.RemoveFiles(paths)` removes a batch of files through microfts2's `RemoveFiles`: one transaction, every file's ark records deleted inside it, and the tag definitions of all the batch's files dropped in one scan; a path not indexed is skipped
+- **R3803:** Reconcile and `ark refresh` remove every indexed file found missing from disk, through `Indexer.RemoveFiles` in bounded batches; reconcile's batches go through the write actor, `ark refresh`'s run in its own call
+- **R3804:** A directory source every one of whose indexed files is missing is held: reconcile and `ark refresh` remove none of its files and log the source. A file under no directory source is removed when missing
+
+
+## Feature: Disabled sources
+**Source:** specs/source-monitoring.md
+- **R3807:** A `[[source]]` entry with `disabled = true` is kept in ark.toml but moved out of the active source list at load (`Config.DisabledSources`), so nothing scans, watches, reconciles or classifies under it, and the sweep drops its indexed files; both config writers (`SaveConfig` and the I-record `WriteConfig`) write it back
+- **R3808:** `ark config disable-source DIR` sets `disabled` and `enable-source DIR` clears it, through the server when one runs; neither applies to a glob source or a source a glob manages
+- **R3809:** Adding a directory that is a disabled source is refused with a message to enable it; removing a disabled source works; editing a disabled source's patterns is refused naming it disabled
+- **R3810:** `ark sources` lists disabled sources with the active ones, each marked `disabled`, whether it reads the server's config or ark.toml
+- **R3815:** Config tracking compares and counts every configured source, disabled ones included, so disabling every source is not taken for the all-sources-gone catastrophe and does not stop `ark serve` starting
+
+
+## Feature: Emptied source at startup
+**Source:** specs/source-monitoring.md
+- **R3811:** At startup, after the index opens and the config diff applies and before any reconcile, `ark serve` (not a rebuild) finds each active directory source that has indexed files of which none exists on disk, statting a source's files only until one exists
+- **R3812:** For each emptied source, when a dialog can be shown, `ark serve` asks: disable, remove, or quit; disable or remove edits and saves ark.toml through the DB actor and startup continues; quit stops startup
+- **R3813:** When no dialog can be shown, or the user quits, `ark serve` exits with an error naming each emptied source, its indexed-file count, and the fix (mount it, or `ark config disable-source` / `remove-source`)
+- **R3814:** The dialog is a Windows `MessageBox` (Yes/No/Cancel = disable/remove/quit) when the process's window station is visible, or on Linux `zenity` or else `kdialog` with labeled buttons when `DISPLAY` or `WAYLAND_DISPLAY` is set and `SSH_CONNECTION` is not; elsewhere there is none
 

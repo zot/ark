@@ -33,6 +33,15 @@ does not.
       Behavioural, not merely unproven.
 - [ ] **Item 8 — a test harness that builds a whole `*DB`.** **OPEN (#121.)**
       Three gaps now want it — O199, O203, O210 — where two did before.
+- [x] ~~**Item 9 — a file deleted or moved while the server watches stays indexed.**~~ **LANDED (2026-11-04 — `#211`.)**
+      Closed as **not reproduced**: no live case, and the rig's shapes are all
+      removed on current code. See Item 9.
+- [x] ~~**Item 10 — reconcile removes vanished files; an emptied source refuses startup.**~~ **LANDED (2026-11-04 — `#212`.)**
+      `/mini-spec`. Retires R45. See Item 10.
+- [ ] **Item 11 — the embedder re-queues an unreadable chunk on every start.**
+      **OPEN (not queued.)** See Item 11.
+- [ ] **Item 12 — the app drops its missing-file UI.** **OPEN (#214.)**
+      `/ui-fast`. See Item 12.
 - **O196 — the watch-loop filter's two escaping transitions.** Accepted residue,
   deliberately not built: one repair covers both, judged more machinery than two
   exotic transitions justify.
@@ -546,6 +555,160 @@ down, and is the original split as written.
   set's distinct fileids.
 - **Item 8.** It is also what would have caught the `ScanAsync` divergence
   below, which is the strongest argument for building it.
+- **Item 9.** Found 2026-11-04 while closing storage Item 13. A delete seen by
+  the watcher is meant to remove the file from the index (the file scan's
+  "deleted on disk: remove if known" branch in `db.go`); only reconcile and
+  `ark refresh` keep a vanished file as missing (R45). Yet mini-spec's
+  `carves/trajectory-tool.md` and `carves/traceability.md`, moved into
+  `carves/done/` on 2026-10-30 at about 18:31 while the server was up and
+  watching that directory (it logged an editor lock file in `carves/done/` at
+  18:31:52, and throttle flushes ran through 18:32), still had their index
+  entries at the next morning's reconcile, which listed them missing.
+  minispec's `.staging-*/DONE.md` copies, created and renamed away within
+  seconds while the server runs, are on the missing list too. Ruled out by
+  reading: `classifyEvent` does not route a vanished path to the link table,
+  since `IsIndexable` is pattern-only. Not evidence either way: the log, which
+  names only the first event of a throttle window. Next: a rig (short `HOME`,
+  one source, `ark serve`), index a file, `mv` it into a subdirectory, and read
+  `ark files` and `ark missing` after the throttle settles.
+
+  Measured 2026-11-04 with that rig (`.scratch/watch-delete-rig.sh`, private):
+  a plain delete, a move into an existing directory, a move into a new one,
+  and minispec's staged rename, all in one burst, were **all removed** by the
+  watcher, and reconcile after a restart listed nothing missing. So the simple
+  shapes work, and the dev box's case needs something the rig lacks. Not the
+  cause, by the log: no `watch: error` or overflow line has ever been logged.
+  Candidates left: event load (that day's log is dominated by JSONL churn), or
+  something particular to that source's config.
+
+  **The premise was wrong** (measured the same day). The two carves did not
+  move on 2026-10-30: mini-spec's git history has `trajectory-tool.md` moving
+  to `carves/done/` on 2026-09-14 (`d504272`) and `traceability.md` on
+  2026-10-03. The Oct 30 log lines were Bill editing the already-moved files
+  in Emacs (lock files, then a re-index under a new file ID). Both moves predate
+  ark's log, which starts 2026-10-13, and the code of the day. Of all 29 files
+  on the missing list, none has any watcher event in the log: 26 never appear,
+  and 3 appear only as startup embed re-queues, already missing when the log
+  began. The log cannot say whether a server was watching at those moments,
+  since an event inside a throttle window leaves no line either. So there is
+  no live case, and on current code the rig's four shapes are all removed.
+- **Item 10.** DECIDED (Bill, 2026-11-04): a file found gone at reconcile is
+  removed from the index, not added to the missing list. Missing entries kept
+  from run to run were meant to defer the bookkeeping to startup or shutdown,
+  and the watcher was not doing it at all (Item 9). R45 is retired; this
+  supersedes "Missing files are not auto-deleted" in `specs/indexing.md`. Left
+  for the design pass: the fate of `ark missing`, `ark dismiss` and the `M`
+  records once nothing writes one, and clearing the existing entries (29 on
+  the dev box that day).
+
+  ~~DECIDED (Bill, 2026-11-04): an unavailable source is held, not emptied, and
+  the user is notified.~~ **Superseded the same day by the startup refusal
+  below; kept for the reasoning about what "unavailable" means, which still
+  holds.** Ark cannot tell a drive someone forgot to mount from one
+  unmounted for good, and the user already has the way to say "for good":
+  removing the source from `ark.toml`. "Unavailable" is a source that yields
+  no files while the index holds files for it, not only a missing root: on
+  Linux an unmounted mount point is usually still there as an empty directory,
+  and a root-absent test would pass and let reconcile delete every file. The
+  check is once per source at the start of a reconcile; an unavailable
+  source's files are skipped outright (no stat, no write) and a
+  `source_unavailable` condition is recorded, re-derived each pass as in
+  `specs/config-tracking.md`, so it clears when the source returns. The check
+  serves as the negative cache neither microfts2 nor ark has (measured
+  2026-11-04: `classifyFile` stats every indexed file on every pass, and ark
+  writes each missing file's `M` record in its own transaction, every
+  reconcile), and one stat of the root bounds what a hung network mount can
+  cost. Cost accepted: a source whose files were all deleted on purpose is
+  held too, until its source is removed.
+
+  DECIDED (Bill, 2026-11-04): `ark missing`, `ark dismiss` and the `M` record
+  class are deleted outright, not kept as a computed listing; nothing writes an
+  `M` record once reconcile removes vanished files, and a vestigial command
+  only confuses. Existing `M` records are cleared by the one-off migration
+  program of storage Item 14. Removing them touches `specs/cli-commands.md`,
+  `specs/record-formats.md` and `ark status -db`'s labels.
+
+  DECIDED (Bill, 2026-11-04): Item 10 stays one queue item (#212), worked in
+  four passes that land in order: (1) a batched multi-file remove in
+  microfts2, with ark's `RemoveTagDefs` and `RemovePageContents` moved inside
+  its transaction; (2) reconcile removes vanished files in bounded batches,
+  R45 retired, the `M` surface deleted, a source that empties mid-run skipped
+  and logged; (3) the `disabled` property and `ark config disable-source` /
+  `enable-source`; (4) the startup refusal and its native dialog, the only
+  pass that needs the Windows VM.
+
+  DECIDED (Bill, 2026-11-04): reconcile's removals are batched, not one file
+  at a time. Today each removal opens several envelopes of its own: the
+  `CheckFile` read, microfts2's `RemoveFileWithCallback` write, and the
+  store's `RemoveTagDefs` and `RemovePageContents` writes; and the `M` writes
+  this item retires took one transaction per file. Removing a whole moved
+  directory that way is a Duck Flap on the DB actor. So vanished files are
+  removed in bounded batches, each one write transaction covering microfts2's
+  records and ark's together (they share one bbolt file). Bounded rather than
+  one transaction for everything, because a transaction holds all its dirty
+  pages until commit, and the Deck runs near its memory limit. microfts2
+  needs an exported multi-file remove for this: its `removeFileInTxn` already
+  takes the caller's transaction, so the work is the entry point, not the
+  removal. The watcher's per-path removals (Item 9) are a separate question:
+  they arrive one throttle window at a time and are already small.
+
+  ~~Open: the notification channel.~~ Moot under the startup refusal.
+
+  DECIDED (Bill, 2026-11-04, superseding the hold above): **if a source that
+  yields no files still has indexed data, the server refuses to start.** On a
+  desktop it pops up a confirm dialog offering quit, disable the source, or
+  remove it; elsewhere it exits naming the commands that do the same. Sources
+  gain a `disabled` property in `ark.toml`. Why not hold: a held source keeps
+  its chunks and embeddings in every search, which slows everything, worst for
+  the large sources most likely to live on a separate drive; and this is a
+  corner case that should not grow app structure (no condition, no
+  notification channel, no UI display). The batching decision below stands:
+  files that vanish from a source that still has files are removed at
+  reconcile, in bounded batches.
+
+  DECIDED (Bill, 2026-11-04), all three as proposed:
+  - **What `disabled` does with the data.** Disabling drops the source's
+    indexed data and keeps only its `ark.toml` entry, so re-enabling is a full
+    re-index. The entry is what `disabled` exists to keep: a user may have
+    spent real effort customizing a source (its include and exclude patterns,
+    its chunkers), and removing the source would throw that away. Keeping the
+    data would keep the weight the refusal exists to shed.
+  - **A source that empties while the server runs** (a drive unplugged
+    mid-session), where startup cannot refuse: periodic reconcile skips that
+    source and logs it, leaving its data until the next start, where the
+    refusal fires.
+  - **The dialog.** The browser UI is not up when the server refuses, so it is
+    native: on Windows ~~a three-button task dialog through `comctl32` (no CGO)~~
+    a `MessageBox` with Yes/No/Cancel whose text names them disable / remove /
+    quit (DECIDED, Bill, 2026-11-04, superseding the task dialog: a task dialog
+    needs Common Controls v6 and so an application manifest, which ark.exe does
+    not carry, and adding one is build machinery for a corner case);
+    on Linux `zenity` or `kdialog` when present, else the CLI refusal.
+    `ark config remove-source` exists; disabling needs a new verb (and its
+    inverse to re-enable).
+  LANDED (2026-11-04, #212). The decisions above now live in the specs: batched,
+  whole removal and removal at reconcile in `specs/indexing.md` ("Remove Files"
+  and the paragraphs after the append rule); disabled sources and the startup
+  refusal in `specs/source-monitoring.md`; the `disabled` key in
+  `specs/config.md`; the verbs in `specs/cli-commands.md`; the `M` record's
+  retirement in `specs/record-formats.md`; microfts2's `RemoveFiles` in its
+  `specs/indexing.md`. Requirements R3801-R3815 (ark) and R754-R758
+  (microfts2).
+
+- **Item 11.** Every server start queues embedding for one chunk of each
+  missing carve file above ("1 new"), and the same chunk comes back the next
+  start: it is read through the missing file, so it never completes. The same
+  first-file read as O252 in `connections.go`, on the embedder's path. Item 10
+  removes these instances, but a chunk can still be shared with a file deleted
+  mid-run, so the read should go through any of the chunk's files.
+- **Item 12.** Item 10 removed the missing list, and the ark app still shows
+  what it used to read from it (gap O253, 2026-11-04). `apps/ark/app.lua`
+  defaults `isMissing = false` on source-tree nodes, and the
+  `Ark.Node.list-item.html` viewdef binds `ui-class-missing`, though the
+  server no longer sends the field. The Searching header's status text parses
+  a `missing:` line that `ark status` no longer prints, so its 👻 count reads 0
+  forever. Remove both. A Frictionless pass, kept apart from Item 10's
+  mini-spec work (Bill, 2026-11-04).
 - **O196.** The watch-loop filter is filesystem-only because the table is
   actor-owned, so a link replaced in place by a non-indexable regular file, and
   a path cached as ignored before it became a link, both escape it.

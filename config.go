@@ -55,8 +55,12 @@ type Config struct {
 	DefaultExclude  []string          `toml:"default_exclude"`
 	Strategies      map[string]string `toml:"strategies,omitempty"`
 	Sources         []Source          `toml:"source"`
-	Chunkers        []ChunkerConfig   `toml:"chunker"`
-	SessionTTL      string            `toml:"session_ttl,omitempty"` // R646: duration string, default "30s"
+	// DisabledSources holds the `disabled = true` entries, moved out of
+	// Sources at load so every reader of Sources sees only active ones; both
+	// writers put them back (allSources). R3807
+	DisabledSources []Source        `toml:"-"`
+	Chunkers        []ChunkerConfig `toml:"chunker"`
+	SessionTTL      string          `toml:"session_ttl,omitempty"` // R646: duration string, default "30s"
 	// R938, R3581-R3583: nil = key absent (built-in default), pointer to an
 	// empty slice = explicit []. Read through SearchExcludes / SystemExcludes.
 	SearchExclude *[]string       `toml:"search_exclude,omitempty"` // the noise filter
@@ -726,6 +730,7 @@ type Source struct {
 	Include    PatternSpec       `toml:"include,omitempty"`
 	Exclude    PatternSpec       `toml:"exclude,omitempty"`
 	FromGlob   string            `toml:"from_glob,omitempty"`
+	Disabled   bool              `toml:"disabled,omitempty"` // R3807: entry kept, source off
 	// ExtMirror, when set, redirects this source's @ext mirror tree from
 	// ~/.ark/external/<slug>/ into <Dir>/<ExtMirror>/ so routings travel
 	// with the source. Relative to Dir. R3171
@@ -883,8 +888,93 @@ func LoadConfig(path string) (*Config, error) {
 		cfg.Sources[i].Exclude.Replace = ExpandTildeSlice(cfg.Sources[i].Exclude.Replace)
 		cfg.Sources[i].Exclude.Add = ExpandTildeSlice(cfg.Sources[i].Exclude.Add)
 	}
+	cfg.splitDisabledSources() // R3807
 	cfg.EnsureDefaultScheduleTags()
 	return &cfg, nil
+}
+
+// splitDisabledSources moves every disabled entry from Sources to
+// DisabledSources, so nothing that reads Sources (scan, watch, reconcile,
+// classification) sees it.
+// CRC: crc-Config.md | R3807
+func (c *Config) splitDisabledSources() {
+	active := c.Sources[:0:0]
+	for _, src := range c.Sources {
+		if src.Disabled {
+			c.DisabledSources = append(c.DisabledSources, src)
+		} else {
+			active = append(active, src)
+		}
+	}
+	c.Sources = active
+}
+
+// allSources is every configured entry, active then disabled: what the two
+// config writers write. R3807
+func (c *Config) allSources() []Source {
+	if len(c.DisabledSources) == 0 {
+		return c.Sources
+	}
+	all := make([]Source, 0, len(c.Sources)+len(c.DisabledSources))
+	return append(append(all, c.Sources...), c.DisabledSources...)
+}
+
+// disabledIndex returns the position of dir in DisabledSources, or -1.
+func (c *Config) disabledIndex(dir string) int {
+	for i := range c.DisabledSources {
+		if c.DisabledSources[i].Dir == dir {
+			return i
+		}
+	}
+	return -1
+}
+
+// DisableSource switches a source off and keeps its entry: it moves to
+// DisabledSources with Disabled set, and the next reconcile sweeps its files.
+// Refused for the hardcoded ark source, a glob, or a glob-managed source.
+// CRC: crc-Config.md | R3808
+func (c *Config) DisableSource(dir string) error {
+	dir = ExpandTilde(dir)
+	if c.dbPath != "" && dir == c.dbPath {
+		return fmt.Errorf("cannot disable %s — hardcoded source", dir)
+	}
+	if IsGlob(dir) {
+		return fmt.Errorf("cannot disable glob source %q — change the glob instead", dir)
+	}
+	if c.disabledIndex(dir) >= 0 {
+		return fmt.Errorf("source %q is already disabled", dir)
+	}
+	for i, src := range c.Sources {
+		if src.Dir != dir {
+			continue
+		}
+		if src.FromGlob != "" {
+			return fmt.Errorf("source %q is managed by glob %q — change the glob instead", dir, src.FromGlob)
+		}
+		src.Disabled = true
+		c.Sources = append(c.Sources[:i:i], c.Sources[i+1:]...)
+		c.DisabledSources = append(c.DisabledSources, src)
+		c.validate()
+		return nil
+	}
+	return fmt.Errorf("source %q not found", dir)
+}
+
+// EnableSource switches a disabled source back on; the next reconcile
+// re-indexes it.
+// CRC: crc-Config.md | R3808
+func (c *Config) EnableSource(dir string) error {
+	dir = ExpandTilde(dir)
+	i := c.disabledIndex(dir)
+	if i < 0 {
+		return fmt.Errorf("source %q is not disabled", dir)
+	}
+	src := c.DisabledSources[i]
+	src.Disabled = false
+	c.DisabledSources = append(c.DisabledSources[:i:i], c.DisabledSources[i+1:]...)
+	c.Sources = append(c.Sources, src)
+	c.validate()
+	return nil
 }
 
 // EnsureDefaultScheduleTags injects synthetic [schedule.tag.X] blocks
@@ -1406,7 +1496,9 @@ func expandTildeList(p *[]string) *[]string {
 func (c *Config) SaveConfig(path string) error {
 	var buf bytes.Buffer
 	enc := toml.NewEncoder(&buf)
-	if err := enc.Encode(c); err != nil {
+	out := *c
+	out.Sources = c.allSources() // R3807: the disabled entries go back in
+	if err := enc.Encode(&out); err != nil {
 		return fmt.Errorf("encode config: %w", err)
 	}
 	return os.WriteFile(path, buf.Bytes(), 0644)
@@ -1423,6 +1515,9 @@ func IsGlob(dir string) bool {
 // CRC: crc-Config.md | R148, R195, R201
 func (c *Config) AddSource(dir string) error {
 	dir = ExpandTilde(dir)
+	if c.disabledIndex(dir) >= 0 { // R3809
+		return fmt.Errorf("source %q is configured but disabled — enable it with `ark config enable-source`", dir)
+	}
 	for _, src := range c.Sources {
 		if src.Dir == dir {
 			return fmt.Errorf("source %q already configured", dir)
@@ -1453,6 +1548,10 @@ func (c *Config) RemoveSource(dir string) error {
 	dir = ExpandTilde(dir)
 	if c.dbPath != "" && dir == c.dbPath {
 		return fmt.Errorf("cannot remove %s — hardcoded source", dir)
+	}
+	if i := c.disabledIndex(dir); i >= 0 { // R3809: a disabled source can go too
+		c.DisabledSources = append(c.DisabledSources[:i:i], c.DisabledSources[i+1:]...)
+		return nil
 	}
 	// Check if this concrete source is managed by a glob (via from_glob field)
 	if !IsGlob(dir) {
@@ -2054,6 +2153,9 @@ func (c *Config) findSource(dir string) (*Source, error) {
 		if c.Sources[i].Dir == dir {
 			return &c.Sources[i], nil
 		}
+	}
+	if c.disabledIndex(dir) >= 0 { // R3809
+		return nil, fmt.Errorf("source %q is disabled — enable it first", dir)
 	}
 	return nil, fmt.Errorf("source %q not found", dir)
 }

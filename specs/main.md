@@ -28,8 +28,7 @@ layer over microfts2 (trigram) and the Librarian/EC embedding pipeline
 ## Shared Index
 
 Ark opens microfts2 first (which creates the index), then
-opens its own named bucket for metadata (missing files list,
-etc.), tags, and chunk embeddings (EC records). The Store and the
+opens its own named bucket for metadata, tags, and chunk embeddings (EC records). The Store and the
 Librarian share that index. The ark bucket holds its records
 alongside microfts2's — no separate vector bucket (R1911).
 
@@ -597,7 +596,7 @@ module path, not `ark`); a plain `go build` leaves it as `dev`.
   Start the server.
 - `ark status [--dir <path>]`
   Show counts: files, stale, missing, unresolved. Index built.
-  Server running or not. The stale/missing/unresolved counts are as-of
+  Server running or not. The stale/unresolved counts are as-of
   the last reconcile (status never re-walks the corpus) — see
   specs/status-enhanced.md.
 - `ark files [--dir <path>] [--status] [<pattern>...]`
@@ -606,11 +605,6 @@ module path, not `ark`); a plain `go build` leaves it as `dev`.
   `G` (good — not missing, not stale), `S` (stale), `M` (missing).
 - `ark stale [--dir <path>] [<pattern>...]`
   List files that need re-indexing. If patterns given, only list matching.
-- `ark missing [--dir <path>] [<pattern>...]`
-  List files no longer at their indexed path. If patterns given, only list matching.
-- `ark dismiss [--dir <path>] <file-or-pattern>...`
-  Remove missing files from the missing list (and from both engines).
-  Accepts paths or glob patterns.
 - `ark config [--dir <path>]`
   Show current source configuration.
 - `ark config add-source [--dir <path>] <dir>`
@@ -670,8 +664,6 @@ Mirrors the CLI. JSON request/response.
 - `GET /status` — database status (counts)
 - `GET /files` — list indexed files
 - `GET /stale` — list stale files
-- `GET /missing` — missing files list
-- `POST /dismiss` — dismiss missing files
 - `GET /config` — current source configuration
 - `GET /unresolved` — unresolved files list
 - `POST /resolve` — dismiss unresolved files by pattern

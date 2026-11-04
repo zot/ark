@@ -75,9 +75,7 @@ func flatCommands() []*ucli.Command {
 		},
 		{Name: "remove", Usage: "remove files from the index", ArgsUsage: "<path|pattern>...", Action: flatDelegate(cmdRemove)},
 		{Name: "resolve", Usage: "dismiss unresolved files by pattern", ArgsUsage: "<pattern>...", Action: flatDelegate(cmdResolve)},
-		{Name: "dismiss", Usage: "dismiss missing files", ArgsUsage: "<path|pattern>...", Action: flatDelegate(cmdDismiss)},
 		{Name: "stale", Usage: "list stale files", ArgsUsage: "[PATTERN...]", Action: flatDelegate(cmdStale)},
-		{Name: "missing", Usage: "list missing files", ArgsUsage: "[PATTERN...]", Action: flatDelegate(cmdMissing)},
 		// `unresolved` declares its flag on the node, not in the legacy
 		// FlagSet: flatDelegate passes only positionals, so a flag parsed
 		// inside the handler is never reached and urfave rejects it as

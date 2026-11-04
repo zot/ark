@@ -47,6 +47,18 @@ func configCommand() *ucli.Command {
 				Action:    configRemoveSourceAction,
 			},
 			{
+				Name:      "disable-source",
+				Usage:     "switch a source off, keeping its ark.toml entry; its indexed files are dropped",
+				ArgsUsage: "<dir>",
+				Action:    configDisableSourceAction,
+			},
+			{
+				Name:      "enable-source",
+				Usage:     "switch a disabled source back on; it is re-indexed",
+				ArgsUsage: "<dir>",
+				Action:    configEnableSourceAction,
+			},
+			{
 				Name:      "add-include",
 				Usage:     "add an include pattern (global, or per-source with --source)",
 				ArgsUsage: "<pattern>",
@@ -125,6 +137,7 @@ type listedSource struct {
 	Dir      string
 	FromGlob string
 	LogsFor  string
+	Disabled bool // R3810
 }
 
 // sourcesListAction is bare `ark sources`: the effective sources, read-only.
@@ -139,11 +152,11 @@ func sourcesListAction(_ context.Context, _ *ucli.Command) error {
 		if err != nil {
 			fatal(err)
 		}
-		var cfg struct{ Sources []listedSource }
+		var cfg struct{ Sources, DisabledSources []listedSource }
 		if err := json.Unmarshal(data, &cfg); err != nil {
 			fatal(fmt.Errorf("read the server's config: %w", err))
 		}
-		sources = cfg.Sources
+		sources = append(cfg.Sources, cfg.DisabledSources...) // R3810
 	} else {
 		cfg, err := ark.LoadConfig(filepath.Join(arkDir, "ark.toml"))
 		if err != nil {
@@ -151,8 +164,8 @@ func sourcesListAction(_ context.Context, _ *ucli.Command) error {
 		}
 		cfg.EnsureArkSource()
 		cfg.EnsureLuhmannSource()
-		for _, src := range cfg.Sources {
-			sources = append(sources, listedSource{Dir: src.Dir, FromGlob: src.FromGlob, LogsFor: src.LogsFor})
+		for _, src := range append(cfg.Sources, cfg.DisabledSources...) { // R3810
+			sources = append(sources, listedSource{Dir: src.Dir, FromGlob: src.FromGlob, LogsFor: src.LogsFor, Disabled: src.Disabled})
 		}
 	}
 	fmt.Print(formatSourceList(sources, func(dir string) bool {
@@ -174,6 +187,9 @@ func formatSourceList(sources []listedSource, exists func(string) bool) string {
 	}
 	for _, src := range sources {
 		var marks []string
+		if src.Disabled {
+			marks = append(marks, "disabled") // R3810
+		}
 		switch {
 		case ark.IsGlob(src.Dir):
 			marks = append(marks, "glob")
@@ -274,6 +290,29 @@ func configRemoveSourceAction(_ context.Context, c *ucli.Command) error {
 	mutateConfigCLI("/config/remove-source", map[string]string{"dir": dir},
 		func(cfg *ark.Config) error { return cfg.RemoveSource(dir) },
 		"removed source "+dir)
+	return nil
+}
+
+// configDisableSourceAction and configEnableSourceAction set and clear a
+// source's `disabled` flag, through the server when one runs.
+// CRC: crc-CLI.md | R3808
+func configDisableSourceAction(_ context.Context, c *ucli.Command) error {
+	return configToggleSource(c, "/config/disable-source", (*ark.Config).DisableSource, "disabled source ")
+}
+
+// CRC: crc-CLI.md | R3808
+func configEnableSourceAction(_ context.Context, c *ucli.Command) error {
+	return configToggleSource(c, "/config/enable-source", (*ark.Config).EnableSource, "enabled source ")
+}
+
+func configToggleSource(c *ucli.Command, route string, op func(*ark.Config, string) error, done string) error {
+	if c.Args().Len() < 1 {
+		fatal(fmt.Errorf("directory path required"))
+	}
+	dir := c.Args().First()
+	mutateConfigCLI(route, map[string]string{"dir": dir},
+		func(cfg *ark.Config) error { return op(cfg, dir) },
+		done+dir)
 	return nil
 }
 

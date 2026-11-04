@@ -1,18 +1,6 @@
 # Test Design: Store
 **Source:** crc-Store.md
 
-## Test: add and list missing
-**Purpose:** Missing file records round-trip through the index
-**Input:** AddMissing(fileid=42, path="/foo/bar.md", lastSeen=now)
-**Expected:** ListMissing returns record with matching fields
-**Refs:** crc-Store.md, R104
-
-## Test: remove missing
-**Purpose:** RemoveMissing deletes the record
-**Input:** AddMissing then RemoveMissing(fileid=42)
-**Expected:** ListMissing returns empty
-**Refs:** crc-Store.md, R104
-
 ## Test: add and list unresolved
 **Purpose:** Unresolved file records round-trip
 **Input:** AddUnresolved(path="/foo/mystery.dat", dir="/foo")
@@ -30,12 +18,6 @@
 **Input:** AddUnresolved for an existing file, CleanUnresolved
 **Expected:** ListUnresolved still contains the entry
 **Refs:** crc-Store.md, R106
-
-## Test: dismiss by pattern
-**Purpose:** DismissByPattern removes matching missing records
-**Input:** missing records for a.md, b.md, c.txt; dismiss pattern "*.md"
-**Expected:** a.md and b.md removed, c.txt remains
-**Refs:** crc-Store.md, R84
 
 ## Test: resolve by pattern
 **Purpose:** ResolveByPattern removes matching unresolved records

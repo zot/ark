@@ -137,6 +137,64 @@ type ServeOpts struct {
 	// so reads stay live during a rebuild despite bbolt's single-process
 	// file lock. See rebuild-read-serve.md.
 	Rebuild bool
+	// AskEmptied asks the user about a source whose indexed files are all
+	// gone from disk (R3812); nil when no dialog can be shown here, which
+	// makes Serve refuse to start instead (R3813).
+	AskEmptied func(EmptiedSource) EmptiedChoice
+}
+
+// EmptiedChoice is the user's answer about an emptied source. R3812
+type EmptiedChoice int
+
+const (
+	EmptiedQuit    EmptiedChoice = iota // stop: mount it and start again
+	EmptiedDisable                      // keep the entry, switch the source off
+	EmptiedRemove                       // drop the source from ark.toml
+)
+
+// resolveEmptied puts each emptied source to the user. Disable and remove edit
+// and save ark.toml on the DB actor, and startup continues (the next reconcile
+// sweeps the files). A quit, or no way to ask, returns an error naming every
+// source still undecided, its file count, and the fix.
+// CRC: crc-Server.md | R3812, R3813
+func resolveEmptied(db *DB, emptied []EmptiedSource, ask func(EmptiedSource) EmptiedChoice) error {
+	var left []EmptiedSource
+	for i, src := range emptied {
+		choice := EmptiedQuit
+		if ask != nil {
+			choice = ask(src)
+		}
+		var op func(*Config, string) error
+		switch choice {
+		case EmptiedDisable:
+			op = (*Config).DisableSource
+		case EmptiedRemove:
+			op = (*Config).RemoveSource
+		default:
+			left = append(left, emptied[i:]...)
+		}
+		if op == nil {
+			break
+		}
+		if err := SyncVoid(db, func(db *DB) error {
+			if err := db.MutateConfig(func(c *Config) error { return op(c, src.Dir) }); err != nil {
+				return err
+			}
+			return db.SaveConfig()
+		}); err != nil {
+			return fmt.Errorf("source %s: %w", src.Dir, err)
+		}
+	}
+	if len(left) == 0 {
+		return nil
+	}
+	var b strings.Builder
+	b.WriteString("ark will not start: these sources have files in the index but none on disk (an unmounted drive?):\n")
+	for _, src := range left {
+		fmt.Fprintf(&b, "  %s (%d indexed files)\n", src.Dir, src.Files)
+	}
+	b.WriteString("Mount it and start ark again, or run `ark config disable-source DIR` (keeps its settings) or `ark config remove-source DIR`, then start ark.")
+	return errors.New(b.String())
 }
 
 // ServerAlreadyRunning is returned when `ark serve` finds an existing server.
@@ -290,6 +348,21 @@ func Serve(dbPath string, opts ServeOpts) error {
 		c.EnsureLuhmannSource()
 		return nil
 	})
+
+	// R3811-R3813: a source whose indexed files are all gone (an unmounted
+	// drive) stops startup until the user disables or removes it, or mounts it.
+	if !opts.Rebuild {
+		emptied, err := db.EmptiedSources()
+		if err != nil {
+			log.Printf("emptied sources: %v", err)
+		} else if len(emptied) > 0 {
+			if err := resolveEmptied(db, emptied, opts.AskEmptied); err != nil {
+				listener.Close()
+				db.Close()
+				return err
+			}
+		}
+	}
 
 	// R2659, R2663: warn if [recall].discussed_ttl can't be parsed —
 	// we fall back to 24h either way, but the user should see typos.
@@ -517,9 +590,7 @@ func Serve(dbPath string, opts ServeOpts) error {
 	mux.HandleFunc("POST /files/status", srv.handleFilesStatus)
 	mux.HandleFunc("POST /files/expand", srv.handleFilesExpand) // R3378, R3379
 	mux.HandleFunc("GET /stale", srv.handleStale)               // R97
-	mux.HandleFunc("GET /missing", srv.handleMissing)           // R98
 	mux.HandleFunc("GET /ui/conflicts", srv.handleUIConflicts)  // R3524
-	mux.HandleFunc("POST /dismiss", srv.handleDismiss)          // R99
 	mux.HandleFunc("GET /config", srv.handleConfig)             // R100
 	mux.HandleFunc("GET /unresolved", srv.handleUnresolved)     // R101
 	mux.HandleFunc("POST /resolve", srv.handleResolve)          // R102
@@ -535,6 +606,8 @@ func Serve(dbPath string, opts ServeOpts) error {
 	mux.HandleFunc("POST /config/set-logs-for", srv.handleConfigSetLogsFor) // R3288, R3290
 	mux.HandleFunc("POST /config/add-source", srv.handleConfigAddSource)
 	mux.HandleFunc("POST /config/remove-source", srv.handleConfigRemoveSource)
+	mux.HandleFunc("POST /config/disable-source", srv.handleConfigDisableSource) // R3808
+	mux.HandleFunc("POST /config/enable-source", srv.handleConfigEnableSource)   // R3808
 	mux.HandleFunc("POST /config/add-include", srv.handleConfigAddInclude)
 	mux.HandleFunc("POST /config/add-exclude", srv.handleConfigAddExclude)
 	mux.HandleFunc("POST /config/remove-pattern", srv.handleConfigRemovePattern)
@@ -738,7 +811,6 @@ func (srv *Server) registerReadOnlyRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /files/status", srv.handleFilesStatus)
 	mux.HandleFunc("POST /files/expand", srv.handleFilesExpand)
 	mux.HandleFunc("GET /stale", srv.handleStale)
-	mux.HandleFunc("GET /missing", srv.handleMissing)
 	mux.HandleFunc("GET /unresolved", srv.handleUnresolved)
 	mux.HandleFunc("GET /config", srv.handleConfig)
 	mux.HandleFunc("GET /tags", srv.handleTags)
@@ -1371,10 +1443,6 @@ type refreshRequest struct {
 	Force    bool     `json:"force"` // R3568
 }
 
-type dismissRequest struct {
-	Patterns []string `json:"patterns"`
-}
-
 type resolveRequest struct {
 	Patterns []string `json:"patterns"`
 }
@@ -1977,15 +2045,15 @@ func (srv *Server) handleFilesStatus(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
-		staleList, _ := db.Stale()
-		missingList, _ := db.Missing()
+		// R3805: S and M from one walk; M is a file gone from disk now.
+		staleList, missingList, _ := db.StaleAndMissing()
 		staleSet := make(map[string]bool, len(staleList))
 		for _, s := range staleList {
 			staleSet[s] = true
 		}
 		missingSet := make(map[string]bool, len(missingList))
 		for _, m := range missingList {
-			missingSet[m.Path] = true
+			missingSet[m] = true
 		}
 
 		// Build tmp lookup
@@ -2136,17 +2204,6 @@ func (srv *Server) handleUIConflicts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, ViewdefConflicts(srv.db.Path()))
-}
-
-func (srv *Server) handleMissing(w http.ResponseWriter, r *http.Request) {
-	missing, err := Sync(srv.db, func(db *DB) ([]MissingRecord, error) {
-		return db.Missing()
-	})
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	writeJSON(w, missing)
 }
 
 // Discussed-tag store handlers (per-session recall dedup).
@@ -2416,21 +2473,6 @@ func (srv *Server) handleConnectionsClean(w http.ResponseWriter, r *http.Request
 		}
 	}
 	writeJSON(w, resp)
-}
-
-func (srv *Server) handleDismiss(w http.ResponseWriter, r *http.Request) {
-	var req dismissRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-	if err := SyncVoid(srv.db, func(db *DB) error {
-		return db.Dismiss(req.Patterns)
-	}); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	writeJSON(w, map[string]string{"status": "ok"})
 }
 
 func (srv *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
@@ -2764,6 +2806,19 @@ func (srv *Server) handleConfigAddSource(w http.ResponseWriter, r *http.Request)
 func (srv *Server) handleConfigRemoveSource(w http.ResponseWriter, r *http.Request) {
 	var req configSourceRequest
 	srv.configMutate(w, r, &req, func(c *Config) error { return c.RemoveSource(req.Dir) })
+}
+
+// CRC: crc-Server.md | R3808 — the reconcile configMutate starts sweeps the
+// disabled source's files, or re-indexes an enabled one.
+func (srv *Server) handleConfigDisableSource(w http.ResponseWriter, r *http.Request) {
+	var req configSourceRequest
+	srv.configMutate(w, r, &req, func(c *Config) error { return c.DisableSource(req.Dir) })
+}
+
+// CRC: crc-Server.md | R3808
+func (srv *Server) handleConfigEnableSource(w http.ResponseWriter, r *http.Request) {
+	var req configSourceRequest
+	srv.configMutate(w, r, &req, func(c *Config) error { return c.EnableSource(req.Dir) })
 }
 
 // configLogsForRequest pairs a log source with the source it records.
@@ -6918,25 +6973,8 @@ func (srv *Server) registerLuaFunctions() {
 				return entries[i].Name() < entries[j].Name()
 			})
 
-			// Get missing files for this source
-			// CRC: crc-Server.md | R843, R844
-			missingPaths := make(map[string]bool)
-			missing, _ := Sync(srv.db, func(db *DB) ([]MissingRecord, error) {
-				return db.Missing()
-			})
-			for _, m := range missing {
-				// Only track missing files at the listed directory level
-				if strings.HasPrefix(m.Path, sourcePath+"/") {
-					rel := m.Path[len(sourcePath)+1:]
-					if !strings.Contains(rel, "/") {
-						missingPaths[m.Path] = true
-					}
-				}
-			}
-
 			result := L.NewTable()
 			idx := 0
-			seenNames := make(map[string]bool)
 
 			for _, entry := range entries {
 				name := entry.Name()
@@ -6971,10 +7009,6 @@ func (srv *Server) registerLuaFunctions() {
 					}
 				}
 
-				// Check if missing
-				// CRC: crc-Server.md | R843
-				isMissing := missingPaths[fullPath]
-
 				// Build entry table
 				// CRC: crc-Server.md | R838
 				entryTbl := L.NewTable()
@@ -6986,36 +7020,7 @@ func (srv *Server) registerLuaFunctions() {
 				L.SetField(entryTbl, "whyPatterns", lua.LString(whyPatterns))
 				L.SetField(entryTbl, "whySources", lua.LString(whySources))
 				L.SetField(entryTbl, "whyConflict", lua.LBool(whyConflict))
-				L.SetField(entryTbl, "isMissing", lua.LBool(isMissing))
 				L.SetField(entryTbl, "hasIgnoreFile", lua.LBool(hasIgnoreFile))
-
-				entryTbl = wirePrototype(entryTbl)
-
-				idx++
-				result.RawSetInt(idx, entryTbl)
-				seenNames[name] = true
-			}
-
-			// Add missing files not on disk at this directory level
-			// CRC: crc-Server.md | R843
-			for path := range missingPaths {
-				name := filepath.Base(path)
-				if seenNames[name] {
-					continue
-				}
-				relPath, _ := filepath.Rel(matchedSource.Dir, path)
-
-				entryTbl := L.NewTable()
-				L.SetField(entryTbl, "name", lua.LString(name))
-				L.SetField(entryTbl, "relPath", lua.LString(relPath))
-				L.SetField(entryTbl, "fullPath", lua.LString(path))
-				L.SetField(entryTbl, "isDir", lua.LBool(false))
-				L.SetField(entryTbl, "state", lua.LString("included"))
-				L.SetField(entryTbl, "whyPatterns", lua.LString(""))
-				L.SetField(entryTbl, "whySources", lua.LString(""))
-				L.SetField(entryTbl, "whyConflict", lua.LBool(false))
-				L.SetField(entryTbl, "isMissing", lua.LBool(true))
-				L.SetField(entryTbl, "hasIgnoreFile", lua.LBool(false))
 
 				entryTbl = wirePrototype(entryTbl)
 

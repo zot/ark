@@ -33,44 +33,6 @@ func testStore(t *testing.T) *Store {
 
 // --- Missing file tests ---
 
-func TestAddAndListMissing(t *testing.T) {
-	s := testStore(t)
-	now := time.Now()
-	if err := s.AddMissing(42, "/foo/bar.md", now); err != nil {
-		t.Fatal(err)
-	}
-	records, err := s.ListMissing()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(records) != 1 {
-		t.Fatalf("expected 1 record, got %d", len(records))
-	}
-	if records[0].FileID != 42 {
-		t.Errorf("expected fileid 42, got %d", records[0].FileID)
-	}
-	if records[0].Path != "/foo/bar.md" {
-		t.Errorf("expected path /foo/bar.md, got %q", records[0].Path)
-	}
-}
-
-func TestRemoveMissing(t *testing.T) {
-	s := testStore(t)
-	if err := s.AddMissing(42, "/foo/bar.md", time.Now()); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.RemoveMissing(42); err != nil {
-		t.Fatal(err)
-	}
-	records, err := s.ListMissing()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(records) != 0 {
-		t.Errorf("expected 0 records, got %d", len(records))
-	}
-}
-
 // --- Unresolved file tests ---
 
 func TestAddAndListUnresolved(t *testing.T) {
@@ -136,29 +98,6 @@ func TestCleanUnresolvedKeepsExistingFiles(t *testing.T) {
 	}
 	if len(records) != 1 {
 		t.Errorf("expected 1 record, got %d", len(records))
-	}
-}
-
-func TestDismissByPattern(t *testing.T) {
-	s := testStore(t)
-	m := &Matcher{Dotfiles: true}
-	s.AddMissing(1, "/foo/a.md", time.Now())
-	s.AddMissing(2, "/foo/b.md", time.Now())
-	s.AddMissing(3, "/foo/c.txt", time.Now())
-
-	dismissed, err := s.DismissByPattern([]string{"*.md"}, m)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(dismissed) != 2 {
-		t.Errorf("expected 2 dismissed, got %d", len(dismissed))
-	}
-	remaining, _ := s.ListMissing()
-	if len(remaining) != 1 {
-		t.Fatalf("expected 1 remaining, got %d", len(remaining))
-	}
-	if remaining[0].Path != "/foo/c.txt" {
-		t.Errorf("expected c.txt remaining, got %q", remaining[0].Path)
 	}
 }
 

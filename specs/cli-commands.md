@@ -73,7 +73,6 @@ so no agent types a routing address either. Canonical:
 | `connections`      | `connections SUBCOMMAND ...`                                                                                          | required                 | substrate + sidecar CLI (subcommands below)          |
 | `cp`               | `cp PATTERN DEST-DIR`                                                                                                | n/a                      | bundled binary only; alias of `bundle cp`            |
 | `discussed`        | `discussed SUBCOMMAND ...`                                                                                            | optional                 | per-session recall dedup state (subcommands below)   |
-| `dismiss`          | `dismiss PATTERN...`                                                                                                 | optional                 | drops M records                                      |
 | `embed`            | `embed SUBCOMMAND ...`                                                                                               | none                     | subcommands below                                    |
 | `fetch`            | `fetch [--wrap N] PATH...`                                                                                           | optional                 | reads file content from index; proxies to server when up; tmp:// requires server |
 | `files`            | `files [--status] [--detail] [-with\|-without] [-files G]... [PATTERN...]`                                    | optional                 |                                                      |
@@ -85,7 +84,6 @@ so no agent types a routing address either. Canonical:
 | `luhmann`          | `luhmann SUBCOMMAND ...`                                                                                             | mixed                    | orchestrator supervisor + hosted-session lifecycle (subcommands below) |
 | `monitor`          | `monitor SUBCOMMAND ...`                                                                                             | mixed                    | inspect `~/.ark/monitoring/*.jsonl` (subcommands below) |
 | `message`          | `message SUBCOMMAND ...`                                                                                             | mixed                    | subcommands below                                    |
-| `missing`          | `missing [PATTERN...]`                                                                                               | optional                 |                                                      |
 | `nano`             | `nano [-m model] [-c \| -s] [--base-url URL] [--max-steps N] [--approve-all] [--stream] [prompt...]`                 | none                     | embedded shell-agent loop (Ollama-backed)            |
 | `patterns`         | `patterns list [--json]` <br> `patterns show SLUG` <br> `patterns add SLUG --name N --summary S [--tags T] [--body-file F]` | none                     | personal pattern collection; never uses the server   |
 | `rebuild`          | `rebuild`                                                                                                            | refused                  | drops and rebuilds index; refuses if server up; read-only serve during scan |
@@ -279,7 +277,7 @@ CLI-side before the request is sent, so `*.md` means what it means in a shell
 the three anchoring forms and the three contexts — is in
 [main.md](main.md#glob-patterns); this table does not restate it.
 
-**Positional globs are the same mechanism.** `files`, `stale`, and `missing`
+**Positional globs are the same mechanism.** `files` and `stale`
 narrow their output by trailing positional globs (`ark files '*.md'`). Those
 are anchored exactly like a `-files` row, so a command cannot carry two glob
 rules at once: `ark files '*.md'` and `ark files -files '*.md'` mean the same
@@ -287,7 +285,7 @@ thing. A positional glob is a *shorthand* for a positive row, not a second
 surface.
 
 Commands that *hand their patterns onward* rather than filtering their own
-output — `refresh`, `resolve`, `remove`, `dismiss` — are matched where the
+output — `refresh`, `resolve`, `remove` — are matched where the
 work happens, with no client working directory in play, so a bare glob there
 keeps the rootless "any depth" reading.
 
@@ -561,6 +559,8 @@ Internal — invoked by microfts2, not by users.
 ark config                         # show
 ark config add-source DIR
 ark config remove-source DIR
+ark config disable-source DIR
+ark config enable-source DIR
 ark config add-include PATTERN [--source DIR]
 ark config add-exclude PATTERN [--source DIR]
 ark config remove-pattern PATTERN [--source DIR]
@@ -575,7 +575,9 @@ Default (`config` with no subcommand): proxies to server if running
 | Subcommand                              | Body                                                  |
 |-----------------------------------------|-------------------------------------------------------|
 | `add-source DIR`                        | append to `[sources]` in ark.toml                     |
-| `remove-source DIR`                     | drop from `[sources]` (existing files become orphans) |
+| `remove-source DIR`                     | drop from `[sources]`; its indexed files are swept at the next reconcile |
+| `disable-source DIR`                    | set `disabled = true` on the source: entry kept, indexed files swept (see `source-monitoring.md`) |
+| `enable-source DIR`                     | clear `disabled`; the next reconcile re-indexes the source |
 | `add-include PATTERN [--source DIR]`    | append to global or per-source `include`              |
 | `add-exclude PATTERN [--source DIR]`    | append to global or per-source `exclude`              |
 | `remove-pattern PATTERN [--source DIR]` | drop matching include/exclude entry                   |
@@ -588,15 +590,6 @@ when the server is running so the in-memory config is kept current.
 Cold-start mutations call `withConfig` (load → mutate → save). Each
 mutation prints one line saying what it did, e.g. `added source DIR` or
 `added exclude *~ (global)`.
-
-### `dismiss` — drop missing files
-
-```
-ark dismiss PATTERN...
-```
-
-Removes M records (and associated entries) for files matching the
-patterns. Server-proxy if available.
 
 ### `connections` — find-connections substrate + sidecar CLI
 
@@ -1170,19 +1163,21 @@ ark monitor resume CLASS
 See: [monitor.md](monitor.md), [luhmann.md](luhmann.md),
 [simple-recall.md](simple-recall.md)
 
-### `missing`, `stale`, `unresolved`, `resolve`
+### `stale`, `unresolved`, `resolve`
 
 ```
-ark missing    [PATTERN...]
 ark stale      [PATTERN...]
 ark unresolved [--reason uncovered|unindexable|symlink]
 ark resolve    PATTERN...
 ```
 
-`missing` lists files indexed but no longer on disk (M records).
 `stale` lists files whose mtime is newer than their last index pass.
 `unresolved` lists files ark noticed and did not index (U records).
 `resolve PATTERN` dismisses matching unresolved entries.
+
+There is no `missing` or `dismiss` (both retired 2026-11-04): a file found
+gone at reconcile or `ark refresh` is removed from the index rather than
+listed for review (see [indexing.md](indexing.md)).
 
 Path-listing commands honor the global link-view selector — see
 [symlinks.md](symlinks.md). Briefly: a pattern matches *addresses*, so
@@ -1581,7 +1576,7 @@ ark sources pair [--auto] [--dry-run]
 ```
 
 Bare `sources` lists the configured sources, read-only: one bullet per
-source, marked `glob`, `from glob PATTERN`, `logs for NAME` or `missing`
+source, marked `disabled`, `glob`, `from glob PATTERN`, `logs for NAME` or `missing`
 where those apply. From the server when one is running, else from
 `ark.toml`, with the built-in sources (the ark home and the orchestrator's
 session log) included either way.

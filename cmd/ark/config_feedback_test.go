@@ -137,8 +137,10 @@ func TestFormatSourceListMarks(t *testing.T) {
 		{Dir: "~/projects/*/memory"},
 		{Dir: "/p/a/memory", FromGlob: "~/projects/*/memory"},
 		{Dir: "/chats/a", LogsFor: "a"},
+		{Dir: "/off/drive", Disabled: true},
 	}, func(string) bool { return true })
 	for _, want := range []string{
+		"- `/off/drive` — disabled", // R3810
 		"- `~/projects/*/memory` — glob",
 		"- `/p/a/memory` — from glob `~/projects/*/memory`",
 		"- `/chats/a` — logs for a",

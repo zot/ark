@@ -1,5 +1,5 @@
 # Store
-**Requirements:** R6, R15, R45, R103-106, R119, R121-126, R367, R503-505, R511, R866-868, R871-873, R883-889, R911-913, R927, R928, R932-936, R1099-1103, R1108-1110, R1142-1144, R1275, R1276, R1280-1295, R1309-1314, R1467, R1468, R1532-1538, R1543-1549, R1570-1572, R1599, R1602, R1603, R1605, R1606, R1618-1620, R1720-1725, R1833, R1835-1845, R1873-1889, R1902, R1946, R1947, R1952, R1956, R1958, R1959, R1962, R1963, R1970-1975, R1988-1991, R2010, R2019, R2094, R2095, R2097, R2100, R2114, R2120, R2151-2157, R2159-2161, R2174-2193, R2226, R2227, R2229, R2231, R2344-2351, R2479, R2481, R2648-2653, R2659, R2663-2666, R2669, R2673-2675, R2678-2682, R2765, R2766, R2874-2879, R2881-2887, R2975, R2979, R2980, R2983, R3058-3060, R3065-3067, R3069-3073, R3083, R3214, R3221, R3223, R3252-3254, R3263, R3266, R3276, R3355-3358, R3589, R3660, R3749-3757, R3761-3763
+**Requirements:** R6, R15, R103, R105, R106, R119, R121-126, R367, R503-505, R511, R866-868, R871-873, R883-889, R911-913, R927, R928, R932-936, R1099-1103, R1108-1110, R1142-1144, R1275, R1276, R1280-1295, R1309-1314, R1467, R1468, R1532-1538, R1543-1549, R1570-1572, R1599, R1602, R1603, R1605, R1606, R1618-1620, R1720-1725, R1833, R1835-1845, R1873-1889, R1902, R1946, R1947, R1952, R1956, R1958, R1959, R1962, R1963, R1970-1975, R1988-1991, R2010, R2019, R2094, R2095, R2097, R2100, R2114, R2120, R2151-2157, R2159-2161, R2174-2193, R2226, R2227, R2229, R2231, R2344-2351, R2479, R2481, R2648-2653, R2659, R2663-2666, R2669, R2673-2675, R2678-2682, R2765, R2766, R2874-2879, R2881-2887, R2975, R2979, R2980, R2983, R3058-3060, R3065-3067, R3069-3073, R3083, R3214, R3221, R3223, R3252-3254, R3263, R3266, R3276, R3355-3358, R3589, R3660, R3749-3757, R3761-3763, R3801, R3802, R3807
 
 Ark's own `ark` bucket inside microfts2's bbolt database. Manages missing
 files, unresolved files, ark-level settings, and tag tracking.
@@ -11,11 +11,9 @@ files, unresolved files, ark-level settings, and tag tracking.
   (collect-then-delete) so mutation callers stay correct under bbolt (R2980)
 
 ## Does
+- deleteTagDefsInTxn(txn, fileIDs set): one walk of the D and ED prefixes deleting every record whose trailing fileid is in the set; UpdateTagDefs and RemoveTagDefs use it with one member, a batch removal with all of its files. removePageContentsInTxn(txn, fileID): the PC prefix delete inside a caller's transaction. (R3801, R3802)
 - N records (WriteFileEncoding, ReadFileEncoding, DeleteFileEncoding, DeleteFileEncodingInTxn): `N` + fileid:8 → JSON {encoding, writable}, absent for UTF-8; DeleteFileEncoding reads first so a UTF-8 file costs no write (R3660).
 - Open(db *bbolt.DB): store the handle and create the `ark` bucket if absent (R2975)
-- AddMissing(fileid, path, lastSeen): store missing file record (M prefix)
-- RemoveMissing(fileid): remove missing record
-- ListMissing(): all missing file records
 - AddUnresolved(path, dir): store unresolved file record (U prefix). Thin
   wrapper on AddUnresolvedRecord, kept for callers with nothing else to say
 - AddUnresolvedRecord(rec): store a candidate with everything it carries — the
@@ -44,7 +42,6 @@ files, unresolved files, ark-level settings, and tag tracking.
   survives every scan, indistinguishable from a live one — which is exactly
   what it did. A record written before the field was persisted has no
   proposer to judge and falls back to the path test rather than being dropped
-- DismissByPattern(patterns): remove missing records matching patterns
 - ResolveByPattern(patterns): remove unresolved records matching patterns
 - iGet(name): read a single I record string value. Returns "" if not found. (R1537, R1538)
 - iPut(name, value): write a single I record string value. (R1537, R1538)
@@ -53,6 +50,8 @@ files, unresolved files, ark-level settings, and tag tracking.
 - iSetCounter(name, value): write a uint64 counter I record. (R1538)
 - WriteConfig(cfg *Config): write all Config fields to per-name I records.
   Scalars as strings, compounds as JSON. (R1532, R1534, R1535, R1539)
+  The sources record is allSources(), so a disabled source survives
+  `ark config recover` (R3807).
   `search_exclude` and `system_exclude` are written as their **effective**
   lists (the accessors), so a change of default is seen as a config change
   (R3589).
@@ -621,7 +620,7 @@ record set stores nothing new.
   virtualTagCount[tag]`. (R2010)
 
 ## Collaborators
-- Matcher: used by DismissByPattern and ResolveByPattern
+- Matcher: used by ResolveByPattern
 - TmpTagStore: in-memory tag overlay for tmp:// fileids; consulted
   by the read union and the write dispatcher
 - TvidMap: shared `tvid → (tag, value, origin)` resolver; loaded

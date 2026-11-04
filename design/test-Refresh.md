@@ -39,8 +39,9 @@ keeps the old one.
 **Pulled:** 2026-10-25 — rang: "a grown file was appended to, not re-chunked whole (file id still 1)"
 
 ## Test: a forced refresh keeps a missing file
-**Purpose:** R45, R3568. The watcher's scan removes a file gone from disk; a
-forced refresh must report it and keep it.
+**Purpose:** R3568. The watcher's scan removes a file gone from disk; a
+forced refresh only re-chunks files that exist, so it keeps a missing one
+(the next reconcile removes it, R3803).
 **Input:** a transcript indexed, deleted from disk, then forced.
 **Expected:** still indexed.
 **Refs:** crc-DB.md

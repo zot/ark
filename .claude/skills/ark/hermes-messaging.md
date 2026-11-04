@@ -251,7 +251,7 @@ in inbox summaries (e.g., "response is completed but request has no
 ```bash
 ~/.ark/ark fetch --wrap knowledge <path>   # retrieve any indexed file
 ~/.ark/ark files '**/pattern*'             # locate files by name
-~/.ark/ark status                          # file/stale/missing counts
+~/.ark/ark status                          # file/stale/unresolved counts
 ~/.ark/ark stale                           # files needing re-index
 ```
 

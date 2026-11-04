@@ -165,6 +165,22 @@ Remove a file by path. microfts2 resolves the path to a fileid and
 drops its chunks; each chunk's EC embedding record is reclaimed via
 microfts2's orphan callbacks (chunkid-keyed, R1914).
 
+**A removal is one transaction.** Everything ark keeps for the file (its
+orphaned chunks' records, its encoding and centroid, its tag definitions,
+its PDF page contents) is deleted inside microfts2's write transaction, so a
+removal either happens whole or not at all. Tag definitions and page
+contents used to be deleted in commits of their own after microfts2's.
+
+**Many files are removed as a batch.** When ark removes several files at
+once (reconcile finding a directory gone, say), it removes them through
+microfts2's `RemoveFiles`: one transaction for the batch, one rewrite of each
+shared trigram and token record, one scan of the tag definitions for all the
+batch's files. One transaction per file would commit once per file and
+rewrite the shared records once per file. The caller bounds the batch,
+because a transaction holds its dirty pages until it commits. A path that
+is not indexed is skipped rather than failing the batch, since the watcher
+may have removed it a moment before.
+
 ## Refresh
 
 Re-index stale files. Uses microfts2's staleness detection: the file's
@@ -191,5 +207,25 @@ of that file. Where a store failure normally re-emits one plain change event,
 this refusal re-emits a *forced* scan, which never appends, so the retry
 cannot meet the same refusal.
 
-Missing files are not auto-deleted. They're added to ark's missing
-files list for review. The user or agent decides what to do.
+**A file found missing is removed from the index.** Reconcile (at startup
+and on its periodic walks) and `ark refresh` remove every indexed file that
+is no longer on disk, through the batched removal above, in bounded batches.
+The index tracks the disk; nothing waits for review. This replaced a missing
+list (`M` records, `ark missing`, `ark dismiss`), retired 2026-11-04: entries
+kept from run to run cost a stat and a write per file on every reconcile and
+were never reviewed. Reconcile's batches go through the write actor; `ark
+refresh`'s run in its own call, as its re-indexing does, since a CLI run with
+no server has no write actor to drain.
+
+**A source whose files have all gone is held, not emptied.** If every file
+the index holds for a source comes back missing, the source has most likely
+gone away whole (an unmounted drive, a share not connected) rather than had
+its files deleted, and removing them would cost a full re-index, embeddings
+included, when it returns. So reconcile leaves that source's files alone and
+logs it; the next server start refuses to run until the user decides (quit,
+disable the source, or remove it). Ark cannot tell a drive someone forgot to
+mount from one unmounted for good, and removing the source is how the user
+says the second. The cost accepted: a source whose files were all deleted on
+purpose is held too, until the user removes or disables it. A file under no
+directory source (a glob source's, or one whose source was removed) is simply
+removed.

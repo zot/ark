@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"runtime"
 	"runtime/debug"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -142,9 +143,14 @@ type DB struct {
 // reports off the actor. All fields are set together on the DB actor by
 // captureReconcileStats; the zero value means no reconcile has run yet.
 // CRC: crc-DB.md | R3435
+// microfts2.FileStatus.Status values a refresh partitions on.
+const (
+	statusMissing = "missing" // indexed, gone from disk
+	statusStale   = "stale"   // indexed, changed on disk
+)
+
 type reconcileCounts struct {
 	stale      int
-	missing    int
 	unresolved int
 	byReason   map[string]int // unresolved broken down by reason (R3370)
 	at         time.Time      // wall-clock time the counts were computed; zero = never
@@ -1773,21 +1779,131 @@ func (db *DB) Scan() (*ScanResults, error) {
 	return results, nil
 }
 
-// Refresh re-indexes stale files, optionally scoped by patterns.
-// CRC: crc-DB.md | R43, R45 — Refresh re-indexes stale files via microfts2
-// staleness (modtime + content hash, in RefreshStale); vanished files are not
-// auto-deleted but added to the missing list for review (R45).
+// vanishedRemoveBatch bounds one batched removal of vanished files: a write
+// transaction holds its dirty pages until it commits. R3803
+const vanishedRemoveBatch = 256
+
+// vanishedBatches groups one walk's missing files by their directory source. A
+// source every one of whose indexed files is missing is held (most likely
+// unmounted, not emptied): none of its files is listed and its directory is
+// returned for the log. The other missing files, including any under no
+// directory source, are cut into batches of at most size paths. Pure.
+// CRC: crc-DB.md | R3803, R3804
+func vanishedBatches(cfg *Config, statuses []microfts2.FileStatus, size int) (batches [][]string, held []string) {
+	if cfg == nil {
+		cfg = &Config{} // no sources: every missing file is loose
+	}
+	total := map[string]int{}
+	missing := map[string][]string{}
+	var loose []string // missing files under no directory source
+	var order []string // source dirs in first-seen order, for a stable result
+	for _, st := range statuses {
+		src, _, ok := findSourceIn(cfg, st.Path)
+		if !ok {
+			if st.Status == statusMissing {
+				loose = append(loose, st.Path)
+			}
+			continue
+		}
+		if _, seen := total[src.Dir]; !seen {
+			order = append(order, src.Dir)
+		}
+		total[src.Dir]++
+		if st.Status == statusMissing {
+			missing[src.Dir] = append(missing[src.Dir], st.Path)
+		}
+	}
+	paths := loose
+	for _, dir := range order {
+		gone := missing[dir]
+		if len(gone) == 0 {
+			continue
+		}
+		if len(gone) == total[dir] { // R3804
+			held = append(held, dir)
+			continue
+		}
+		paths = append(paths, gone...)
+	}
+	for len(paths) > 0 {
+		n := min(size, len(paths))
+		batches = append(batches, paths[:n:n])
+		paths = paths[n:]
+	}
+	return batches, held
+}
+
+// EmptiedSource is an active directory source with files in the index of which
+// none is on disk: most likely an unmounted drive. R3811
+type EmptiedSource struct {
+	Dir   string
+	Files int // indexed files under it
+}
+
+// emptiedSources reports, in config order, each active directory source that
+// has indexed paths none of which exists. A source stops being checked at its
+// first existing path, so a healthy one costs one call to exists.
+// CRC: crc-DB.md | R3811
+func emptiedSources(cfg *Config, paths []string, exists func(string) bool) []EmptiedSource {
+	if cfg == nil {
+		return nil
+	}
+	bySource := map[string][]string{}
+	for _, p := range paths {
+		if src, _, ok := findSourceIn(cfg, p); ok {
+			bySource[src.Dir] = append(bySource[src.Dir], p)
+		}
+	}
+	var out []EmptiedSource
+	for _, src := range cfg.Sources {
+		indexed := bySource[src.Dir]
+		if len(indexed) == 0 || slices.ContainsFunc(indexed, exists) {
+			continue
+		}
+		out = append(out, EmptiedSource{Dir: src.Dir, Files: len(indexed)})
+		delete(bySource, src.Dir) // a dir listed twice is reported once
+	}
+	return out
+}
+
+// EmptiedSources runs emptiedSources over the index's paths and the disk.
+// CRC: crc-DB.md | R3811
+func (db *DB) EmptiedSources() ([]EmptiedSource, error) {
+	byID, err := db.fts.FileIDPaths()
+	if err != nil {
+		return nil, err
+	}
+	paths := make([]string, 0, len(byID))
+	for _, p := range byID {
+		paths = append(paths, p)
+	}
+	return emptiedSources(db.config, paths, func(p string) bool {
+		_, err := os.Stat(p)
+		return err == nil
+	}), nil
+}
+
+// logHeldSources reports each source reconcile or refresh held. R3804
+func logHeldSources(held []string) {
+	for _, dir := range held {
+		log.Printf("reconcile: every indexed file of source %s is missing; keeping them (unmounted?)", dir)
+	}
+}
+
+// Refresh re-indexes stale files, optionally scoped by patterns, and removes
+// files that vanished from disk. Its removals run in this call, as its
+// re-indexing does: a CLI run with no server has no write actor to drain.
+// CRC: crc-DB.md | R43, R3803, R3804 — Refresh re-indexes stale files via
+// microfts2 staleness (modtime + content hash, in RefreshStale)
 func (db *DB) Refresh(patterns []string) error {
-	missing, err := db.indexer.RefreshStale(patterns, db.matcher)
+	statuses, err := db.indexer.RefreshStale(patterns, db.matcher)
 	if err != nil {
 		return err
 	}
-	for _, m := range missing {
-		info, err := db.fts.FileInfoByID(m.FileID)
-		if err != nil {
-			continue
-		}
-		if err := db.store.AddMissing(m.FileID, info.Names[0], timeNow()); err != nil {
+	batches, held := vanishedBatches(db.config, statuses, vanishedRemoveBatch)
+	logHeldSources(held)
+	for _, batch := range batches {
+		if err := db.indexer.RemoveFiles(batch); err != nil {
 			return err
 		}
 	}
@@ -1834,9 +1950,9 @@ type SweepResult struct {
 
 // Sweep walks every indexed file and removes any that no longer
 // classify as Included against current config. Files whose claiming
-// source has been removed are also dropped. Removal goes through the
-// canonical Indexer.RemoveFile path so chunks/tag values/ext routings
-// drop consistently.
+// source has been removed or disabled are also dropped. Removal goes
+// through Indexer.RemoveFiles in bounded batches, so chunks/tag values/ext
+// routings drop consistently, one transaction per batch.
 //
 // Sync version — used by tests and cold-start CLI. The async wrapper
 // (SweepAsync) routes through the write queue.
@@ -1857,19 +1973,34 @@ func (db *DB) SweepAsync() error {
 	if len(statuses) == 0 {
 		return nil
 	}
-	cfg := db.config
-	matcher := db.matcher
-	db.enqueueWrite(func(ftsCopy *microfts2.DB) {
-		idx := db.indexer.withFTS(ftsCopy)
-		for _, s := range statuses {
-			if shouldSweep(s.Path, matcher, cfg) {
-				if err := idx.RemoveFile(s.Path); err != nil {
-					log.Printf("sweep: remove %s: %v", s.Path, err)
-				}
+	// R3806: one write-actor job per bounded batch, not one removal per file.
+	for _, batch := range sweepBatches(statuses, db.matcher, db.config) {
+		db.enqueueWrite(func(ftsCopy *microfts2.DB) {
+			if err := db.indexer.withFTS(ftsCopy).RemoveFiles(batch); err != nil {
+				log.Printf("sweep: remove batch: %v", err)
 			}
-		}
-	})
+		})
+	}
 	return nil
+}
+
+// sweepBatches lists the paths shouldSweep drops, cut into batches of
+// vanishedRemoveBatch.
+// CRC: crc-DB.md | R2139, R2140, R3806
+func sweepBatches(statuses []microfts2.FileStatus, matcher *Matcher, cfg *Config) [][]string {
+	var paths []string
+	for _, s := range statuses {
+		if shouldSweep(s.Path, matcher, cfg) {
+			paths = append(paths, s.Path)
+		}
+	}
+	var batches [][]string
+	for len(paths) > 0 {
+		n := min(vanishedRemoveBatch, len(paths))
+		batches = append(batches, paths[:n:n])
+		paths = paths[n:]
+	}
+	return batches
 }
 
 // sweepWith is the shared sweep body, parameterized by fts/indexer/etc.
@@ -1881,15 +2012,12 @@ func sweepWith(fts *microfts2.DB, idx *Indexer, matcher *Matcher, cfg *Config) (
 		return nil, fmt.Errorf("list files: %w", err)
 	}
 	result := &SweepResult{}
-	for _, s := range statuses {
-		if !shouldSweep(s.Path, matcher, cfg) {
+	for _, batch := range sweepBatches(statuses, matcher, cfg) { // R3806
+		if err := idx.RemoveFiles(batch); err != nil {
+			log.Printf("sweep: remove batch: %v", err)
 			continue
 		}
-		if err := idx.RemoveFile(s.Path); err != nil {
-			log.Printf("sweep: remove %s: %v", s.Path, err)
-			continue
-		}
-		result.Removed = append(result.Removed, s.Path)
+		result.Removed = append(result.Removed, batch...)
 	}
 	return result, nil
 }
@@ -1995,30 +2123,27 @@ func (db *DB) RefreshAsync() error {
 		return fmt.Errorf("stale files: %w", err)
 	}
 
-	// Partition into missing and stale
-	var missing []microfts2.FileStatus
 	var stale []microfts2.FileStatus
 	for _, s := range statuses {
-		if s.Status == "missing" {
-			missing = append(missing, s)
-		} else if s.Status == "stale" {
+		if s.Status == statusStale {
 			stale = append(stale, s)
 		}
 	}
 
-	// Track missing files synchronously (small metadata writes)
-	for _, m := range missing {
-		info, err := db.fts.FileInfoByID(m.FileID)
-		if err != nil {
-			continue
-		}
-		if err := db.store.AddMissing(m.FileID, info.Names[0], timeNow()); err != nil {
-			return err
-		}
+	// R3803, R3804: vanished files go, in bounded batches through the write
+	// actor; a source whose files are all gone is held and logged.
+	batches, held := vanishedBatches(db.config, statuses, vanishedRemoveBatch)
+	logHeldSources(held)
+	for _, batch := range batches {
+		db.enqueueWrite(func(ftsCopy *microfts2.DB) {
+			if err := db.indexer.withFTS(ftsCopy).RemoveFiles(batch); err != nil {
+				log.Printf("reconcile: remove vanished files: %v", err)
+			}
+		})
 	}
 
 	// R3435: record what this reconcile computed (the stale partition, plus the
-	// M/U record counts) so `ark status` reports staleness off the actor with an
+	// U record count) so `ark status` reports staleness off the actor with an
 	// as-of time and never re-walks the corpus. Runs before the early return so
 	// a reconcile that finds nothing stale still stamps a fresh, zeroed count.
 	db.captureReconcileStats(len(stale))
@@ -2035,17 +2160,14 @@ func (db *DB) RefreshAsync() error {
 }
 
 // captureReconcileStats records, on the DB actor, the counts the just-finished
-// reconcile computed, so `ark status` can report stale/missing/unresolved off
+// reconcile computed, so `ark status` can report stale/unresolved off
 // the actor with an as-of time — never re-walking the corpus (R3435). staleCount
-// is the reconcile's stale-file partition; missing and unresolved come from the
-// M/U record scans (cheap bbolt reads, no file I/O), matching what Status
+// is the reconcile's stale-file partition; unresolved comes from the
+// U record scan (cheap bbolt reads, no file I/O), matching what Status
 // reported when it read them live. On the DB actor.
 // CRC: crc-DB.md | Seq: seq-reconcile.md#2.3 | R3435
 func (db *DB) captureReconcileStats(staleCount int) {
 	rc := reconcileCounts{stale: staleCount, at: timeNow()}
-	if missing, err := db.store.ListMissing(); err == nil {
-		rc.missing = len(missing)
-	}
 	if unresolved, err := db.store.ListUnresolved(); err == nil {
 		rc.unresolved = len(unresolved)
 		rc.byReason = unresolvedReasonCounts(unresolved)
@@ -4239,7 +4361,7 @@ func (db *DB) DiffConfig() ([]ConfigChange, error) {
 	checkJSON(IFieldDefaultInclude, stored.DefaultInclude, db.config.DefaultInclude)
 	checkJSON(IFieldDefaultExclude, stored.DefaultExclude, db.config.DefaultExclude)
 	checkJSON(IFieldStrategies, stored.Strategies, db.config.Strategies)
-	checkJSON(IFieldSources, stored.Sources, db.config.Sources)
+	checkJSON(IFieldSources, stored.allSources(), db.config.allSources()) // R3815: disabled ones included
 	checkJSON(IFieldChunkers, stored.Chunkers, db.config.Chunkers)
 	// R3589: stored values are effective lists; compare against the effective ones.
 	checkJSON(IFieldSearchExclude, stored.SearchExclude, db.config.SearchExcludes())
@@ -4247,8 +4369,9 @@ func (db *DB) DiffConfig() ([]ConfigChange, error) {
 	checkJSON(IFieldSchedule, stored.Schedule, db.config.Schedule)
 	checkJSON(IFieldEmbedTiers, stored.Embedding.Tiers, db.config.Embedding.Tiers)
 
-	// Check for catastrophe: all sources gone
-	if len(stored.Sources) > 0 && len(db.config.Sources) == 0 {
+	// Check for catastrophe: all sources gone. A disabled source is still
+	// configured, so disabling every source is not this (R3815).
+	if len(stored.allSources()) > 0 && len(db.config.allSources()) == 0 {
 		changes = append(changes, ConfigChange{
 			Field:  "sources_catastrophe",
 			Action: ActionDefer,
@@ -4507,7 +4630,6 @@ func (db *DB) Status(rc reconcileCounts, tmpCount int) (*StatusInfo, error) {
 		Files:      len(sums),
 		TotalSize:  totalSize,
 		Stale:      rc.stale,
-		Missing:    rc.missing,
 		Unresolved: rc.unresolved,
 		Chunks:     totalChunks,
 		Sources:    len(db.config.Sources),
@@ -4552,7 +4674,6 @@ type StatusInfo struct {
 	Files      int            `json:"files"`
 	TotalSize  int64          `json:"totalSize"`
 	Stale      int            `json:"stale"`
-	Missing    int            `json:"missing"`
 	Unresolved int            `json:"unresolved"`
 	Chunks     int            `json:"chunks"`
 	Sources    int            `json:"sources"`
@@ -4622,7 +4743,6 @@ var arkLabels = map[string]string{
 	"D":  "tag-defs",
 	"F":  "file-tags",
 	"I":  "settings",
-	"M":  "missing",
 	"T":  "tag-totals",
 	"L":  "links",          // R3383
 	"N":  "file-encodings", // R3660
@@ -4726,31 +4846,31 @@ func (db *DB) Stale() ([]string, error) {
 	}
 	var paths []string
 	for _, s := range statuses {
-		if s.Status == "stale" {
+		if s.Status == statusStale {
 			paths = append(paths, s.Path)
 		}
 	}
 	return paths, nil
 }
 
-// Missing returns missing file records.
-func (db *DB) Missing() ([]MissingRecord, error) {
-	return db.store.ListMissing()
-}
-
-// Dismiss removes missing files by path or pattern.
-// Removes from the missing list and from both search engines.
-func (db *DB) Dismiss(patterns []string) error {
-	dismissed, err := db.store.DismissByPattern(patterns, db.matcher)
+// StaleAndMissing returns the stale and the missing paths of one walk of the
+// index's file statuses, for `ark files --status`'s S and M marks. A missing
+// file is one gone from disk now; the next reconcile removes it.
+// CRC: crc-DB.md | R3805
+func (db *DB) StaleAndMissing() (stale, missing []string, err error) {
+	statuses, err := db.fts.StaleFiles()
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
-	for _, rec := range dismissed {
-		if err := db.indexer.RemoveByID(rec.FileID); err != nil {
-			return fmt.Errorf("remove dismissed %s: %w", rec.Path, err)
+	for _, s := range statuses {
+		switch s.Status {
+		case statusStale:
+			stale = append(stale, s.Path)
+		case statusMissing:
+			missing = append(missing, s.Path)
 		}
 	}
-	return nil
+	return stale, missing, nil
 }
 
 // Unresolved returns unresolved file records.

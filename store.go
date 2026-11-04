@@ -98,13 +98,6 @@ func (s *Store) SetChunkResolver(toFiles func(txn *bbolt.Tx, chunkID uint64) []u
 	s.chunksForFile = toChunks
 }
 
-// MissingRecord is a file that was indexed but no longer exists at its path.
-type MissingRecord struct {
-	FileID   uint64 `json:"fileId"`
-	Path     string `json:"path"`
-	LastSeen int64  `json:"lastSeen"`
-}
-
 // UnresolvedRecord is a file that doesn't match any include or exclude pattern.
 type UnresolvedRecord struct {
 	Path      string `json:"path"`
@@ -216,7 +209,6 @@ type TagCount struct {
 
 // Key prefixes for the ark subdatabase.
 const (
-	prefixMissing        = 'M'
 	prefixUnresolved     = 'U'
 	prefixInfo           = 'I'
 	prefixTagTotal       = 'T'
@@ -307,46 +299,6 @@ func OpenStore(db *bbolt.DB) (*Store, error) {
 		return nil, fmt.Errorf("open ark bucket: %w", err)
 	}
 	return &Store{bolt: db, tvids: NewTvidMap()}, nil
-}
-
-// AddMissing records a missing file.
-func (s *Store) AddMissing(fileid uint64, path string, lastSeen time.Time) error {
-	rec := MissingRecord{Path: path, LastSeen: lastSeen.UnixNano()}
-	val, err := json.Marshal(rec)
-	if err != nil {
-		return err
-	}
-	key := missingKey(fileid)
-	return s.bolt.Update(func(txn *bbolt.Tx) error {
-		return bPut(txn, key, val)
-	})
-}
-
-// RemoveMissing removes a missing file record.
-func (s *Store) RemoveMissing(fileid uint64) error {
-	key := missingKey(fileid)
-	return s.bolt.Update(func(txn *bbolt.Tx) error {
-		return bDel(txn, key)
-	})
-}
-
-// ListMissing returns all missing file records.
-func (s *Store) ListMissing() ([]MissingRecord, error) {
-	var records []MissingRecord
-	err := s.bolt.View(func(txn *bbolt.Tx) error {
-		return scanPrefix(txn, []byte{byte(prefixMissing)}, func(k, v []byte) error {
-			if len(k) < 9 {
-				return nil
-			}
-			var rec MissingRecord
-			if e := json.Unmarshal(v, &rec); e == nil {
-				rec.FileID = binary.BigEndian.Uint64(k[1:9])
-				records = append(records, rec)
-			}
-			return nil
-		})
-	})
-	return records, err
 }
 
 // AddUnresolved records an unresolved file.
@@ -564,31 +516,6 @@ func unresolvedIsLive(rec UnresolvedRecord) bool {
 	return !os.IsNotExist(err) && !respelled(rec.Path)
 }
 
-// DismissByPattern removes missing records where the path matches any pattern.
-// Returns the dismissed records (with FileID populated) for engine cleanup.
-func (s *Store) DismissByPattern(patterns []string, matcher *Matcher) ([]MissingRecord, error) {
-	var dismissed []MissingRecord
-	err := s.bolt.Update(func(txn *bbolt.Tx) error {
-		return scanPrefix(txn, []byte{byte(prefixMissing)}, func(k, v []byte) error {
-			if len(k) < 9 {
-				return nil
-			}
-			var rec MissingRecord
-			if e := json.Unmarshal(v, &rec); e == nil {
-				for _, pat := range patterns {
-					if matcher.Match(pat, rec.Path, "", false) {
-						rec.FileID = binary.BigEndian.Uint64(k[1:9])
-						dismissed = append(dismissed, rec)
-						return bDel(txn, k)
-					}
-				}
-			}
-			return nil
-		})
-	})
-	return dismissed, err
-}
-
 // ResolveByPattern removes unresolved records where the path matches any pattern.
 func (s *Store) ResolveByPattern(patterns []string, matcher *Matcher) error {
 	return s.bolt.Update(func(txn *bbolt.Tx) error {
@@ -722,7 +649,7 @@ func (s *Store) WriteConfig(cfg *Config) error {
 		if err := putJSON(IFieldStrategies, cfg.Strategies); err != nil {
 			return err
 		}
-		if err := putJSON(IFieldSources, cfg.Sources); err != nil {
+		if err := putJSON(IFieldSources, cfg.allSources()); err != nil { // R3807
 			return err
 		}
 		if err := putJSON(IFieldChunkers, cfg.Chunkers); err != nil {
@@ -787,6 +714,7 @@ func (s *Store) ReadConfig() (*Config, error) {
 	if !found {
 		return nil, nil
 	}
+	cfg.splitDisabledSources() // R3807: a recovered config keeps them off
 	return &cfg, nil
 }
 
@@ -1097,14 +1025,6 @@ func scanPrefix(txn *bbolt.Tx, prefix []byte, fn func(k, v []byte) error) error 
 	return nil
 }
 
-// CRC: crc-Store.md | R104 — M record key: 'M' + fileid (8 bytes, big-endian)
-func missingKey(fileid uint64) []byte {
-	key := make([]byte, 9)
-	key[0] = byte(prefixMissing)
-	binary.BigEndian.PutUint64(key[1:], fileid)
-	return key
-}
-
 // FileEncodingRecord is the N record's value: the encoding of an indexed file
 // that is not UTF-8, and whether ark may write it back (R3661).
 type FileEncodingRecord struct {
@@ -1211,24 +1131,7 @@ type TagDefRecord struct {
 // CRC: crc-Store.md | R2154, R2186, R505
 func (s *Store) UpdateTagDefs(fileid uint64, defs map[string]string) error {
 	return s.bolt.Update(func(txn *bbolt.Tx) error {
-		// Both D and ED keys end with an 8-byte big-endian fileid.
-		// Walking each prefix and matching the suffix is bounded by
-		// tag-def count (~270 today), not file count.
-		delByFileid := func(prefix []byte, prefixLen int) {
-			_ = scanPrefix(txn, prefix, func(k, _ []byte) error {
-				if len(k) < prefixLen+8 {
-					return nil
-				}
-				if binary.BigEndian.Uint64(k[len(k)-8:]) == fileid {
-					return bDel(txn, k)
-				}
-				return nil
-			})
-		}
-		delByFileid([]byte{byte(prefixTagDef)}, 1)
-		delByFileid([]byte(prefixEmbedDef), len(prefixEmbedDef))                   // R2154
-		delByFileid(serialKey([]byte(prefixEmbedDef), nil), 1+len(prefixEmbedDef)) // R2186
-
+		deleteTagDefsInTxn(txn, map[uint64]bool{fileid: true})
 		for tag, desc := range defs {
 			if err := bPut(txn, tagDefKey(tag, fileid), []byte(desc)); err != nil {
 				return err
@@ -1236,6 +1139,28 @@ func (s *Store) UpdateTagDefs(fileid uint64, defs map[string]string) error {
 		}
 		return nil
 	})
+}
+
+// deleteTagDefsInTxn deletes the D and ED records of every fileid in the set,
+// in one walk of each prefix. Both key forms end with an 8-byte big-endian
+// fileid, and the walk is bounded by tag-def count (~270 today), not file
+// count, so a batch removal pays it once rather than once per file.
+// CRC: crc-Store.md | R3801, R3802
+func deleteTagDefsInTxn(txn *bbolt.Tx, fileIDs map[uint64]bool) {
+	delByFileid := func(prefix []byte, prefixLen int) {
+		_ = scanPrefix(txn, prefix, func(k, _ []byte) error {
+			if len(k) < prefixLen+8 {
+				return nil
+			}
+			if fileIDs[binary.BigEndian.Uint64(k[len(k)-8:])] {
+				return bDel(txn, k)
+			}
+			return nil
+		})
+	}
+	delByFileid([]byte{byte(prefixTagDef)}, 1)
+	delByFileid([]byte(prefixEmbedDef), len(prefixEmbedDef))                   // R2154
+	delByFileid(serialKey([]byte(prefixEmbedDef), nil), 1+len(prefixEmbedDef)) // R2186
 }
 
 // RemoveTagDefs deletes all D records for a fileid. ED records for the
@@ -3704,11 +3629,17 @@ func (s *Store) ReadPageContent(fileID uint64, page uint32) ([]byte, error) {
 // CRC: crc-PDFChunker.md | R1725
 func (s *Store) RemovePageContents(fileID uint64) error {
 	return s.bolt.Update(func(txn *bbolt.Tx) error {
-		prefix := []byte(prefixPageContent)
-		prefix = encodeVarint(prefix, fileID)
-		return scanPrefix(txn, prefix, func(k, _ []byte) error {
-			return bDel(txn, k)
-		})
+		return removePageContentsInTxn(txn, fileID)
+	})
+}
+
+// removePageContentsInTxn deletes a file's PC records inside the caller's
+// transaction, so a file removal takes them with it.
+// CRC: crc-Store.md | R3801
+func removePageContentsInTxn(txn *bbolt.Tx, fileID uint64) error {
+	prefix := encodeVarint([]byte(prefixPageContent), fileID)
+	return scanPrefix(txn, prefix, func(k, _ []byte) error {
+		return bDel(txn, k)
 	})
 }
 

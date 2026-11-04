@@ -357,13 +357,9 @@ func (idx *Indexer) RemoveFile(path string) error {
 	}); err != nil {
 		return fmt.Errorf("fts remove %s: %w", path, err)
 	}
-	// EC/EF cleanup runs inside the removeCallback above (R1850, R1852, R1853, R1923).
-	if idx.store != nil {
-		// V/F/T cleanup is driven by orphan-chunkid callbacks (R1899)
-		// installed via idx.removeCallback above.
-		idx.store.RemoveTagDefs(fileid)
-		idx.store.RemovePageContents(fileid)
-	}
+	// EC/EF, V/F/T, tag definitions and page contents are all deleted inside
+	// the removeCallback above, in microfts2's transaction (R1850, R1852,
+	// R1853, R1899, R1923, R3801).
 	idx.noteScheduleRemoval(path)
 	return nil
 }
@@ -379,12 +375,7 @@ func (idx *Indexer) RemoveByID(fileid uint64) error {
 	}); err != nil {
 		return fmt.Errorf("fts remove %d: %w", fileid, err)
 	}
-	// EC/EF cleanup is driven by the removeCallback above (R1923).
-	if idx.store != nil {
-		// V/F/T cleanup driven by orphan-chunkid callbacks (R1899).
-		idx.store.RemoveTagDefs(fileid)
-		idx.store.RemovePageContents(fileid)
-	}
+	// Everything is deleted inside the removeCallback above (R1923, R3801).
 	idx.noteScheduleRemoval(info.Names[0])
 	return nil
 }
@@ -469,11 +460,63 @@ func (idx *Indexer) removeCallback(fileID uint64, tt *TvidTxn) microfts2.RemoveC
 		if err := idx.cleanupOrphans(txn, tt, orphanedChunkIDs); err != nil {
 			return err
 		}
-		if err := idx.store.DeleteFileEncodingInTxn(txn, fileID); err != nil { // R3660
+		if err := idx.deleteFileRecordsInTxn(txn, fileID); err != nil {
 			return err
 		}
-		return idx.store.DeleteFileCentroidInTxn(txn, fileID)
+		deleteTagDefsInTxn(txn, map[uint64]bool{fileID: true}) // R3801
+		return nil
 	}
+}
+
+// deleteFileRecordsInTxn deletes one removed file's own ark records: its
+// encoding, centroid and page contents. Tag definitions go separately, since
+// a batch drops them for all its files in one scan.
+// CRC: crc-Indexer.md | R3660, R3801, R3802
+func (idx *Indexer) deleteFileRecordsInTxn(txn *bbolt.Tx, fileID uint64) error {
+	if err := idx.store.DeleteFileEncodingInTxn(txn, fileID); err != nil { // R3660
+		return err
+	}
+	if err := idx.store.DeleteFileCentroidInTxn(txn, fileID); err != nil {
+		return err
+	}
+	return removePageContentsInTxn(txn, fileID)
+}
+
+// RemoveFiles removes a batch of files in one transaction through
+// microfts2's RemoveFiles: the batch's orphans are cleaned up once, each
+// removed file's records go inside the same transaction, and their tag
+// definitions are dropped in one scan. A path not indexed is skipped. The
+// caller bounds the batch.
+// CRC: crc-Indexer.md | R3802
+func (idx *Indexer) RemoveFiles(paths []string) error {
+	if len(paths) == 0 {
+		return nil
+	}
+	if idx.store == nil {
+		return idx.fts.RemoveFiles(paths, nil)
+	}
+	if err := idx.store.WithTvidTxn(func(tt *TvidTxn) error {
+		return idx.fts.RemoveFiles(paths, func(txn *bbolt.Tx, fileIDs, orphans []uint64) error {
+			if err := idx.cleanupOrphans(txn, tt, orphans); err != nil {
+				return err
+			}
+			removed := make(map[uint64]bool, len(fileIDs))
+			for _, id := range fileIDs {
+				if err := idx.deleteFileRecordsInTxn(txn, id); err != nil {
+					return err
+				}
+				removed[id] = true
+			}
+			deleteTagDefsInTxn(txn, removed)
+			return nil
+		})
+	}); err != nil {
+		return fmt.Errorf("fts remove batch: %w", err)
+	}
+	for _, p := range paths {
+		idx.noteScheduleRemoval(p)
+	}
+	return nil
 }
 
 // reindexCallback returns a ReindexCallback that cleans up orphaned EC records
@@ -1589,22 +1632,18 @@ func (idx *Indexer) prepareStaleRefresh(s microfts2.FileStatus) (*refreshPrep, e
 // CRC: crc-Indexer.md | Seq: seq-parallel-refresh.md | R517-R522
 // RefreshStale re-indexes all stale files in parallel. Workers read files
 // and extract tags concurrently. A ChanSvc actor serializes LMDB writes.
-// Returns the list of missing files found during the check.
+// Returns every file's status from the check, for the caller to remove the
+// missing ones by source (R3803, R3804).
 func (idx *Indexer) RefreshStale(patterns []string, matcher *Matcher) ([]microfts2.FileStatus, error) {
 	statuses, err := idx.fts.StaleFiles()
 	if err != nil {
 		return nil, fmt.Errorf("stale files: %w", err)
 	}
 
-	// Partition into missing and stale (with optional pattern filter)
-	var missing []microfts2.FileStatus
+	// The stale files, with the optional pattern filter.
 	var stale []microfts2.FileStatus
 	for _, s := range statuses {
-		if s.Status == "missing" {
-			missing = append(missing, s)
-			continue
-		}
-		if s.Status != "stale" {
+		if s.Status != statusStale {
 			continue
 		}
 		// R3631: a stale path comes from the index in its stored spelling; spell
@@ -1627,7 +1666,7 @@ func (idx *Indexer) RefreshStale(patterns []string, matcher *Matcher) ([]microft
 	}
 
 	if len(stale) == 0 {
-		return missing, nil
+		return statuses, nil
 	}
 
 	// Single file: skip goroutine overhead
@@ -1636,13 +1675,13 @@ func (idx *Indexer) RefreshStale(patterns []string, matcher *Matcher) ([]microft
 		prep, err := idx.prepareStaleRefresh(s)
 		if err != nil {
 			log.Printf("refresh: skip %s: %v", s.Path, err)
-			return missing, nil
+			return statuses, nil
 		}
 		if err := idx.executeRefresh(prep); err != nil {
-			return missing, fmt.Errorf("refresh %s: %w", s.Path, err)
+			return statuses, fmt.Errorf("refresh %s: %w", s.Path, err)
 		}
 		releaseAfterRefresh(prep.chunkedBytes())
-		return missing, nil
+		return statuses, nil
 	}
 
 	// Parallel path: workers prepare, ChanSvc writes
@@ -1710,7 +1749,7 @@ func (idx *Indexer) RefreshStale(patterns []string, matcher *Matcher) ([]microft
 		log.Printf("refresh: %d file(s) had errors", errCount)
 	}
 	releaseAfterRefresh(chunked)
-	return missing, nil
+	return statuses, nil
 }
 
 // releaseAfterRefresh releases memory when a stale refresh chunked at least the

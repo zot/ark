@@ -36,8 +36,8 @@ on-actor cycle and diagram 2 is the off-actor walk it kicks.
        2.3.1  swap db.scanner.emptyFiles = empties (the refreshed clone)
        2.3.2  applyReconcileScan: observeScannedLink over PendingLinks (deferred Observe on the shared, actor-owned LinkTable), recordScannedLinks, AddUnresolvedRecord loop, CleanUnresolved, config-file adds, evictEmpty, startFileScan per content file   (R3383, R3433)
        2.3.2a watchWalkedDirs(results.Dirs): add each walked directory absent from WatchList that IsWatchableDir still accepts   (R3672)
-       2.3.3  RefreshAsync — StaleFiles read, startFileScan per stale file
-       2.3.4  captureReconcileStats(len(stale)): record stale + M/U-record counts + unresolved-by-reason + timeNow() into db.reconcileStats, so `ark status` reports staleness off-actor without a fresh walk   (R3435)
+       2.3.3  RefreshAsync — StaleFiles read; missing files grouped by directory source, a source with every indexed file missing held and logged, the rest removed in bounded batches through enqueueWrite (Indexer.RemoveFiles); startFileScan per stale file   (R3803, R3804)
+       2.3.4  captureReconcileStats(len(stale)): record stale + U-record count + unresolved-by-reason + timeNow() into db.reconcileStats, so `ark status` reports staleness off-actor without a fresh walk   (R3435)
 2.4  DBActor: finishReconcile — DrainSchedule (config-index schedule items), enqueueWrite(setIndexing(nil)), kick the off-slot embed pass   (R1014, R1058, R3433)
 2.5  DBActor: reconcileWalking = false; checkWriteIdle; if reconcileWalkPending → relaunch one coalesced reconcile   (R3434)
 ```
@@ -46,7 +46,7 @@ on-actor cycle and diagram 2 is the off-actor walk it kicks.
 3. Off-actor status read (Server.statusOp.run → DB.readStatusOffActor)
 
 3.1  Handler goroutine: Sync(db, bindStatusRead) — one trivial actor hop captures {view = withFTS(fts.Copy()), rc = reconcileStats snapshot, tmpCount} and returns; the actor is free again   (R3436)
-3.2  Handler goroutine (OFF the actor): view.Status(rc, tmpCount) — FileIDPaths + FileInfoByID enumeration for chunk/strategy/size totals; rc supplies stale/missing/unresolved + as-of; NO StaleFiles, no corpus stat   (R3435, R3436)
+3.2  Handler goroutine (OFF the actor): view.Status(rc, tmpCount) — FileIDPaths + FileInfoByID enumeration for chunk/strategy/size totals; rc supplies stale/unresolved + as-of; NO StaleFiles, no corpus stat   (R3435, R3436)
        3.2.1  when ?db=true: view.StatusDB() — RecordCounts scans, also off the actor   (R3436)
 3.3  Handler goroutine: enrich with UI/spectral fields, write JSON
 ```

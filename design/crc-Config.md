@@ -1,5 +1,5 @@
 # Config
-**Requirements:** R8-14, R22-27, R143-146, R148-151, R157-159, R194, R195, R200, R201, R203, R205-209, R340, R341, R396, R397, R624, R625, R631-635, R646, R853-856, R938, R943, R947-960, R1012, R1274, R1588-1592, R1919-1922, R1938, R2125, R2143-2150, R2728-2741, R2767, R2768, R2781, R2798-2800, R2811, R2822, R2830-2837, R2856, R2862, R2886, R2892, R2964-2966, R2968, R3041, R3135, R3171, R3195, R3198-3203, R3218, R3220, R3268, R3278, R3288-3290, R3292, R3329-3331, R3354, R3381, R3487, R3581-3583, R3589, R3673, R3674, R3676, R3678, R3714, R3743, R3783
+**Requirements:** R8-14, R22-27, R143-146, R148-151, R157-159, R194, R195, R200, R201, R203, R205-209, R340, R341, R396, R397, R624, R625, R631-635, R646, R853-856, R938, R943, R947-960, R1012, R1274, R1588-1592, R1919-1922, R1938, R2125, R2143-2150, R2728-2741, R2767, R2768, R2781, R2798-2800, R2811, R2822, R2830-2837, R2856, R2862, R2886, R2892, R2964-2966, R2968, R3041, R3135, R3171, R3195, R3198-3203, R3218, R3220, R3268, R3278, R3288-3290, R3292, R3329-3331, R3354, R3381, R3487, R3581-3583, R3589, R3673, R3674, R3676, R3678, R3714, R3743, R3783, R3807-3809
 
 Parses, validates, and mutates ark.toml. Provides the effective pattern
 sets for each source directory. Explains pattern resolution for any file.
@@ -112,7 +112,10 @@ Per-tag config block parsed from `[schedule.tag.X]`. (R2830, R2831)
 - LuhmannConfig.EffectiveChildArgv(model): resolve the pty child's argv, and the **only** place the resolution rule lives — the host asks, it does not compose. Three levels, explicit parameter → `[luhmann] model` → the compiled-in `luhmannDefaultModel`, yielding `claude --model <resolved>` (R3329). A non-empty `[luhmann] command` short-circuits all of it and is returned verbatim (R3330). An explicit model *with* a command override returns an error rather than picking one (R3331) — both cannot be honored and silently dropping a typed parameter is the expensive kind of wrong. Pure and collaborator-free, so it is unit-testable against a zero-value config with no DB, server, or pty.
 - HasErrors(): true if validation errors exist (reported every operation)
 - AddSource(dir): add a new [[source]] entry. If dir contains glob chars, store as glob source (skip os.Stat). Otherwise validate dir exists.
-- RemoveSource(dir): remove a source entry by directory path. Error if source is managed by a glob. Error if dir is the ark database directory (~/.ark) — hardcoded source.
+- RemoveSource(dir): remove a source entry by directory path. Error if source is managed by a glob. Error if dir is the ark database directory (~/.ark) — hardcoded source. A disabled source is removed from DisabledSources. (R3809)
+- DisabledSources: the `disabled = true` entries, moved out of Sources at load by splitDisabledSources, so every reader of Sources sees only active sources and nothing scans, watches, reconciles or classifies under a disabled one. Untagged for TOML and JSON; allSources() (Sources then DisabledSources) is what both writers write. (R3807)
+- DisableSource(dir) / EnableSource(dir): move an entry between Sources and DisabledSources, setting or clearing Disabled. Refused for a glob source, a glob-managed source, the hardcoded ark source, or a dir not found in the list it would move from. (R3808)
+- AddSource refuses a dir that is a disabled source ("enable it"); findSource answers a disabled source's dir with "source is disabled", so pattern edits name the reason. (R3809)
 - SourceName(src): the source's short name — the last segment of its `dir`
   (R3292). A label for a source ark already holds, not a reconstruction of
   another program's directory choice, which is what R3289 forbids.

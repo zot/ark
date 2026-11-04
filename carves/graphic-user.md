@@ -57,6 +57,8 @@ Opened by Bill, 2026-11-03.
       **OPEN (not queued.)** `/mini-spec`. See Item 23.
 - [x] ~~**Item 24 — a regression test for ui-engine's Shutdown double-cancel.**~~ **LANDED (2026-11-04 — `#210`.)**
       In ui-engine. See Item 24.
+- [ ] **Item 25 — console windows flicker when a console-less ark starts subprocesses.**
+      **OPEN (not queued.)** Seen once, not reproduced. See Item 25.
 
 ## What prompted it
 
@@ -428,6 +430,23 @@ Items 10 to 14 came out of Item 2's first run; Bill's calls on each,
   `TestClearedIntervalSurvivesShutdown` in ui-engine, written with the fix.
   Re-pulled that day: without the guard it fails on the panic text, and it
   passes restored. Nothing to change.
+
+- **Item 25.** Seen 2026-11-04 by Bill at the `windows-gpu` desktop, during the
+  emptied-source MessageBox check (symlinks Item 10): in a first pass where he
+  relaunched `ark serve` soon after closing the previous run's console, "a bunch
+  of windows rapidly flickered in and out"; a second pass, with pauses between
+  runs, showed none. Hypothesis, not verified: a console program started by a
+  process that has no console gets a console window of its own, so a server
+  outliving its console (or started with none) flashes a window for every
+  console subprocess it starts. That is how the real desktop flow starts it:
+  `startDetached` (`cmd/ark/detach_windows.go`) gives `ark serve`
+  `CREATE_NO_WINDOW`, so a user might see this on every start. Candidates for
+  the flashing children, from the code: `llamalibs.go`'s GPU probes
+  (`nvidia-smi` and the tool check near line 409) and `indexstate.go`'s
+  `ark _check-index` after an unclean stop. Nothing server-side sets
+  `CREATE_NO_WINDOW` on its children today. First step: reproduce by starting
+  `serve` detached as #208 does and watching the desktop; then give the server's
+  Windows subprocesses `CREATE_NO_WINDOW`.
 
 ## Related
 

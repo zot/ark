@@ -118,8 +118,9 @@ strategy mapping.
 
 ### Error Reporting
 Config errors (identical include/exclude) are reported on every
-operation until resolved. Missing/unresolved files are persisted
-and surfaced through status and listing commands.
+operation until resolved. Unresolved files are persisted and surfaced
+through status and listing commands; a file found missing is removed
+from the index at reconcile (R3803).
 
 ### Tag Tracking
 @tags (format: `@word:`) are extracted from file content during
@@ -240,7 +241,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] crc-Server.md → `server.go`, `watcher.go`, `recall.go`, `embed_debounce.go`
 - [x] crc-ChatVoice.md → `chatvoice.go`, `install/html/ark-content.css`, `theme-patches/base-patch.css`
 - [x] crc-HTTPOperation.md → `httpop.go`
-- [x] crc-CLI.md → `cmd/ark/main.go`, `cmd/ark/configcheck.go`, `cmd/ark/bundlecheck.go`, `dm.go`, `verbose.go`, `cmd/ark/chats.go`, `chats.go`, `cmd/ark/flat_cli.go`, `connections_doc.go`, `cmd/ark/stop_fallback_unix.go`, `cmd/ark/stop_fallback_windows.go`, `cmd/ark/detach_windows.go`, `cmd/ark/detach_other.go`, `cmd/ark/message_cli.go`, `.claude/skills/ark/hermes-messaging.md`, `.claude/agents/ark-messenger.md`, `cmd/ark/check_index_cli.go`
+- [x] crc-CLI.md → `cmd/ark/main.go`, `cmd/ark/configcheck.go`, `cmd/ark/bundlecheck.go`, `dm.go`, `verbose.go`, `cmd/ark/chats.go`, `chats.go`, `cmd/ark/flat_cli.go`, `connections_doc.go`, `cmd/ark/stop_fallback_unix.go`, `cmd/ark/stop_fallback_windows.go`, `cmd/ark/detach_windows.go`, `cmd/ark/detach_other.go`, `cmd/ark/message_cli.go`, `.claude/skills/ark/hermes-messaging.md`, `.claude/agents/ark-messenger.md`, `cmd/ark/check_index_cli.go`, `cmd/ark/emptied_dialog.go`, `cmd/ark/emptied_dialog_windows.go`, `cmd/ark/emptied_dialog_linux.go`, `cmd/ark/emptied_dialog_other.go`
 - [x] crc-Checkpoint.md → `cmd/ark/checkpoint.go`
 - [x] crc-CLITree.md → `cmd/ark/main.go`, `cmd/ark/session_identity.go`, `cmd/ark/link_view.go`, `cmd/ark/connections_cli.go`, `cmd/ark/monitoring_cli.go`, `cmd/ark/embed_cli.go`, `cmd/ark/discussed_cli.go`, `cmd/ark/tag_cli.go`, `cmd/ark/config_cli.go`, `cmd/ark/schedule_cli.go`, `cmd/ark/message_cli.go`, `cmd/ark/ui_cli.go`, `cmd/ark/pubsub_cli.go`, `cmd/ark/flat_cli.go`, `cmd/ark/search_cli.go`, `cmd/ark/bloodhound_cli.go`, `cmd/ark/ext_cli.go`, `cmd/ark/patterns_cli.go`
 - [x] crc-TagBlock.md → `tagblock.go`
@@ -448,12 +449,15 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] test-Searcher.md → `search_test.go`, `search_tag_funnel_test.go`, `search_nildb_test.go`, `chunkfilter_files_test.go`
 - [x] test-ChatVoice.md → `chatvoice_test.go`
 - [x] test-Store.md → `store_test.go`
+- [x] test-FileRemoval.md → `file_removal_test.go`
 - [x] test-Unresolved.md → `store_test.go`, `cmd/ark/main_test.go`
 - [x] test-Tags.md → `indexer_test.go`, `store_test.go`, `ext_test.go`, `ext_insert_test.go`
 - [x] test-Refresh.md → `refresh_force_test.go`
 - [x] test-ChunkRetrieval.md → `search_test.go`
 - [x] test-TagBlock.md → `tagblock_test.go`
 - [x] test-Sweep.md → `db_test.go`
+- [x] test-DisabledSources.md → `disabled_sources_test.go`, `cmd/ark/config_feedback_test.go`
+- [x] test-EmptiedSource.md → `emptied_source_test.go`, `cmd/ark/emptied_dialog_test.go`
 - [x] test-TagDefEmbed.md → `store_test.go`
 - [x] test-SuggestTagNames.md → `librarian_test.go`
 - [x] test-ChunksForTag.md → `librarian_test.go`
@@ -595,7 +599,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [ ] O29: Pubsub: No unit tests for PubSub, EventScheduler, Watchdog, or CLI commands
 - [x] O30: Lua dead code: Source:makeNode() no longer called after mcp.listSource migration. Source._missingPaths also unused. Safe to remove.
 - [ ] O31: Inherited new() on ui-engine prototypes captures root prototype in closure — creates Object type instead of target type. Workaround: use rawget to detect type-specific new(), fall back to session:create. See R846-R848.
-- [ ] O32: No unit tests for mcp.listSource — testable with mock Config and DB.Missing()
+- [ ] O32: No unit tests for mcp.listSource — testable with mock Config
 - [ ] O33: No unit tests for scheduling: ParseDateValue, log file read/write, EnsureUpcoming, ScanScheduleLogs, crankForward
 - [x] O34: (obsolete) day-bucket Store wiring abandoned — event management taken out of the DB; the indexer arms the in-memory priority queue via EnsureUpcoming. See schedule-record-only.md.
 - [x] O35: Lua APIs now registered (2026-06-25): mcp.scheduled, mcp.reschedule, mcp.tagComplete, mcp.fileStatus (R893-R896, server.go:registerLuaFunctions); mcp.subscribe (R897-R898) was already live at server.go:5647
@@ -1347,3 +1351,13 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - T309: R3686 retired by R3793 (2026-11-03 #208: the fresh-install dialog is a prompt, so never prompts narrows to the console)
 - A81: R3797 is honored in code by the `--silent` flag; the switch line itself lives in the winget manifest, which is hand-made per release and not shipped code until the public submission (go-public carve)
 - [ ] O252: `connections.go` FetchChunks reads a chunk's text through `crec.FileIDs[0]` only (R3799's defect, outside the filters): a chunk shared with a missing file listed first answers "chunk content unavailable" though another of its files reads. The other first-file sites (`librarian.go`, `db.go`, `connections_substrate.go`) pick a representative file to label a result rather than read it; whether a missing representative misleads them is unmeasured. Found 2026-11-04 with #209.
+- T310: R45 retired by R3803 (2026-11-04 symlinks Item 10: vanished files are removed at reconcile; the missing list, ark missing, ark dismiss and GET /missing are gone)
+- T311: R83 retired (2026-11-04 symlinks Item 10: vanished files are removed at reconcile; the missing list, ark missing, ark dismiss and GET /missing are gone)
+- T312: R84 retired (2026-11-04 symlinks Item 10: vanished files are removed at reconcile; the missing list, ark missing, ark dismiss and GET /missing are gone)
+- T313: R98 retired (2026-11-04 symlinks Item 10: vanished files are removed at reconcile; the missing list, ark missing, ark dismiss and GET /missing are gone)
+- T314: R843 retired (2026-11-04 symlinks Item 10: vanished files are removed at reconcile; the missing list, ark missing, ark dismiss and GET /missing are gone)
+- T315: R844 retired (2026-11-04 symlinks Item 10: vanished files are removed at reconcile; the missing list, ark missing, ark dismiss and GET /missing are gone)
+- T316: R104 retired (2026-11-04 symlinks Item 10: the M record class is retired; nothing writes or reads it)
+- T317: R99 retired (2026-11-04 symlinks Item 10: the missing list and its dismiss endpoint are gone)
+- [ ] O253: The ark app still carries the retired missing-file UI (symlinks Item 10, 2026-11-04): `apps/ark/app.lua` defaults `isMissing = false` on source-tree nodes and the `Ark.Node.list-item.html` viewdef binds `ui-class-missing`, though the server no longer sends the field; and the Searching header's status text parses a `missing:` line `ark status` no longer prints, so its 👻 count reads 0 forever. Remove both in a `/ui-fast` pass (Frictionless, kept apart from the mini-spec stream).
+- [ ] O254: Saving the config writes the in-memory built-in sources into ark.toml: `EnsureArkSource` and `EnsureLuhmannSource` add them to the live config, and every save of it (server `configMutate` behind `ark config ...`, and since #212 the emptied-source answer) writes them out, though `EnsureArkSource` says its source "does not appear in ark.toml". Seen 2026-11-04: Bill's `~/.ark/ark.toml` holds `dir = "/home/deck/.ark"` (line 117), and the dialog rig's saved ark.toml held both built-ins with the full ark-home allowlist. A written copy freezes the user on that day's allowlist. The fix is likely `allSources()` leaving out the ensured sources when it writes.

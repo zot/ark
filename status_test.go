@@ -105,9 +105,9 @@ func TestStatusUsesStoredStaleCount(t *testing.T) {
 		t.Fatalf("control: expected the mutated file to be live-stale=1, got %d — test cannot distinguish stored from live", liveStale)
 	}
 
-	const wantStale, wantMissing, wantUnresolved = 7, 3, 5
+	const wantStale, wantUnresolved = 7, 5
 	at := time.Unix(1_700_000_000, 0)
-	rc := reconcileCounts{stale: wantStale, missing: wantMissing, unresolved: wantUnresolved, at: at}
+	rc := reconcileCounts{stale: wantStale, unresolved: wantUnresolved, at: at}
 
 	status, err := db.Status(rc, 0)
 	if err != nil {
@@ -115,9 +115,6 @@ func TestStatusUsesStoredStaleCount(t *testing.T) {
 	}
 	if status.Stale != wantStale {
 		t.Fatalf("status.Stale = %d, want the stored %d (a live walk would give %d) — Status walked the corpus", status.Stale, wantStale, liveStale)
-	}
-	if status.Missing != wantMissing {
-		t.Fatalf("status.Missing = %d, want the stored %d", status.Missing, wantMissing)
 	}
 	if status.Unresolved != wantUnresolved {
 		t.Fatalf("status.Unresolved = %d, want the stored %d", status.Unresolved, wantUnresolved)

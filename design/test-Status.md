@@ -36,15 +36,14 @@ never fires, and the test rings on the 2 s timeout.
 **Pulled:** 2026-09-17 — rang
 
 ## Test: status uses the stored counts, never a live file walk
-**Purpose:** R3435 — `Status` reports the stale/missing/unresolved counts from
+**Purpose:** R3435 — `Status` reports the stale/unresolved counts from
 the passed-in reconcileCounts, and never stats or hashes a corpus file. A file
 that is stale on disk does not change what status reports.
 **Input:** index one file; then rewrite it on disk with different content and a
 distinctly different mtime (os.Chtimes), so a live `StaleFiles` would classify it
-`stale`. Call `db.Status(reconcileCounts{stale:7, missing:3, unresolved:5, at:t},
-0)`.
-**Expected:** `status.Stale == 7`, `status.Missing == 3`, `status.Unresolved ==
-5` (the stored values), `status.ReconcileAt == t`; and a control `db.fts.StaleFiles()`
+`stale`. Call `db.Status(reconcileCounts{stale:7, unresolved:5, at:t}, 0)`.
+**Expected:** `status.Stale == 7`, `status.Unresolved == 5` (the stored
+values), `status.ReconcileAt == t`; and a control `db.fts.StaleFiles()`
 reports exactly one `stale` entry — proving 7 is the stored value, not the disk's.
 **Refs:** crc-DB.md, seq-reconcile.md#3.2
 **Code:** status_test.go

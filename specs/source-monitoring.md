@@ -148,6 +148,70 @@ Sweep is part of every Reconcile cycle, not only the post-mutation
 ones. A hand-edit to ark.toml, a startup with an updated config, or
 any other entry into Reconcile produces the same result.
 
+The swept files are removed in bounded batches, one write transaction
+each (see "Remove Files" in `indexing.md`): removing or disabling a large
+source drops thousands of files at once, and one transaction per file
+would commit once per file.
+
+### Disabled sources
+
+A `[[source]]` entry can carry `disabled = true`. A disabled source is
+kept in ark.toml and nowhere else: it is not scanned, watched,
+reconciled, or searched, and its indexed files are swept at the next
+reconcile, chunks and embeddings included, since keeping them would
+slow every search. Re-enabling it is a full re-index.
+
+It exists so a user can switch a source off without losing the work in
+its entry: include and exclude patterns, chunker strategies, an
+`ext_mirror`, which removing the source would throw away. The common
+case is a source on a drive that is not mounted (see "a source whose
+files have all gone" in `indexing.md`).
+
+`ark config disable-source DIR` and `enable-source DIR` set and clear
+it. `ark sources` lists a disabled source with the others, marked
+`disabled`, so switching one off does not make it look forgotten. A
+disabled source still blocks adding the same directory again
+(enable it instead), can still be removed, and is reported as disabled
+by commands that edit a source's patterns. It still counts as configured
+for config tracking: disabling every source is not mistaken for an
+ark.toml that lost its sources, which would stop the server starting. A glob source, or a source a
+glob manages, cannot be disabled; change the glob instead, as with
+removing one.
+
+### An emptied source stops the server from starting
+
+If an active directory source has files in the index but none of them is
+on disk, `ark serve` will not start until the user decides about it. This
+is the startup half of "a source whose files have all gone" in
+`indexing.md`: reconcile holds such a source rather than removing its
+files, and the next start asks. Ark cannot tell a drive someone forgot to
+mount from one unmounted for good, so it does not guess.
+
+The check runs after the index opens and before anything reconciles. It
+groups the index's paths by source and stats a source's files until one
+exists, so a healthy source costs one stat. An unmounted mount point,
+which is usually still there as an empty directory, is caught too.
+
+On a desktop, ark asks about each such source in a dialog: disable it
+(keep its ark.toml entry), remove it, or quit. Disable or remove edits and
+saves ark.toml and startup continues; the reconcile that follows sweeps the
+source's files. Quit exits.
+
+- **Windows:** when the process's window station is visible (not under
+  ssh or a scheduled task), a `MessageBox` with Yes / No / Cancel whose
+  text names them disable / remove / quit. A task dialog with real labels
+  needs Common Controls v6 and so an application manifest, which ark.exe
+  does not carry.
+- **Linux:** when there is a graphical session (`DISPLAY` or
+  `WAYLAND_DISPLAY` set) that is not an ssh session, and `zenity` or
+  `kdialog` is installed, which give real button labels.
+
+Anywhere else, `ark serve` exits with an error naming each source, how many
+indexed files it has, and the fix: mount it and start again, or run
+`ark config disable-source DIR` or `ark config remove-source DIR`, which
+work without a server. A rebuild skips the check, since it re-indexes
+everything anyway.
+
 ## Phase B: Filesystem Watching
 
 The server watches source directories and ark.toml for changes using

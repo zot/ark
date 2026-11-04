@@ -111,7 +111,7 @@ Tags are extracted per-line — keep tag values on a single line.
 ## Status
 
 ```bash
-~/.ark/ark status                          # file/stale/missing counts
+~/.ark/ark status                          # file/stale/unresolved counts
 ~/.ark/ark stale                           # files needing re-index
 ```
 

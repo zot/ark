@@ -1,5 +1,5 @@
 # Server
-**Requirements:** R4, R61-70, R89-102, R132-134, R152-156, R160, R164, R165, R170, R171, R175-177, R202, R204, R210-213, R229, R257, R261-272, R338, R339, R342-359, R387-391, R393-395, R410-412, R414-417, R419, R420, R437-441, R541-546, R563-571, R620, R623, R641, R648, R657-662, R685-691, R735-737, R748-750, R758-764, R767-777, R789, R790, R799, R804, R805, R812, R813, R835-848, R893-898, R914, R917, R919-921, R923, R927-932, R961-963, R975, R990-992, R994, R1014, R1015, R1069-1093, R1098, R1111, R1112, R1151-1199, R1216-1221, R1225-1234, R1243, R1248, R1249, R1266, R1267, R1292, R1295, R1297, R1300, R1378, R1383, R1402-1405, R1423-1432, R1469, R1485-1489, R1495, R1496, R1499, R1501, R1504-1506, R1509-1513, R1556-1564, R1703, R1739, R1740, R1761, R1783-1785, R1859, R1860, R1889, R1979-1982, R2065, R2073-2076, R2078-2080, R2085, R2086, R2089, R2091, R2117, R2129, R2258-2270, R2277, R2280, R2282, R2288-2294, R2296-2301, R2305, R2308, R2313, R2322-2325, R2355, R2356, R2358, R2360, R2361, R2363, R2364, R2379, R2386, R2389-2391, R2393, R2395-2402, R2404-2406, R2408, R2410-2415, R2421, R2426, R2432-2456, R2472, R2480, R2628-2630, R2660, R2661, R2687, R2688, R2694, R2695, R2700, R2701, R2713-2715, R2780, R2787, R2788, R2794, R2795, R2805, R2842, R2843, R2955, R2984-2989, R2998-3001, R3049, R3057, R3077, R3094, R3165, R3231, R3246-3250, R3257, R3259-3262, R3291, R3325, R3329, R3332, R3366, R3370, R3371, R3378, R3379, R3390, R3393, R3395, R3397, R3399, R3414, R3416-3418, R3433, R3434, R3436, R3439, R3441, R3515, R3522, R3524, R3572, R3574, R3579, R3580, R3587, R3590, R3595, R3605, R3606, R3613, R3614, R3619, R3625, R3654, R3655, R3661-3663, R3665-3668, R3670-3673, R3724, R3765, R3776-3779, R3781, R3789, R3791
+**Requirements:** R4, R61-70, R89-97, R100-102, R132-134, R152-156, R160, R164, R165, R170, R171, R175-177, R202, R204, R210-213, R229, R257, R261-272, R338, R339, R342-359, R387-391, R393-395, R410-412, R414-417, R419, R420, R437-441, R541-546, R563-571, R620, R623, R641, R648, R657-662, R685-691, R735-737, R748-750, R758-764, R767-777, R789, R790, R799, R804, R805, R812, R813, R835-842, R845-848, R893-898, R914, R917, R919-921, R923, R927-932, R961-963, R975, R990-992, R994, R1014, R1015, R1069-1093, R1098, R1111, R1112, R1151-1199, R1216-1221, R1225-1234, R1243, R1248, R1249, R1266, R1267, R1292, R1295, R1297, R1300, R1378, R1383, R1402-1405, R1423-1432, R1469, R1485-1489, R1495, R1496, R1499, R1501, R1504-1506, R1509-1513, R1556-1564, R1703, R1739, R1740, R1761, R1783-1785, R1859, R1860, R1889, R1979-1982, R2065, R2073-2076, R2078-2080, R2085, R2086, R2089, R2091, R2117, R2129, R2258-2270, R2277, R2280, R2282, R2288-2294, R2296-2301, R2305, R2308, R2313, R2322-2325, R2355, R2356, R2358, R2360, R2361, R2363, R2364, R2379, R2386, R2389-2391, R2393, R2395-2402, R2404-2406, R2408, R2410-2415, R2421, R2426, R2432-2456, R2472, R2480, R2628-2630, R2660, R2661, R2687, R2688, R2694, R2695, R2700, R2701, R2713-2715, R2780, R2787, R2788, R2794, R2795, R2805, R2842, R2843, R2955, R2984-2989, R2998-3001, R3049, R3057, R3077, R3094, R3165, R3231, R3246-3250, R3257, R3259-3262, R3291, R3325, R3329, R3332, R3366, R3370, R3371, R3378, R3379, R3390, R3393, R3395, R3397, R3399, R3414, R3416-3418, R3433, R3434, R3436, R3439, R3441, R3515, R3522, R3524, R3572, R3574, R3579, R3580, R3587, R3590, R3595, R3605, R3606, R3613, R3614, R3619, R3625, R3654, R3655, R3661-3663, R3665-3668, R3670-3673, R3724, R3765, R3776-3779, R3781, R3789, R3791, R3808, R3811-3813
 
 HTTP server on Unix domain socket. Highlander (one per database).
 Keeps embedding model warm. Runs reconciliation on startup and
@@ -138,7 +138,7 @@ Optionally starts the embedded ui-engine alongside.
 - WritePID(path): write PID file for emergency kill. PidFilePath is `<dbPath>/ark.pid` (R3417); LegacyPidFilePath is the old TMPDIR path stop falls back to once (R3418)
 - CleanupStaleSocket(path): remove socket file if exists and no server
 - HandleSearch, HandleAdd, HandleRemove, HandleScan, HandleRefresh,
-  HandleStatus, HandleFiles, HandleStale, HandleMissing, HandleDismiss,
+  HandleStatus, HandleFiles, HandleStale,
   HandleConfig, HandleUnresolved, HandleResolve: HTTP route handlers,
   each delegates to DB methods, returns JSON.
   HandleStatus (statusOp): binds an fts.Copy() view + snapshots the
@@ -192,6 +192,12 @@ Optionally starts the embedded ui-engine alongside.
   re-points the scheduler at the installed Config, and reconciles (R3673).
 - HandleConfigAddSource: POST /config/add-source
 - HandleConfigRemoveSource: POST /config/remove-source
+- Serve, after Open and the config diff, unless Rebuild: EmptiedSources; if any,
+  resolveEmptied(db, emptied, opts.AskEmptied). For each source ask returns
+  disable, remove or quit; disable/remove run MutateConfig + SaveConfig on the
+  DB actor; quit, or a nil ask (no dialog), makes Serve close and return an
+  error naming every source left, its file count, and the fix. (R3811, R3812, R3813)
+- HandleConfigDisableSource / HandleConfigEnableSource: POST /config/disable-source and /config/enable-source, through configMutate (save, then reconcile, which sweeps or re-indexes). (R3808)
 - HandleConfigAddInclude: POST /config/add-include
 - HandleConfigAddExclude: POST /config/add-exclude
 - HandleConfigRemovePattern: POST /config/remove-pattern
@@ -311,9 +317,8 @@ Optionally starts the embedded ui-engine alongside.
   - mcp:listSource(sourcePath, prototype) — list one directory level
     within a configured source. Returns Lua array of entry tables
     with name, relPath, fullPath, isDir, state, whyPatterns,
-    whySources, whyConflict, isMissing, hasIgnoreFile. Classification
-    uses Config.ShowWhy logic in-process. Missing files from DB
-    included at listed level. If prototype is non-nil, all entries
+    whySources, whyConflict, hasIgnoreFile. Classification
+    uses Config.ShowWhy logic in-process. If prototype is non-nil, all entries
     go through session:create for mutation tracking. Checks once
     for `new` in prototype chain: if present, calls
     prototype:new(table) instead (session:create + init). Entries

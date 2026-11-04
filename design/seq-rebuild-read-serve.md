@@ -39,7 +39,7 @@ lock. Short and self-clearing — accepted (R2990).
        └── the indexer already tolerates nil/idle subsystems
            (its cold-start path), so the scan needs none of them.
 2.3  build the read-only mux: register the curated read handlers
-     (status, search, files, stale, missing, unresolved, tags,
+     (status, search, files, stale, unresolved, tags,
      config); any other path → 503 "rebuild in progress".      [R2987]
 2.4  go http.Serve(listener, mux)
        └── socket is now live; Readers can proxy in.            [R2985]

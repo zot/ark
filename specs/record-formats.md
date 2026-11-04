@@ -38,7 +38,6 @@ change them, we need to update the CLI code so it's up-to-date.
 | `HC`   | Hot correlations                | `HC` + tagname + chunkid:8                                         | float64 score (8 bytes)                                                            |
 | `I`    | Info / settings                 | `I` + name                                                         | string or JSON or counter (8 bytes)                                                |
 | `L`    | Directory symlink               | `L` + path                                                         | empty                                                                              |
-| `M`    | Missing file                    | `M` + fileid:8                                                     | JSON                                                                               |
 | `N`    | File encoding                   | `N` + fileid:8                                                     | JSON (encoding, writable)                                                          |
 | `PC`   | Page content                    | `PC` + fileID varint + page varint                                 | zlib-compressed blob                                                               |
 | `RC`   | Recall Candidate                | `RC` + source_tvid varint + target_chunkid varint (0 = unattached) | varint tally (materialized from `@ext-candidate` `@count`)                         |
@@ -440,13 +439,13 @@ during `ark init` and by config-mutating commands.
 
 ## File State Records
 
-### M — Missing files
+### M — Missing files — RETIRED
 
-- **Key:** `M` + 8-byte big-endian fileid.
-- **Value:** JSON `{path: string, lastSeen: number}`.
-- **Semantic:** files that were indexed but have since disappeared
-  from disk. Not auto-deleted; flagged for the user/agent to decide
-  what to do.
+**Retired 2026-11-04 (symlinks carve Item 10).** `M` + 8-byte big-endian
+fileid, JSON `{path, lastSeen}`, once recorded files that had vanished from
+disk, for review. A vanished file is now removed at reconcile and by `ark
+refresh` (see `indexing.md`), so nothing writes or reads the class. Existing
+`M` records were deleted by a one-off migration; the prefix is free.
 
 ### U — Unresolved files
 

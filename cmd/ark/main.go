@@ -2835,7 +2835,8 @@ func cmdServe(args []string) {
 		}
 	}
 
-	err := ark.Serve(arkDir, ark.ServeOpts{NoScan: *noScan, Force: *force, Compact: resolvedCompact})
+	err := ark.Serve(arkDir, ark.ServeOpts{NoScan: *noScan, Force: *force, Compact: resolvedCompact,
+		AskEmptied: askEmptied()}) // R3812
 	if errors.Is(err, ark.ServerAlreadyRunning) {
 		fmt.Fprintln(os.Stderr, "ark server already running")
 		os.Exit(0)
@@ -2872,13 +2873,12 @@ func printStatus(status *ark.StatusInfo, serverRunning bool) {
 		fmt.Printf("db format: %s\n", status.DBFormat)
 	}
 	// R605, R606: total size parenthesized after file count.
-	// R3435: stale/missing/unresolved are as-of the last reconcile — "-" before
+	// R3435: stale/unresolved are as-of the last reconcile — "-" before
 	// the first reconcile, else "<n> (as of HH:MM:SS)".
 	asOf := status.ReconcileAt
-	fmt.Printf("files: %d (%s)\nstale: %s\nmissing: %s\nunresolved: %s%s\n",
+	fmt.Printf("files: %d (%s)\nstale: %s\nunresolved: %s%s\n",
 		status.Files, formatBytes(status.TotalSize),
 		formatStatusCount(status.Stale, asOf),
-		formatStatusCount(status.Missing, asOf),
 		formatStatusCount(status.Unresolved, asOf),
 		formatUnresolvedReasons(status.UnresolvedByReason))
 	fmt.Printf("chunks: %d\nsources: %d\n", status.Chunks, status.Sources)
@@ -3396,15 +3396,15 @@ func cmdFiles(args []string) {
 			if err != nil {
 				fatal(err)
 			}
-			staleList, _ := d.Stale()
-			missingList, _ := d.Missing()
+			// R3805: S and M from one walk; M is a file gone from disk now.
+			staleList, missingList, _ := d.StaleAndMissing()
 			staleSet := make(map[string]bool, len(staleList))
 			for _, s := range staleList {
 				staleSet[s] = true
 			}
 			missingSet := make(map[string]bool, len(missingList))
 			for _, m := range missingList {
-				missingSet[m.Path] = true
+				missingSet[m] = true
 			}
 			// R3376: --status answers in the canonical namespace whatever
 			// spelling the query used, so the query is resolved into it. The
@@ -3513,43 +3513,6 @@ func cmdStale(args []string) {
 	)
 }
 
-// CRC: crc-CLI.md | R83
-func cmdMissing(args []string) {
-	fs := flag.NewFlagSet("missing", flag.ExitOnError)
-	fs.Usage = func() {
-		fmt.Fprintln(os.Stderr, "Usage: ark missing [PATTERN...]\n\nList files that are indexed but no longer exist on disk.\nOptional patterns to filter the list.")
-	}
-	fs.Parse(args)
-	patterns := fs.Args()
-
-	proxyOrLocal(
-		func(client *http.Client) error {
-			var missing []ark.MissingRecord
-			if err := proxyDecode(client, "GET", "/missing", nil, &missing); err != nil {
-				return err
-			}
-			var paths []string
-			for _, m := range missing {
-				paths = append(paths, m.Path)
-			}
-			printLines(filterPaths(paths, patterns))
-			return nil
-		},
-		func(d *ark.DB) error {
-			missing, err := d.Missing()
-			if err != nil {
-				return err
-			}
-			var paths []string
-			for _, m := range missing {
-				paths = append(paths, m.Path)
-			}
-			printLines(filterPaths(paths, patterns))
-			return nil
-		},
-	)
-}
-
 // parseDiscussedTagArg parses one `@name[:value]` token and returns
 // the (tag, value) pair. The leading `@` is required. Names and
 // values may not contain `\x00`.
@@ -3597,36 +3560,6 @@ func parseDiscussedList(s string) ([]ark.Discussed, error) {
 		out = append(out, ark.Discussed{Tag: tag, Value: value})
 	}
 	return out, nil
-}
-
-// CRC: crc-CLI.md | R84
-func cmdDismiss(args []string) {
-	fs := flag.NewFlagSet("dismiss", flag.ExitOnError)
-	fs.Usage = func() {
-		fmt.Fprintln(os.Stderr, "Usage: ark dismiss <path|pattern>...\n\nRemove missing files from the index. Accepts paths or glob patterns.")
-	}
-	fs.Parse(args)
-
-	patterns := fs.Args()
-	if len(patterns) == 0 {
-		fmt.Fprintln(os.Stderr, "error: no files or patterns specified")
-		os.Exit(1)
-	}
-
-	proxyOrLocal(
-		func(client *http.Client) error {
-			if err := proxyOK(client, "POST", "/dismiss", map[string]any{"patterns": patterns}); err != nil {
-				return err
-			}
-			return nil
-		},
-		func(d *ark.DB) error {
-			if err := d.Dismiss(patterns); err != nil {
-				return err
-			}
-			return nil
-		},
-	)
 }
 
 func cmdGrams(args []string) {

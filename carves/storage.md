@@ -46,6 +46,8 @@ time, as `db-split`; renamed `storage` the same day when the profiling pass
 - [x] ~~**Item 12 — each search argument is a required phrase.**~~ **LANDED (2026-11-03 — `#206`.)** `/mini-spec`. See Item 12.
 - [x] ~~**Item 13 — stacked rows from `/search/grouped` narrow the results.**~~ **LANDED (2026-11-04 — `#209`.)**
       `/mini-spec`. See Item 13.
+- [ ] **Item 14 — a file record has one name.** **OPEN (#213.)**
+      `/mini-spec`, in microfts2 then ark. See Item 14.
 
 <a id="problem"></a>
 ## The problem
@@ -590,9 +592,32 @@ mini-spec) and a leftover staging copy, still indexed as missing, as any
 missing file is until dismissed. The chunk filter read text only through
 the chunk's first file, the missing one, so R1401 kept it. Both defects are
 now in [chunk-filters.md](../specs/chunk-filters.md) (R3799, R3800). Item 12's handler
-test sends a `session` for this reason; once this lands it should send none,
-the way the UI does.
+test, which sent a `session` for this reason, now sends none, the way the UI
+does.
 
+**Item 14.** Found 2026-11-04 while closing Item 13. microfts2's F record
+holds `Names []string`, and the original storage spec (microfts2 `ca0f64d`,
+2026-03-14) says why: "names (handles dup files)", identical files sharing one
+record under several names. That was never built; deduplication landed at the
+chunk instead (a copy gets its own F record, and the shared chunk lists both
+file IDs), and the only writer of `Names` is the respelling path, which
+replaces `Names[0]`. So every record has one name, and every reader takes
+`Names[0]`, which reads as though a list were being ignored.
+DECIDED (Bill, 2026-11-04): it becomes a string, `Name`. About 20 sites in
+microfts2 and 19 in ark (measured 2026-11-04), plus tests.
+~~Proposed: the Go type changes and the on-disk encoding does not, so no
+format bump and no rebuild.~~ DECIDED (Bill, 2026-11-04, superseding that
+proposal): **the count goes from the record too.** R717's
+`[filecount] [name]...` becomes `[name]`. ark has no other users, and a
+vestigial field kept for backward compatibility only confuses the next
+reader. So microfts2's format version is bumped, and an index in the old
+format refuses to open and says what to do (Item 11's machinery). Bill's own
+index is converted by a one-off Go program rather than rebuilt, so it keeps its
+embeddings: with the server stopped and `index.db` backed up, it rewrites every
+F record from the old layout to the new and stamps the new version. It also
+deletes every `M` (missing-file) record, whose class symlinks Item 10 retires
+(Bill, 2026-11-04). The program is a throwaway in `.scratch/`, deleted once it
+has run.
 ## Decisions
 
 - DECIDED (Bill, 2026-11-02): the split is its own carve, apart from

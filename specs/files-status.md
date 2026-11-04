@@ -34,6 +34,10 @@ Columns: status, bytes, chunks, path. Right-aligned numeric columns.
 
 For missing files, bytes and chunks are 0.
 
+`S` and `M` come from one walk of the index's file statuses: `M` is a file
+that walk finds gone from disk right now (it will be removed at the next
+reconcile or `ark refresh`), not a record kept for it.
+
 ## Verbose Mode (--detail)
 
 With `--detail`, show per-file chunk size statistics after the summary line.

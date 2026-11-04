@@ -1,5 +1,5 @@
 # DB
-**Requirements:** R1-3, R5-7, R28-34, R40, R127-130, R135-138, R161-163, R166-168, R196-200, R236-255, R257, R382, R383, R392, R506, R510, R563-568, R605, R606, R617-619, R621, R622, R624-630, R636-638, R663-668, R682, R692, R714, R716, R719-721, R723, R765, R766, R909, R986-990, R993, R995, R1020-1022, R1051-1068, R1130, R1145-1150, R1507, R1508, R1517-1522, R1539-1542, R1550-1555, R1832, R1871, R1879-1882, R1903, R1909-1912, R1923-1925, R1948, R1952, R1976-1978, R1985-1987, R2028, R2086-2088, R2138-2142, R2147-2150, R2162, R2271-2275, R2281, R2285-2287, R2366-2378, R2386, R2387, R2389-2401, R2403, R2407, R2473, R2478-2482, R2913, R2914, R2952, R2954, R2955, R2974, R2976-2978, R2981, R2982, R2986, R2989, R2994, R2998, R2999, R3005, R3047, R3051-3055, R3069, R3071, R3073, R3075, R3077, R3078, R3086, R3087, R3089, R3090, R3092, R3100-3103, R3106, R3107, R3163, R3165, R3171, R3179, R3180, R3186, R3214, R3216, R3217, R3220, R3221, R3223, R3244, R3245, R3248, R3255, R3263, R3264, R3266, R3344, R3346, R3351, R3358-3361, R3367, R3370, R3381, R3382, R3390, R3395, R3433-3436, R3567-3569, R3571, R3574, R3589, R3601, R3602, R3607-3609, R3648, R3651, R3652, R3661-3664, R3673-3675, R3700-3702, R3720, R3722, R3744-3748, R3756, R3762, R3764, R3766-3775, R3779, R3780, R3784, R3785
+**Requirements:** R1-3, R5-7, R28-34, R40, R127-130, R135-138, R161-163, R166-168, R196-200, R236-255, R257, R382, R383, R392, R506, R510, R563-568, R605, R606, R617-619, R621, R622, R624-630, R636-638, R663-668, R682, R692, R714, R716, R719-721, R723, R765, R766, R909, R986-990, R993, R995, R1020-1022, R1051-1068, R1130, R1145-1150, R1507, R1508, R1517-1522, R1539-1542, R1550-1555, R1832, R1871, R1879-1882, R1903, R1909-1912, R1923-1925, R1948, R1952, R1976-1978, R1985-1987, R2028, R2086-2088, R2138-2142, R2147-2150, R2162, R2271-2275, R2281, R2285-2287, R2366-2378, R2386, R2387, R2389-2401, R2403, R2407, R2473, R2478-2482, R2913, R2914, R2952, R2954, R2955, R2974, R2976-2978, R2981, R2982, R2986, R2989, R2994, R2998, R2999, R3005, R3047, R3051-3055, R3069, R3071, R3073, R3075, R3077, R3078, R3086, R3087, R3089, R3090, R3092, R3100-3103, R3106, R3107, R3163, R3165, R3171, R3179, R3180, R3186, R3214, R3216, R3217, R3220, R3221, R3223, R3244, R3245, R3248, R3255, R3263, R3264, R3266, R3344, R3346, R3351, R3358-3361, R3367, R3370, R3381, R3382, R3390, R3395, R3433-3436, R3567-3569, R3571, R3574, R3589, R3601, R3602, R3607-3609, R3648, R3651, R3652, R3661-3664, R3673-3675, R3700-3702, R3720, R3722, R3744-3748, R3756, R3762, R3764, R3766-3775, R3779, R3780, R3784, R3785, R3803-3807, R3811, R3815
 
 Main ark facade. Owns the bbolt database lifecycle — the file is microfts2's
 (`fts.DB() *bbolt.DB`); ark opens its own `ark` bucket inside it, and a
@@ -49,7 +49,7 @@ document this on the API. (R986, R993, R995, R3163)
   flight and reconcileWalkPending records a reconcile that arrived during it.
   Actor-owned, plain bools with no guard. reconcileWalking also holds writeIdle
   open so a rebuild's WaitWritesIdle cannot return mid-walk. (R3433, R3434)
-- reconcileStats: reconcileCounts — the stale/missing/unresolved counts (plus
+- reconcileStats: reconcileCounts — the stale/unresolved counts (plus
   the unresolved-by-reason map) the last reconcile computed, with the wall-clock
   time it computed them. Written on the actor by captureReconcileStats, read via
   the bindStatusRead snapshot; actor-owned, a plain struct with no guard. The
@@ -221,7 +221,7 @@ document this on the API. (R986, R993, R995, R3163)
   record's header and chunk count (R3764). **Runs off the
   DB actor** on a bound fts.Copy() view (R3436) and **never walks the corpus**
   (R3435): it does not call StaleFiles and stats/hashes no indexed file. The
-  stale/missing/unresolved counts and their as-of time come from `rc` — the
+  stale/unresolved counts and their as-of time come from `rc` — the
   last reconcile's captured counts, passed in by the caller; the tmp-file count
   comes from `tmpCount`, snapshotted on the actor at bind time (the view carries
   no tmpPaths). Computes the database file size from os.Stat on the database
@@ -248,9 +248,29 @@ document this on the API. (R986, R993, R995, R3163)
   record-formats.md (minus no-status-display classes like S); an
   unlabeled class is silently omitted by buildRecordCounts. (R2473,
   R2478, R2479, R2480, R2481, R2482, R3078)
+- vanishedBatches(cfg, statuses, size): from one walk's file statuses, group
+  the missing files by their directory source (findSourceIn). A source every one
+  of whose indexed files is missing is held: none of its files is listed, and its
+  directory is returned for the log. Missing files of other sources, and missing
+  files under no directory source, are cut into batches of at most `size` paths.
+  Pure, no I/O. (R3803, R3804)
+- Refresh(patterns) and RefreshAsync: both partition one StaleFiles walk (Refresh
+  through Indexer.RefreshStale, which now returns every status) and remove the
+  vanishedBatches result through Indexer.RemoveFiles: Refresh in its own call,
+  RefreshAsync through enqueueWrite with the write actor's ftsCopy. Each held
+  source is logged. (R3803, R3804)
+- StaleAndMissing(): the stale and missing paths of one StaleFiles walk, for
+  `ark files --status`'s S and M marks. (R3805)
+- DiffConfig compares and counts allSources() on both sides, so a disabled
+  source is still configured and disabling every source is no catastrophe. (R3815)
+- emptiedSources(cfg, paths, exists): group the index's paths by active
+  directory source (findSourceIn) and report each source with at least one
+  indexed path of which none exists, with its count. Stops statting a source
+  at its first existing path. Pure apart from the injected exists. EmptiedSources()
+  runs it over fts.FileIDPaths() and os.Stat. (R3811)
 - captureReconcileStats(staleCount): on the DB actor, record what the reconcile
   just computed for `ark status` to report off-actor — `staleCount` (the
-  stale-file partition), plus the M-record and U-record counts and the
+  stale-file partition), plus the U-record count and the
   unresolved-by-reason breakdown, stamped with the wall-clock time — into the
   actor-owned `reconcileStats` field. Called at the end of RefreshAsync, which
   runs on the actor in the reconcile's apply step. (R3435)
@@ -342,7 +362,10 @@ document this on the API. (R986, R993, R995, R3163)
   patterns. If the result is not Included, remove via Indexer.RemoveFile —
   the same canonical removal path as `ark remove`, so chunks/tag
   values/ext routings drop consistently (R2141). Sweep is part of every
-  Reconcile cycle (R2138, R2142).
+  Reconcile cycle (R2138, R2142). The swept paths are removed through
+  Indexer.RemoveFiles in vanishedRemoveBatch-sized batches, each its own
+  write-actor job in SweepAsync (R3806). A disabled source is not in
+  Sources, so its files are unclaimed and swept (R3807).
 - postCoalescedReconcile(scan): post scan so at most one reconcile is active and
   one pending (R346, R3351). The gate is a **separate, earlier closure** than the
   scan, and that is the mechanism rather than a style choice: the pending mark
