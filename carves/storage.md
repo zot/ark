@@ -52,8 +52,7 @@ time, as `db-split`; renamed `storage` the same day when the profiling pass
       `/mini-spec`, in microfts2 then ark. See Item 14.
 - [x] ~~**Item 15 — drop the F record's token bag.**~~ **LANDED (2026-11-04 — `#218`.)**
       `/mini-spec`, in microfts2 then ark. Never read; 94.7% of F. See Item 15.
-- [ ] **Item 16 — postings carry the counts; chunks carry no lists.** **OPEN (not
-      queued.)** `/mini-spec`, a microfts2 redesign. See Item 16.
+- [ ] **Item 16 — postings carry the counts; chunks carry no lists.** **OPEN (#219.)** `/mini-spec`, a microfts2 redesign. See Item 16.
 - [ ] **Item 17 — minified and generated files.** **OPEN (not queued.)**
       Detect them and propose each as a commented-out exclude in its source,
       for a person to accept. Needs Item 5. See Item 5 (the measurements) and
@@ -907,6 +906,17 @@ having only if this does not. To settle in design: whether search speed holds
 decodes candidates' `C` records), the lazy-deletion set's lifetime, and the
 migration (likely a rebuild, since every `C`, `T` and `W` record changes).
 
+Read in the scorers on 2026-11-04: density and BM25 use only the chunk's
+counts of the query's trigrams, plus one per-chunk length; coverage, overlap
+and fuzzy use presence only. So counts in the T/W values give every scorer
+what it reads. Two things found on the way, for the design: search today
+copies a candidate's whole trigram list into a map (`chunkCounts`) to look up
+a handful of query trigrams, so the new walk may be faster rather than slower;
+and the length both scorers normalize by is the distinct-token count
+(`len(crec.Tokens)`), not the token total that standard BM25 uses. A rebuild
+would renumber chunks, which ark's records (embeddings among them) are keyed
+by, so a converter that keeps chunk ids is the likelier migration.
+
 **Item 17.** Split from Item 5 on 2026-11-04 (DECIDED below): the detection
 of minified and generated files and the proposals written as comments, whose
 measurements and open design questions are still in Item 5's text. Item 5
@@ -943,6 +953,10 @@ became the writer they need.
   15% to 5%, since the operation costs seconds, not a minute; packing passes
   are adaptive, repeating while a pass lowers the highest live page by at
   least 1% of the file, at most 3.
+
+- DECIDED (Bill, 2026-11-04): Item 16 is queued measure-first (#219): a
+  prototype of the new T/W value walk on a copy of the index, timed and scored
+  against today's C-record decode, before any spec.
 
 - DECIDED (Bill, 2026-11-04): Item 5 is the lossless ark.toml writer alone
   (#217, with gap O254's fix), and detection with its proposals is Item 17.
