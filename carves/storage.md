@@ -50,7 +50,7 @@ time, as `db-split`; renamed `storage` the same day when the profiling pass
       `/mini-spec`. See Item 13.
 - [x] ~~**Item 14 — a file record has one name.**~~ **LANDED (2026-11-04 — `#213`.)**
       `/mini-spec`, in microfts2 then ark. See Item 14.
-- [ ] **Item 15 — drop the F record's token bag.** **OPEN (#218.)**
+- [x] ~~**Item 15 — drop the F record's token bag.**~~ **LANDED (2026-11-04 — `#218`.)**
       `/mini-spec`, in microfts2 then ark. Never read; 94.7% of F. See Item 15.
 - [ ] **Item 16 — postings carry the counts; chunks carry no lists.** **OPEN (not
       queued.)** `/mini-spec`, a microfts2 redesign. See Item 16.
@@ -228,6 +228,15 @@ earlier page map counted at 156,112, and 148,018 after only 12,000 writes, so
 its overflow classification went wrong; its file sizes and high-water marks
 stand. What it does support for #216: pack-and-truncate's file did not grow
 under the workload at all.
+
+**The first live pack-and-truncate regrew too** (2026-11-04, 20:18, the start
+after #218's migration). 22.8% free, three passes in 41 s, 1.2 GB to 974.9 MB;
+two minutes later the file was 1,309,396,992 bytes, with 265.7 MB of it free
+pages and 765 pending (`ark status --db`). So the regrowth is not the copy's
+full leaves alone: pages freed during startup could not be reused while the
+startup writes ran, and new ones were taken at the end instead. That fits the
+pinned-pages candidate (a read transaction held across the startup writes) and
+is the next thing to measure here.
 
 What incremental compaction would buy is mostly disk space: free pages inside
 the file are reused anyway. With the vectors in their own file, "compact" for
@@ -873,6 +882,8 @@ claims, a microfts2 format bump like #213's (format "5"), with Bill's index
 converted by a throwaway splice or a rebuild. Independent of Item 16, and small
 next to it, so it can go first. Not measured: the time appends spend on the
 bag.
+
+**Landed as #218 (2026-11-04).** microfts2 format `"5"`; the layout and its history are in microfts2's `specs/storage.md` and its migration `complete/005-f-no-token-bag.md` (R765-R769). Bill's index went from 120.4 MB of F records to 6.4 MB.
 
 **Item 16.** Found 2026-11-04 by #215, from Bill's question whether a chunk
 needs its trigram list when every trigram already lists its chunks. Each `C`
