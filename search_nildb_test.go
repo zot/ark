@@ -1,5 +1,7 @@
 package ark
 
+// CRC: crc-Searcher.md | Test: test-Searcher.md | R2959, R1401
+
 import (
 	"testing"
 
@@ -24,7 +26,7 @@ func TestResolveChunkLocationNilDB(t *testing.T) {
 	}
 	paths := map[uint64]string{42: "/tmp/overlay-doc.md"}
 
-	if _, _, ok := resolveChunkLocation(crec, paths); ok {
+	if _, _, ok := resolveChunkLocation(crec, 42, paths); ok {
 		t.Fatalf("expected unresolved for a DB-less (overlay) CRecord, got ok=true")
 	}
 }

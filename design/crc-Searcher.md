@@ -1,5 +1,5 @@
 # Searcher
-**Requirements:** R46-60, R108-116, R183-186, R188-190, R192, R193, R215-228, R372-375, R403-409, R512-516, R572, R574-578, R585-589, R593-604, R652, R653, R672, R673, R683, R684, R697-700, R738, R744-747, R750, R939, R940, R950, R1094-1097, R1139-1141, R1230, R1395-1401, R1470, R1471, R1703-1708, R1783-1785, R1787, R1867-1872, R1915-1918, R1921, R1922, R1932-1935, R1939, R2128, R2433, R2434, R2453-2456, R2951, R2959, R3163, R3192, R3193, R3195, R3197, R3359, R3362, R3377, R3400-3402, R3571, R3573, R3584, R3587, R3590, R3620, R3641, R3788, R3789, R3791, R3792
+**Requirements:** R46-60, R108-116, R183-186, R188-190, R192, R193, R215-228, R372-375, R403-409, R512-516, R572, R574-578, R585-589, R593-604, R652, R653, R672, R673, R683, R684, R697-700, R738, R744-747, R750, R939, R940, R950, R1094-1097, R1139-1141, R1230, R1395-1401, R1470, R1471, R1703-1708, R1783-1785, R1787, R1867-1872, R1915-1918, R1921, R1922, R1932-1935, R1939, R2128, R2433, R2434, R2453-2456, R2951, R2959, R3163, R3192, R3193, R3195, R3197, R3359, R3362, R3377, R3400-3402, R3571, R3573, R3584, R3587, R3590, R3620, R3641, R3788, R3789, R3791, R3792, R3799, R3800
 
 Queries one or both engines and merges or intersects results.
 Optionally retrieves chunk text or full file content.
@@ -10,6 +10,7 @@ Optionally retrieves chunk text or full file content.
 - store: *Store — store for tag index queries and centroid (EF) reads
 
 ## Does
+- Chunk text for a filter (R3799): `chunkText` reads a chunk through each of its files in `CRecord.FileIDs` order, resolving each with `resolveChunkLocation(crec, fileID, paths)`, and returns the first that reads. A shared chunk can list a missing file first (missing files keep their claims until dismissed), so reading only the first made the chunk unverifiable and R1401 let it through every text filter. nil only when no file reads.
 - Contains terms (R3788, R3789): `SearchOpts.ContainsTerms` carries the primary contains entry's terms as a list and SearchSplit searches with microfts2's `SearchTerms` when it is set (`Contains`, the string, when it is not: the Lua UI and an older client). A filter row's `ChunkFilterRow.Terms` likewise; `ContainsTermsChunkFilter` keeps a chunk holding every term as a case-insensitive substring, and a row with only `Query` keeps today's single-substring `ContainsChunkFilter`.
 - withFTS(fts): return a copy of the Searcher bound to an alternate fts
   (typically fts.Copy()), so an off-actor read operation (substrateOp)
@@ -110,6 +111,9 @@ Optionally retrieves chunk text or full file content.
   everything else → "text". Highlight tokens derived from the
   effective query — falls back to opts.Contains, opts.About, or
   opts.Regex[0] when mode extraction clears the query string.
+  Rows need a chunk cache to read text; when the caller supplied
+  none (no named session), SearchGrouped makes one for the search,
+  so every non-about row applies either way (R3800).
 - RenderPreview(chunk, strategy, queryTokens): render chunk text as
   HTML for app display. Strategy determines renderer: goldmark for
   markdown, ChatVoice's voice segments (goldmark per segment) for

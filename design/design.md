@@ -445,7 +445,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] test-VerseResolution.md → `verse_resolution_test.go`
 - [x] test-BibleRender.md → `bibleview_test.go`
 - [x] test-Matcher.md → `match_test.go`, `match_windows_test.go`
-- [x] test-Searcher.md → `search_test.go`, `search_tag_funnel_test.go`, `search_nildb_test.go`
+- [x] test-Searcher.md → `search_test.go`, `search_tag_funnel_test.go`, `search_nildb_test.go`, `chunkfilter_files_test.go`
 - [x] test-ChatVoice.md → `chatvoice_test.go`
 - [x] test-Store.md → `store_test.go`
 - [x] test-Unresolved.md → `store_test.go`, `cmd/ark/main_test.go`
@@ -1346,3 +1346,4 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - T308: R1782 retired by R3790 (2026-11-03 #206: -parse lists a contains entry's terms separately)
 - T309: R3686 retired by R3793 (2026-11-03 #208: the fresh-install dialog is a prompt, so never prompts narrows to the console)
 - A81: R3797 is honored in code by the `--silent` flag; the switch line itself lives in the winget manifest, which is hand-made per release and not shipped code until the public submission (go-public carve)
+- [ ] O252: `connections.go` FetchChunks reads a chunk's text through `crec.FileIDs[0]` only (R3799's defect, outside the filters): a chunk shared with a missing file listed first answers "chunk content unavailable" though another of its files reads. The other first-file sites (`librarian.go`, `db.go`, `connections_substrate.go`) pick a representative file to label a result rather than read it; whether a missing representative misleads them is unmeasured. Found 2026-11-04 with #209.

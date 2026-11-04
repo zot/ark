@@ -55,6 +55,8 @@ Opened by Bill, 2026-11-03.
       queued.)** `/ui-fast`. Needs Item 20. See Item 22.
 - [ ] **Item 23 — `/content` shows a run of chunks: `range=` … `&end=`.**
       **OPEN (not queued.)** `/mini-spec`. See Item 23.
+- [x] ~~**Item 24 — a regression test for ui-engine's Shutdown double-cancel.**~~ **LANDED (2026-11-04 — `#210`.)**
+      In ui-engine. See Item 24.
 
 ## What prompted it
 
@@ -408,6 +410,24 @@ Items 10 to 14 came out of Item 2's first run; Bill's calls on each,
   how the two keys interleave (`range=a&range=b&end=c` would pair `c` with
   `a`). Proposed, to confirm: runs show in URL order, each marked off from the
   next, and overlapping runs are shown as asked rather than merged.
+
+- **Item 24.** Found 2026-11-04 in ark's server log: one `close of closed
+  channel` panic at shutdown, 2026-10-21 23:40, in ui-engine's
+  `LuaSession.Shutdown` → `cancelTimer`. Shutdown cancels every registered
+  timer handle, and an interval Lua had already cleared was stopped a second
+  time. The fix is ui-engine `a67d888` (R102: cancelling a cleared timer again
+  is a no-op), committed four hours before the panic, which came from a server
+  still running an older binary. It is tagged in v0.23.0 and v0.23.1, and ark
+  and frictionless both pin v0.23.1, so the release carries it. What is not
+  known is whether a test fails without the guard. The part: find that test,
+  or write it, and pull its alarm by removing the `entry.cancelled` check.
+  DECIDED (Bill, 2026-11-04): ui-engine issues are fixed before ark releases,
+  so this lives here.
+
+  LANDED (2026-11-04, #210): the test already existed,
+  `TestClearedIntervalSurvivesShutdown` in ui-engine, written with the fix.
+  Re-pulled that day: without the guard it fails on the panic text, and it
+  passes restored. Nothing to change.
 
 ## Related
 

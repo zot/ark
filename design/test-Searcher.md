@@ -82,6 +82,7 @@ guard the call panicked at `microfts2.(*DB).readFRecord` on a nil receiver.
 **Expected:** no case returns a `fenced/` chunk; (b) and (c) still disable the noise filter (R940 unchanged)
 **Refs:** crc-Searcher.md, seq-search.md
 **Code:** search_tag_funnel_test.go
+**Alarm:** 1
 **Fire alarm:** let a positive `-files` row disable the fence as it disables the noise filter (return nil fence from the same early exit); red on (b). Case (d) also guards the append: assigning `opts.ExcludeFiles = fence` instead of appending loses the explicit exclude, and `other/` comes back
 **Inject:** search.go:Searcher.defaultExcludes, search.go:Searcher.SearchTagChunks
 **Pulled:** 2026-10-25 — rang
@@ -92,6 +93,7 @@ guard the call panicked at `microfts2.(*DB).readFRecord` on a nil receiver.
 **Expected:** `fenced/` chunks return; `noise/` chunks stay hidden
 **Refs:** crc-Searcher.md
 **Code:** search_tag_funnel_test.go
+**Alarm:** 2
 **Fire alarm:** clear the noise list too when `opts.System` is set; red on the noise chunk
 **Inject:** search.go:Searcher.defaultExcludes
 **Pulled:** 2026-10-25 — rang
@@ -102,6 +104,7 @@ guard the call panicked at `microfts2.(*DB).readFRecord` on a nil receiver.
 **Expected:** only the routed `noise/` chunk returns
 **Refs:** crc-Searcher.md
 **Code:** search_tag_funnel_test.go
+**Alarm:** 3
 **Fire alarm:** apply the noise list to every candidate, ignoring `routed`; red on the routed noise chunk
 **Inject:** search.go:Searcher.SearchTagChunks
 **Pulled:** 2026-10-25 — rang
@@ -112,6 +115,30 @@ guard the call panicked at `microfts2.(*DB).readFRecord` on a nil receiver.
 **Expected:** {A}
 **Refs:** crc-Searcher.md
 **Code:** search_tag_funnel_test.go
+**Alarm:** 4
 **Fire alarm:** skip the value check (`p.MatchValue`); red when a `status:open` predicate still returns A
 **Inject:** search.go:routedPrimaryChunks
 **Pulled:** 2026-10-25 — rang
+
+## Test: a filter reads a shared chunk through a file that still exists
+**Purpose:** a chunk shared with a missing file must be verifiable through its other file, so a row it does not match rejects it (R3799). Found 2026-11-04: moved carves kept their pre-move paths as missing files, and chunks listing those first passed a `contains` row for a word found nowhere.
+**Input:** two files with identical content (one shared chunk), the first indexed then deleted from disk without a rescan, as a moved or deleted file stays until dismissed. Precondition asserted: the chunk's `FileIDs[0]` maps to the deleted path, or the test proves nothing.
+**Expected:** `chunkText` returns the chunk's text; a `ContainsTermsChunkFilter` for a word in the chunk keeps it and one for a word not in it rejects it. The same holds when the first file does not resolve at all (its ID absent from the path map) rather than failing to read.
+**Refs:** crc-Searcher.md, R3799, R1401
+**Code:** chunkfilter_files_test.go
+**Alarm:** 5
+**Fire alarm:** read only `crec.FileIDs[0]` again (the old `resolveChunkLocation`); `chunkText` returns nil and the absent-word filter keeps the chunk. Second injection, found past the list: return nil instead of trying the next file when one does not resolve; red on the unresolved-path case only
+**Inject:** search.go:chunkText
+@alarm-hash: 97e73fc09ec8834f
+**Pulled:** 2026-11-04 — rang — first-file-only read: all three assertions red (nil text, absent-word row kept the chunk, unresolved case nil); return-nil-on-unresolved: red on the unresolved case only *Earlier —* 2026-11-04 — rang — chunkText returned nil for the shared chunk and the absent-word row kept it
+## Test: rows apply to a grouped search with no session
+**Purpose:** the search panel sends no session; its rows must still narrow the results (R3800)
+**Input:** `TestSearchGroupedReadsFieldLikeAShell`'s cases, with no `session` in any body (as the panel sends them), plus a row for a word found nowhere
+**Expected:** the row cases narrow as before; the absent-word row returns no groups
+**Refs:** crc-Searcher.md, crc-Server.md, R3800
+**Code:** shellterms_test.go
+**Alarm:** 6
+**Fire alarm:** build the non-about rows only when `opts.Cache != nil` again; the absent-word case returns every `said` file
+**Inject:** search.go:Searcher.SearchGrouped
+@alarm-hash: 665eecc79854f091
+**Pulled:** 2026-11-04 — rang — the absent-word row returned all three said files, and Item 12's "a row is read the same way" lost its narrowing too

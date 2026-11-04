@@ -2374,6 +2374,8 @@ Bigrams removed from microfts2 (2026-03-22). Typo tolerance now via SearchFuzzy.
 
 ## Feature: Chunk-Level Filter Closures
 **Source:** specs/chunk-filters.md
+- **R3799:** A chunk filter reads a chunk's text through each of the chunk's files in `CRecord.FileIDs` order, and the first that resolves and reads supplies it; the chunk is unverifiable (R1401) only when none can. A missing file keeps its claim on its chunks until dismissed, so the first file may be one that no longer exists.
+- **R3800:** The grouped search applies every non-about filter row whether or not the caller supplied a chunk cache: with none (no named session), it makes one for that search.
 
 ### resolveChunkLocation
 - **R1395:** `resolveChunkLocation` resolves a CRecord to (path, range) using a pre-computed fileIDPaths map

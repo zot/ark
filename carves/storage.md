@@ -44,8 +44,8 @@ time, as `db-split`; renamed `storage` the same day when the profiling pass
       `NoSync`, a synced shutdown, and automatic rebuild after a crash. See Item 10.
 - [x] ~~**Item 11 — an index in another format says what to do.**~~ **LANDED (2026-11-03 — `#205`.)** `/mini-spec`, with microfts2. See Item 11.
 - [x] ~~**Item 12 — each search argument is a required phrase.**~~ **LANDED (2026-11-03 — `#206`.)** `/mini-spec`. See Item 12.
-- [ ] **Item 13 — stacked rows from `/search/grouped` narrow the results.** **OPEN (#209.)**
-      **OPEN (not queued.)** `/mini-spec`. See Item 13.
+- [x] ~~**Item 13 — stacked rows from `/search/grouped` narrow the results.**~~ **LANDED (2026-11-04 — `#209`.)**
+      `/mini-spec`. See Item 13.
 
 <a id="problem"></a>
 ## The problem
@@ -582,7 +582,14 @@ A primary `contains` search for `daneel` returns 15 groups. Adding a stacked
   these four is not known.
 
 So two defects: rows need a cache whether or not a session was named, and
-something lets non-matching chunks through when they apply. Item 12's handler
+something lets non-matching chunks through when they apply.
+
+LANDED (2026-11-04, #209). The four were chunks shared with a missing file:
+moved carves (`carves/trajectory-tool.md`, `carves/traceability.md` in
+mini-spec) and a leftover staging copy, still indexed as missing, as any
+missing file is until dismissed. The chunk filter read text only through
+the chunk's first file, the missing one, so R1401 kept it. Both defects are
+now in [chunk-filters.md](../specs/chunk-filters.md) (R3799, R3800). Item 12's handler
 test sends a `session` for this reason; once this lands it should send none,
 the way the UI does.
 

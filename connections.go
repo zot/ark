@@ -443,7 +443,7 @@ func (l *Librarian) BuildFetchPayload(id string) ([]ChunkFetchEntry, error) {
 			// key carries it). resolveChunkLocation needs it set so the
 			// F-record entry lookup matches.
 			crec.ChunkID = chunkID
-			path, loc, ok := resolveChunkLocation(crec, paths)
+			path, loc, ok := resolveChunkLocation(crec, crec.FileIDs[0].FileID, paths)
 			if !ok {
 				return fmt.Errorf("unknown chunk %d", chunkID)
 			}

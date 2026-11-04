@@ -612,13 +612,10 @@ type ChunkFilterRow struct {
 	K        int      `json:"k,omitempty"`     // about-mode only: top-k override (0 = use cfg.AboutFilterTopK)
 }
 
-// resolveChunkLocation resolves a CRecord to (path, range) using the fileIDPaths map.
+// resolveChunkLocation resolves a CRecord to (path, range) in one of its
+// files, using the fileIDPaths map.
 // CRC: crc-Searcher.md | R1395, R1867, R2959
-func resolveChunkLocation(crec microfts2.CRecord, paths map[uint64]string) (string, string, bool) {
-	if len(crec.FileIDs) == 0 {
-		return "", "", false
-	}
-	fileid := crec.FileIDs[0].FileID
+func resolveChunkLocation(crec microfts2.CRecord, fileid uint64, paths map[uint64]string) (string, string, bool) {
 	path, ok := paths[fileid]
 	if !ok {
 		return "", "", false
@@ -643,17 +640,21 @@ func resolveChunkLocation(crec microfts2.CRecord, paths map[uint64]string) (stri
 	return "", "", false
 }
 
-// chunkText reads chunk text using the cache, returning nil on miss. R1401
+// chunkText reads chunk text using the cache, through each of the chunk's
+// files in turn: a shared chunk may list a missing file first, since missing
+// files keep their claims until dismissed. nil only when none reads.
+// CRC: crc-Searcher.md | R3799, R1401
 func chunkText(crec microfts2.CRecord, cache *microfts2.ChunkCache, paths map[uint64]string) []byte {
-	path, loc, ok := resolveChunkLocation(crec, paths)
-	if !ok {
-		return nil
+	for _, fid := range crec.FileIDs {
+		path, loc, ok := resolveChunkLocation(crec, fid.FileID, paths)
+		if !ok {
+			continue
+		}
+		if text, ok := cache.ChunkText(path, loc); ok {
+			return text
+		}
 	}
-	text, ok := cache.ChunkText(path, loc)
-	if !ok {
-		return nil
-	}
-	return text
+	return nil
 }
 
 // ContainsChunkFilter returns a ChunkFilter that substring-matches chunk text.
@@ -2469,10 +2470,13 @@ func (s *Searcher) SearchGrouped(query string, opts SearchOpts) ([]GroupedResult
 		opts.aboutFilterSets = ar.AboutFilterSets
 		opts.extraOpts = append(opts.extraOpts, ar.Early...)
 		opts.extraOpts = append(opts.extraOpts, ar.ChunkFilterOpts...)
-		if opts.Cache != nil {
-			if paths, pathErr := s.fts.FileIDPaths(); pathErr == nil {
-				opts.extraOpts = append(opts.extraOpts, BuildChunkFilters(ar.Remaining, s.links, opts.Cache, paths, s.store)...)
-			}
+		// R3800: rows read chunk text through a cache; without a named
+		// session there is none yet, so make one for this search.
+		if opts.Cache == nil {
+			opts.Cache = s.fts.NewChunkCache()
+		}
+		if paths, pathErr := s.fts.FileIDPaths(); pathErr == nil {
+			opts.extraOpts = append(opts.extraOpts, BuildChunkFilters(ar.Remaining, s.links, opts.Cache, paths, s.store)...)
 		}
 		opts.extraOpts = append(opts.extraOpts, ar.Late...)
 	}

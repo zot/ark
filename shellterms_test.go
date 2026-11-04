@@ -44,6 +44,8 @@ func TestShellTerms(t *testing.T) {
 // TestSearchGroupedReadsFieldLikeAShell drives the real /search/grouped
 // handler: the primary's and a row's contains text are split by the shell
 // rules and searched as the CLI searches its terms.
+//
+// CRC: crc-Searcher.md | Test: test-Searcher.md "rows apply to a grouped search with no session" | R3800
 func TestSearchGroupedReadsFieldLikeAShell(t *testing.T) {
 	_, db := setupRecall(t)
 	indexLine(t, db, "quoted.md", "# q\n\nshe said \"hello world\" twice\n")
@@ -74,13 +76,16 @@ func TestSearchGroupedReadsFieldLikeAShell(t *testing.T) {
 		body map[string]any
 		want []string
 	}{
-		{"escaped quotes are characters", map[string]any{"query": `"\"hello world\""`, "mode": "contains", "k": 20, "session": "shellterms"}, []string{"quoted.md"}},
-		{"a quoted phrase", map[string]any{"query": `"hello world"`, "mode": "contains", "k": 20, "session": "shellterms"}, []string{"bare.md", "quoted.md"}},
-		{"two words, both required", map[string]any{"query": `hello world`, "mode": "contains", "k": 20, "session": "shellterms"}, []string{"apart.md", "bare.md", "quoted.md"}},
-		{"a row is read the same way", map[string]any{"query": "said", "mode": "contains", "k": 20, "session": "shellterms",
+		{"escaped quotes are characters", map[string]any{"query": `"\"hello world\""`, "mode": "contains", "k": 20}, []string{"quoted.md"}},
+		{"a quoted phrase", map[string]any{"query": `"hello world"`, "mode": "contains", "k": 20}, []string{"bare.md", "quoted.md"}},
+		{"two words, both required", map[string]any{"query": `hello world`, "mode": "contains", "k": 20}, []string{"apart.md", "bare.md", "quoted.md"}},
+		{"a row is read the same way", map[string]any{"query": "said", "mode": "contains", "k": 20,
 			"chunk_filters": []map[string]any{{"polarity": "with", "mode": "contains", "query": `"\"hello world\""`}}}, []string{"quoted.md"}},
-		{"a row of two words", map[string]any{"query": "said", "mode": "contains", "k": 20, "session": "shellterms",
+		{"a row of two words", map[string]any{"query": "said", "mode": "contains", "k": 20,
 			"chunk_filters": []map[string]any{{"polarity": "with", "mode": "contains", "query": `hello world`}}}, []string{"apart.md", "bare.md", "quoted.md"}},
+		// R3800: no session, as the search panel sends it; the row still applies.
+		{"a row for a word found nowhere", map[string]any{"query": "said", "mode": "contains", "k": 20,
+			"chunk_filters": []map[string]any{{"polarity": "with", "mode": "contains", "query": "zzqqxxnotaword"}}}, nil},
 	}
 	for _, c := range cases {
 		if got := post(c.body); !equalStrings(got, c.want) {
