@@ -1369,3 +1369,4 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - T320: R2087 retired by R3819 (2026-11-04 pack-and-truncate (storage Item 2) replaces the full copy, kept as the fallback; threshold 5%)
 - T321: R3747 retired by R3819 (2026-11-04 pack-and-truncate (storage Item 2) replaces the full copy, kept as the fallback; threshold 5%)
 - T322: R3748 retired by R3819 (2026-11-04 pack-and-truncate (storage Item 2) replaces the full copy, kept as the fallback; threshold 5%)
+- T323: R3819 retired by R3837 (2026-11-05 the copy fills pages to 90% and also runs when a bucket is under 60% full (storage Item 18))

@@ -899,6 +899,12 @@ func (db *DB) close() error {
 		// process mid-shutdown whenever indexing was busy (2026-11-02).
 		db.svc.stop()
 	}
+	// R3838: record the buckets' fill while the file is warm, so the next
+	// start's compaction need not walk it cold. Best-effort: a failure costs
+	// that start a walk.
+	if err := writeFillRecord(db.fts.DB()); err != nil {
+		log.Printf("compact fill record: %v", err)
+	}
 	// store doesn't need explicit close (shares env with fts)
 	// R3768, R3770: the index skips per-commit syncs, so sync it before
 	// closing, and only then record the close as clean.

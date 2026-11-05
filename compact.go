@@ -3,6 +3,7 @@ package ark
 import (
 	"bytes"
 	"encoding/binary"
+	"encoding/json"
 	"fmt"
 	"hash/fnv"
 	"log"
@@ -15,7 +16,7 @@ import (
 	"go.etcd.io/bbolt"
 )
 
-// compactTxMaxSize bounds each write transaction of the fallback copy.
+// compactTxMaxSize bounds each write transaction of the copy.
 // bbolt.Compact with 0 copies the whole database in one transaction, whose
 // dirty pages stay in the Go heap until commit, so the peak heap tracks the
 // database size. Committing every compactTxMaxSize bytes keeps it bounded.
@@ -26,6 +27,21 @@ const compactTxMaxSize = 64 << 20
 // which compaction is skipped. It was 15% while compaction meant a minute-long
 // copy; packing and truncating costs seconds (measured 2026-11-04). R3818
 const compactMinSavings = 0.05
+
+// compactMinFill is the leaf fill (bytes in use over bytes allocated) below
+// which any one bucket sends compaction to the copy: packing moves pages but
+// cannot refill them (storage carve Item 18). R3835
+const compactMinFill = 0.60
+
+// compactCopyFill is the fill the copy leaves each destination bucket's pages
+// at. bbolt.Compact forces 1.0, and a full page splits on the next write into
+// it; measured 2026-11-05, 0.9 came out 10% larger than 1.0 but regrew a
+// quarter less under the same writes. R3836
+const compactCopyFill = 0.9
+
+// compactFillMinPages is the leaf pages (4 KB each) a bucket needs before its
+// fill counts: a fresh index's buckets are a few pages and read 38% full. R3835
+const compactFillMinPages = 256
 
 const (
 	purgeOpenTimeout = time.Second // the server is not running yet; the lock is free or held by a stale peer
@@ -110,12 +126,14 @@ func morePasses(passes, before, after, total int) bool {
 	return float64(before-after) >= packMinGain*float64(total)
 }
 
-// CRC: crc-DB.md | R2088, R2981, R3744, R3818, R3819, R3823
+// CRC: crc-DB.md | R2088, R2981, R3744, R3818, R3835, R3837, R3823
 //
-// CompactDB gives the bbolt index at IndexPath(dbPath) back its free space. It
-// estimates the saving from the freelist and skips under compactMinSavings;
-// otherwise it packs and truncates the file, or, when packTruncateSupported
-// refuses, copies it with bbolt.Compact as before. Must run before the file is
+// CompactDB gives the bbolt index at IndexPath(dbPath) back its free space.
+// After purging dead postings, it copies the file when any bucket's pages are
+// under compactMinFill full (packing cannot refill them); otherwise it
+// estimates the saving from the freelist and skips under compactMinSavings,
+// or packs and truncates the file, or copies it when packTruncateSupported
+// refuses. Must run before the file is
 // opened by microfts2/store. Failure is logged and ignored by the caller:
 // startup continues with the uncompacted DB.
 func CompactDB(dbPath string) error {
@@ -132,12 +150,21 @@ func CompactDB(dbPath string) error {
 		return err
 	}
 	share, run := compactDecision(free, oldSize)
+	bucket, fill, err := lowFillBucket(live)
+	if err != nil {
+		return err
+	}
+	if bucket != "" { // R3835: packing cannot refill pages
+		log.Printf("compact: bucket %s %.1f%% full, under the %.0f%% threshold; copying at %.0f%% fill",
+			bucket, fill*100, compactMinFill*100, compactCopyFill*100)
+		return copyCompact(dbPath, share, oldSize)
+	}
 	if !run {
 		log.Printf("compact: %s free of %s (%.1f%%), under the %.0f%% threshold; skipping",
 			formatBytesInternal(free), formatBytesInternal(oldSize), share*100, compactMinSavings*100)
 		return nil
 	}
-	if ok, why := packTruncateSupported(live); !ok {
+	if ok, why := packTruncateSupported(live); !ok { // R3837
 		log.Printf("compact: %s free of %s (%.1f%%); %s: copying instead of packing",
 			formatBytesInternal(free), formatBytesInternal(oldSize), share*100, why)
 		return copyCompact(dbPath, share, oldSize)
@@ -181,6 +208,90 @@ func freeBytes(live string) (int64, error) {
 	}
 	defer src.Close()
 	return int64(src.Stats().FreePageN) * int64(src.Info().PageSize), nil
+}
+
+// compactFillField names the I record holding each bucket's leaf fill at the
+// last clean shutdown. R3838
+const compactFillField = "compact_fill"
+
+// fillRecord is compact_fill's value: the fills, and the id of the transaction
+// that wrote them.
+type fillRecord struct {
+	TxID    uint64             `json:"txid"`
+	Buckets map[string]float64 `json:"buckets"`
+}
+
+// bucketFills walks every top-level bucket's pages for its leaf fill: bytes in
+// use over bytes allocated. A bucket of fewer than compactFillMinPages leaf
+// pages is left out: a tree of a few pages cannot be full, and its fill says
+// nothing about waste.
+func bucketFills(tx *bbolt.Tx) map[string]float64 {
+	fills := map[string]float64{}
+	tx.ForEach(func(name []byte, b *bbolt.Bucket) error {
+		if st := b.Stats(); st.LeafPageN >= compactFillMinPages {
+			fills[string(name)] = float64(st.LeafInuse) / float64(st.LeafAlloc)
+		}
+		return nil
+	})
+	return fills
+}
+
+// writeFillRecord records each bucket's fill in compact_fill, with the id of
+// the transaction writing it, so the next start's fill check need not walk a
+// cold file. Close calls it after the write actor stops, when nothing else
+// can write and the file is warm.
+// CRC: crc-DB.md | R3838
+func writeFillRecord(bolt *bbolt.DB) error {
+	return bolt.Update(func(tx *bbolt.Tx) error {
+		ab := tx.Bucket(arkBucketName)
+		if ab == nil {
+			return nil
+		}
+		data, err := json.Marshal(fillRecord{TxID: uint64(tx.ID()), Buckets: bucketFills(tx)})
+		if err != nil {
+			return err
+		}
+		return ab.Put(makeIKey(compactFillField), data)
+	})
+}
+
+// lowFillBucket returns the top-level bucket whose leaf pages are least full
+// and its fill, when that is under compactMinFill; "" when every bucket is
+// full enough. The fills come from compact_fill when its transaction is still
+// the file's latest (nothing written since), else from bucket statistics,
+// which walk every page: 85 ms warm on the 2026-11-05 index, 16 s cold.
+// CRC: crc-DB.md | R3835, R3839
+func lowFillBucket(live string) (string, float64, error) {
+	db, err := bbolt.Open(live, 0644, &bbolt.Options{ReadOnly: true})
+	if err != nil {
+		return "", 0, fmt.Errorf("open live db: %w", err)
+	}
+	defer db.Close()
+	var fills map[string]float64
+	err = db.View(func(tx *bbolt.Tx) error {
+		if ab := tx.Bucket(arkBucketName); ab != nil {
+			var rec fillRecord
+			if v := ab.Get(makeIKey(compactFillField)); v != nil && json.Unmarshal(v, &rec) == nil && rec.TxID == uint64(tx.ID()) {
+				fills = rec.Buckets
+				return nil
+			}
+		}
+		fills = bucketFills(tx)
+		return nil
+	})
+	if err != nil {
+		return "", 0, err
+	}
+	low, lowFill := "", 1.0
+	for name, f := range fills {
+		if f < lowFill || (f == lowFill && name < low) {
+			low, lowFill = name, f
+		}
+	}
+	if lowFill >= compactMinFill {
+		return "", lowFill, nil
+	}
+	return low, lowFill, nil
 }
 
 // packTruncateSupported says whether the hand-written meta edit can be trusted
@@ -460,10 +571,11 @@ func truncateSynced(path string, size int64) error {
 	return f.Sync()
 }
 
-// copyCompact is the fallback when the meta edit cannot be trusted: copy every
-// key and value into a fresh file with bbolt.Compact, in transactions of at
-// most compactTxMaxSize, and rename it over the original when smaller.
-// CRC: crc-DB.md | R3819, R3823
+// copyCompact copies the index, when a bucket's pages are mostly empty or the
+// meta edit cannot be trusted: every key and value into a fresh file through
+// denseCopy at compactCopyFill, in transactions of at most compactTxMaxSize,
+// renamed over the original when smaller.
+// CRC: crc-DB.md | R3836, R3837, R3823
 func copyCompact(dbPath string, share float64, oldSize int64) error {
 	live := IndexPath(dbPath)
 	src, err := bbolt.Open(live, 0644, &bbolt.Options{ReadOnly: true})
@@ -487,7 +599,7 @@ func copyCompact(dbPath string, share float64, oldSize int64) error {
 	if err != nil {
 		return fmt.Errorf("open compact db: %w", err)
 	}
-	err = bbolt.Compact(dst, src, compactTxMaxSize)
+	err = denseCopy(dst, src, compactTxMaxSize, compactCopyFill) // R3836
 	dst.Close()
 	src.Close()
 	if err != nil {
@@ -508,6 +620,97 @@ func copyCompact(dbPath string, share float64, oldSize int64) error {
 	// dbPath, so the rename is atomic on the same filesystem.
 	if err := os.Rename(compacted, live); err != nil {
 		return fmt.Errorf("rename compacted db: %w", err)
+	}
+	return nil
+}
+
+// denseCopy copies every bucket of src into dst, nested buckets and sequences
+// included, with each destination bucket's FillPercent set to fill in every
+// write transaction (bbolt.Compact forces 1.0), committing whenever the next
+// key and value would take a transaction past txMax bytes.
+// CRC: crc-DB.md | R3836
+func denseCopy(dst, src *bbolt.DB, txMax int64, fill float64) error {
+	c := &denseCopier{dst: dst, txMax: txMax, fill: fill}
+	var err error
+	if c.tx, err = dst.Begin(true); err != nil {
+		return err
+	}
+	err = src.View(func(stx *bbolt.Tx) error {
+		return stx.ForEach(func(name []byte, b *bbolt.Bucket) error {
+			return c.copyBucket([][]byte{bytes.Clone(name)}, b)
+		})
+	})
+	if err != nil {
+		c.tx.Rollback()
+		return err
+	}
+	return c.tx.Commit()
+}
+
+type denseCopier struct {
+	dst   *bbolt.DB
+	tx    *bbolt.Tx
+	size  int64
+	txMax int64
+	fill  float64
+}
+
+// bucket opens (creating) the destination bucket at path in the current
+// transaction, setting the fill on every level.
+func (c *denseCopier) bucket(path [][]byte) (*bbolt.Bucket, error) {
+	b, err := c.tx.CreateBucketIfNotExists(path[0])
+	if err != nil {
+		return nil, err
+	}
+	b.FillPercent = c.fill
+	for _, name := range path[1:] {
+		if b, err = b.CreateBucketIfNotExists(name); err != nil {
+			return nil, err
+		}
+		b.FillPercent = c.fill
+	}
+	return b, nil
+}
+
+func (c *denseCopier) copyBucket(path [][]byte, src *bbolt.Bucket) error {
+	b, err := c.bucket(path)
+	if err != nil {
+		return err
+	}
+	if err := b.SetSequence(src.Sequence()); err != nil {
+		return err
+	}
+	cur := src.Cursor()
+	for k, v := cur.First(); k != nil; k, v = cur.Next() {
+		if v == nil { // a nested bucket
+			child := src.Bucket(k)
+			if child == nil {
+				continue
+			}
+			if err := c.copyBucket(append(path[:len(path):len(path)], bytes.Clone(k)), child); err != nil {
+				return err
+			}
+			if b, err = c.bucket(path); err != nil { // the child may have committed
+				return err
+			}
+			continue
+		}
+		if sz := int64(len(k) + len(v)); c.txMax > 0 && c.size+sz > c.txMax {
+			if err := c.tx.Commit(); err != nil {
+				return err
+			}
+			if c.tx, err = c.dst.Begin(true); err != nil {
+				return err
+			}
+			c.size = 0
+			if b, err = c.bucket(path); err != nil {
+				return err
+			}
+		}
+		if err := b.Put(k, v); err != nil {
+			return err
+		}
+		c.size += int64(len(k) + len(v))
 	}
 	return nil
 }

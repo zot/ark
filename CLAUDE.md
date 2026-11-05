@@ -77,6 +77,19 @@ reference docs — update them yourself when their surface changes:
   changes (a new operation lands, the #46 rollout advances), and keep the
   `specs/index.md` "Actors & DB-access discipline" theme in sync.
 
+## Never measure a copy of the live index
+
+**A copy of `~/.ark/index.db` taken while `ark serve` runs can be torn.** The
+index runs under bbolt's `NoSync`, so the file on disk is not a consistent
+snapshot between commits: a copy can hold a page tree from one transaction and
+pages from another. Measured 2026-11-05: a fresh copy made bbolt panic on a page
+that named another page id. Nothing warns you; a torn copy can also open and
+give plausible, wrong numbers.
+
+For a probe, rig or migration dry run, copy the index with the server stopped
+(`ark stop`, then wait for the process to exit), or read through the running
+server instead of the file.
+
 ## Frictionless UI
 
 The Frictionless command is `~/.ark/ark ui`. UI skills use `{cmd}` as a placeholder for this.

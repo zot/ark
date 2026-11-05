@@ -2,6 +2,7 @@ package ark
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"log"
 	"os"
@@ -50,6 +51,9 @@ func indexKey(i int) string {
 
 // fillIndex creates the bbolt index under dir with n keys of valSize bytes,
 // then deletes every key whose index is not a multiple of keepEvery.
+// fixtureFill is the fill fillIndex writes its pages at: above compactMinFill.
+const fixtureFill = 0.9
+
 func fillIndex(t *testing.T, dir string, n, valSize, keepEvery int) map[string][]byte {
 	t.Helper()
 	// A real microfts2 index underneath, as CompactDB always finds: its purge
@@ -76,6 +80,7 @@ func fillIndex(t *testing.T, dir string, n, valSize, keepEvery int) map[string][
 		}); err != nil {
 			return err
 		}
+		b.FillPercent = fixtureFill // pages as full as a settled index's, so the fill check passes
 		for i := 0; i < n; i++ {
 			k := fmt.Sprintf("k%06d", i)
 			v := bytes.Repeat([]byte{byte(i)}, valSize)
@@ -377,4 +382,156 @@ func TestCompactPurgesDeadPostings(t *testing.T) {
 	if st, err := fts.Purge(); err != nil || st.Dead != 0 {
 		t.Errorf("dead set after CompactDB: %+v (%v), want empty", st, err)
 	}
+}
+
+// TestCompactCopiesWhenPagesAreSparse: values shrunk in place leave pages
+// nearly empty with no free pages to show for it; compaction notices the low
+// fill and copies at 90%, keeping every key and value.
+// Test: test-Compact.md | CRC: crc-DB.md | R3835, R3836
+func TestCompactCopiesWhenPagesAreSparse(t *testing.T) {
+	dir := t.TempDir()
+	fillIndex(t, dir, 5000, 600, 1)
+	db, err := bbolt.Open(IndexPath(dir), 0644, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = db.Update(func(tx *bbolt.Tx) error { // shrink every value in place, as the format-6 conversion did
+		b := tx.Bucket([]byte("fts"))
+		c := b.Cursor()
+		for k, _ := c.Seek([]byte("k")); k != nil && k[0] == 'k'; k, _ = c.Next() {
+			if err := b.Put(bytes.Clone(k), []byte("x")); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	db.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bucket, fill, err := lowFillBucket(IndexPath(dir)); err != nil || bucket != "fts" {
+		t.Fatalf("fixture: lowFillBucket = %q %.2f %v, want fts under %.0f%%", bucket, fill, err, compactMinFill*100)
+	}
+	want := map[string][]byte{}
+	readAll(t, IndexPath(dir), want)
+	before, _ := fileSize(IndexPath(dir))
+	logged := captureLog(t)
+	if err := CompactDB(dir); err != nil {
+		t.Fatalf("CompactDB: %v", err)
+	}
+	if !strings.Contains(logged.String(), "copying at 90% fill") {
+		t.Errorf("no low-fill copy line; log:\n%s", logged.String())
+	}
+	if strings.Contains(logged.String(), "packing") {
+		t.Errorf("packed sparse pages instead of copying; log:\n%s", logged.String())
+	}
+	if after, _ := fileSize(IndexPath(dir)); after >= before {
+		t.Errorf("file did not shrink: %d -> %d", before, after)
+	}
+	got := map[string][]byte{}
+	readAll(t, IndexPath(dir), got)
+	if len(got) != len(want) {
+		t.Fatalf("keys after the copy: %d, want %d", len(got), len(want))
+	}
+	for k, v := range want {
+		if !bytes.Equal(got[k], v) {
+			t.Fatalf("key %q changed", k)
+		}
+	}
+	if bucket, fill, _ := lowFillBucket(IndexPath(dir)); bucket != "" || fill < 0.8 {
+		t.Errorf("after the copy: lowest fill %q %.2f, want every bucket near 90%%", bucket, fill)
+	}
+}
+
+// readAll loads every key and value of the "fts" bucket into m.
+func readAll(t *testing.T, path string, m map[string][]byte) {
+	t.Helper()
+	db, err := bbolt.Open(path, 0644, &bbolt.Options{ReadOnly: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.View(func(tx *bbolt.Tx) error {
+		return tx.Bucket([]byte("fts")).ForEach(func(k, v []byte) error {
+			m[string(k)] = bytes.Clone(v)
+			return nil
+		})
+	})
+}
+
+// putFill writes a compact_fill record claiming fills, stamped with the
+// writing transaction's own id, as writeFillRecord stamps it.
+func putFill(t *testing.T, path string, fills map[string]float64) {
+	t.Helper()
+	db, err := bbolt.Open(path, 0644, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	err = db.Update(func(tx *bbolt.Tx) error {
+		ab, err := tx.CreateBucketIfNotExists(arkBucketName)
+		if err != nil {
+			return err
+		}
+		data, _ := json.Marshal(fillRecord{TxID: uint64(tx.ID()), Buckets: fills})
+		return ab.Put(makeIKey(compactFillField), data)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestFillCheckTrustsOnlyACurrentRecord: the fill check takes compact_fill's
+// fills while the transaction that wrote it is the file's latest, and walks
+// the pages once anything has been written since.
+// Test: test-Compact.md | CRC: crc-DB.md | R3839
+func TestFillCheckTrustsOnlyACurrentRecord(t *testing.T) {
+	dir := t.TempDir()
+	fillIndex(t, dir, 5000, 200, 1) // pages about 90% full, over compactFillMinPages
+	putFill(t, IndexPath(dir), map[string]float64{"fts": 0.10})
+	if b, f, err := lowFillBucket(IndexPath(dir)); err != nil || b != "fts" || f != 0.10 {
+		t.Errorf("current record: got %q %.2f %v, want the record's fts 0.10", b, f, err)
+	}
+	db, err := bbolt.Open(IndexPath(dir), 0644, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.Update(func(tx *bbolt.Tx) error { return tx.Bucket([]byte("fts")).Put([]byte("later"), []byte("write")) })
+	db.Close()
+	if b, f, err := lowFillBucket(IndexPath(dir)); err != nil || b != "" {
+		t.Errorf("stale record: got %q %.2f %v, want the walked fills, none under the threshold", b, f, err)
+	}
+}
+
+// TestCloseWritesFillRecord: closing the DB records each bucket's fill with
+// the id of the transaction that wrote it, so the next fill check can trust it.
+// Test: test-Compact.md | CRC: crc-DB.md | R3838
+func TestCloseWritesFillRecord(t *testing.T) {
+	dir := initIndexDB(t)
+	db, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	b, err := bbolt.Open(IndexPath(dir), 0644, &bbolt.Options{ReadOnly: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	b.View(func(tx *bbolt.Tx) error {
+		var rec fillRecord
+		v := tx.Bucket(arkBucketName).Get(makeIKey(compactFillField))
+		if v == nil || json.Unmarshal(v, &rec) != nil {
+			t.Fatalf("no compact_fill record after Close: %q", v)
+		}
+		if rec.TxID != uint64(tx.ID()) {
+			t.Errorf("record txid %d, file's latest %d", rec.TxID, tx.ID())
+		}
+		if len(rec.Buckets) != 0 { // a fresh index's buckets are too small to count
+			t.Errorf("fresh index recorded fills %+v, want none under %d pages", rec.Buckets, compactFillMinPages)
+		}
+		return nil
+	})
 }

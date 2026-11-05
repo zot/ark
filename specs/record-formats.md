@@ -398,6 +398,12 @@ during `ark init` and by config-mutating commands.
 | `schedule`         | JSON                         | `Config.Schedule`        |
 | `schedule_config`  | JSON                         | `Config.ScheduleConfig`  |
 
+### Compaction fill
+
+| Name           | Encoding | Meaning |
+|----------------|----------|---------|
+| `compact_fill` | JSON `{"txid": N, "buckets": {"ark": 0.78, "fts": 0.27}}` | each top-level bucket's leaf fill (bytes in use over bytes allocated) at the last clean shutdown, and the id of the transaction that wrote it; startup compaction's fill check trusts it only while that transaction is the file's latest (`serve-compact.md`) |
+
 ### Operational fields
 
 | Name | Encoding | Purpose |

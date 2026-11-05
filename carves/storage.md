@@ -56,6 +56,12 @@ time, as `db-split`; renamed `storage` the same day when the profiling pass
 - [x] ~~**Item 17 — minified and generated files.**~~ **DROPPED (Bill, 2026-11-05.)**
       Re-measured after Item 16: they cost under 0.5% of the index. See
       Item 17.
+- [x] ~~**Item 18 — page fill.**~~ **LANDED (2026-11-05 — `#220`.)** microfts2's bucket is
+      27% full: about 344 MB of empty page space, 43% of the file. See Item 18.
+- [ ] **Item 19 — ordered id keys.** **OPEN (not queued.)** Keys holding a
+      chunkid or fileid use an order-preserving varint, so new records append
+      instead of splitting pages. Split from Item 18. See Item 18's "ongoing
+      cause" and "encoding" paragraphs.
 
 <a id="problem"></a>
 ## The problem
@@ -974,6 +980,122 @@ logs, 90.4 MB (11.3%: 46 MB of postings, 32 MB of embeddings), which score as
 minified because a chat log is one long line per message, and which ark
 indexes on purpose. Dropped (DECIDED below).
 
+**Item 18.** Found 2026-11-05 from Bill's question where space is left now
+that microfts2's format is compact. Live data in the index is about 305 MB
+(ark's bucket 187 MB, microfts2's 118 MB) in a 796.6 MB file. bbolt's own
+bucket statistics, on a copy taken that morning (probe
+`~/storage-probe-20261105/minified/src/bstats.go`, outside the repo): ark's
+bucket 194.5 MB in use of 250.1 MB of leaf pages (78%); microfts2's 130.0 MB
+in use of 473.8 MB (27%), 51,533 and 99,760 leaf pages, no free pages.
+
+The likely cause is Item 16's conversion. It shrank every C record from about
+1.6 KB to about 68 bytes in place, so a leaf page that held two fat records now
+holds two thin ones. bbolt merges an underfull page only when a delete marks it
+for rebalancing; a `Put` that shrinks a value never does. Pack-and-truncate
+(Item 2) moves pages but cannot refill them, which is why the start after the
+conversion stopped at 705.7 MB. Not yet verified: whether the C leaves are the
+bulk of the sparse pages, or the T postings' overflow pages share in it.
+
+The candidate fix is one dense copy: rewrite every key into a fresh file so
+the leaves are refilled, and make that copy the last step of any migration
+that shrinks values. `bbolt.Compact` fills pages 100%, the leading candidate
+for the regrowth after copy-compacted starts (Item 2), so a copy at a lower fill
+(70 to 80%) that leaves room for appends is the likelier choice. To measure
+first, on a copy: the resulting size at a few fill levels, and whether it
+regrows under the startup workload.
+
+Also found the same day, smaller: ark's tag-value embeddings (`EV`, 40.6 MB)
+and file centroids (`EF`, 15.5 MB) are still float32, while Item 7 moved only
+chunk vectors (`EC`) to int8; the same move would save about 42 MB. And
+microfts2's `H` keys are full 32-byte SHA-256 hashes, 7.3 MB of keys; half of
+each would still be collision-safe at this scale, about 3.7 MB, not worth a
+format change on its own.
+
+**Measured by #220 (2026-11-05),** on the 09:35 copy (796.6 MB; probe
+`~/storage-probe-20261105/pagefill/`, outside the repo). The empty space is the
+C leaves: 222,570 records on 76,894 pages at 6.6% fill, 294 MB of the bucket's
+344 MB not in use; T is 77% full, ark's bucket 78%. Dense copies of the whole
+file (every key in order, the destination bucket's FillPercent set in every
+transaction), each equal to the source by per-bucket SHA-256, `tx.Check` clean
+and opened by microfts2:
+
+| fill | file | copy | after the workload | growth |
+|---|---|---|---|---|
+| (none) | 796.6 MB | - | 838.7 MB | +42.1 MB |
+| 1.0 | 377.8 MB | 2.8 s | 490.9 MB | +113.1 MB |
+| 0.9 | 418.2 MB | 2.4 s | 504.4 MB | +86.2 MB |
+| 0.75 | 488.3 MB | 2.2 s | 557.8 MB | +69.5 MB |
+| 0.5 | 643.0 MB | 2.9 s | 731.7 MB | +88.7 MB |
+
+The workload, identical for each and through microfts2's API, was 200 files
+added, 200 appends, 50 edits reindexed and 50 removals, then `Purge`; 0 errors.
+A fuller copy regrows more, as writes split its full pages (most of the 1.0
+copy's growth is in C pages), but every copy ends far below the uncopied file,
+and `Purge` frees pages without shrinking the file. The copy now takes seconds,
+not the minute Item 2's decision was made against: that minute was the 1.9 GB
+format-5 file.
+
+**A copy of the live index is not evidence.** A fresh copy taken while the
+server ran was torn (bbolt panicked on a page that named another page id),
+which `NoSync` allows (Item 10). A probe needs a copy taken with the server
+stopped, or read through the server's own handle; this one fell back to an
+earlier consistent copy.
+
+**The ongoing cause, and its remedy: sequential chunk-id keys** (part of this
+item, DECIDED below). The 6.6% fill is one-off damage from the conversion, but
+C pages stay half full anyway, which the workload showed (the 1.0 copy's C
+pages fell from 99% to 54%). A C key is `'C'` + the chunkid as a uvarint, and a
+uvarint puts the low 7 bits first, so consecutive chunkids sort far apart
+(300, 301 and 428 land in three places): every new chunk is a random insert
+into the middle of the tree, splitting a full page into two half-full ones at
+bbolt's default fill. F and D keys (fileid, chunkid uvarints) do the same, and
+so do ark's records keyed by a chunkid or fileid (`EC`, `SE`, `EF`). Keyed with
+an order-preserving varint, so that byte order is numeric order, a new chunk
+appends at the tree's right edge, the one insert pattern a B+tree packs
+completely, so with microfts2 setting a high `FillPercent` on its bucket
+(0.9 to 1.0) the C leaves stay nearly full as they grow and a copy is only
+needed to repair one-off damage. Not helped by it: `H` keys are content hashes,
+random by nature (5,173 pages at 55%), and `T` keys are rewritten in place,
+already 77% full. A larger page size was considered and rejected: it changes no
+fill, raises write amplification (copy-on-write rewrites whole pages) and
+wastes more on overflow rounding, for a few headers and a tree level. This
+needs a microfts2 format bump with the matching change to ark's chunk-keyed
+records, both in one migration.
+
+**The encoding.** A big-endian base-128 varint is not enough: with continuation
+bits it still sorts wrong where the length changes (16,383 is `FF 7F`, 16,384
+is `81 80 00`). The standard order-preserving form is SQLite4's varint, whose
+first byte also gives the length: 0 to 240 in one byte, to 2,287 in two, to
+67,823 in three, to 16.7 million in four, then five to nine bytes for the rest
+of uint64, minimal encodings sorting as their values. Today's chunkids (about
+362,000) take four bytes, one more than the uvarint; fileids two or three. The
+split: **keys** holding an id, in both microfts2 and ark, use the
+order-preserving varint; **values** (postings, chunk lists, counts) keep LEB128
+uvarints, since values never sort and the postings' small deltas are as compact
+in LEB128 as they get. Prior art: `github.com/mohae/uvarint` (MIT, no
+dependencies) implements SQLite4's varint, but decoding a short or empty slice
+panics and it has no append form, so microfts2 would carry its own of about 40
+lines, bounds-checked and returning `n <= 0` on bad input as
+`encoding/binary` does, tested against SQLite4's rules.
+
+**The safety net for one-off damage** (DECIDED below): startup compaction
+reads bbolt's per-bucket statistics, and when a bucket's leaf fill is below
+about 60% it makes a dense copy at fill 0.9 (nearly as small as 1.0, regrowing
+less); otherwise it packs and truncates as now. The alternatives were always
+copying (seconds now, but twice the disk briefly) and one copy now (the next
+migration that shrinks values would bring the damage back).
+
+**The safety net landed as #220 (2026-11-05).** Startup compaction reads each
+bucket's leaf fill and copies at 90% when one is under 60% (buckets under 256
+leaf pages do not count); the copy replaced `bbolt.Compact` in the fallback
+too. The walk costs 85 ms warm but 16 s cold, so `DB.Close` records the fills
+in an `I` record, `compact_fill`, stamped with its transaction's id, and the
+check trusts it only while nothing has been written since (Bill's idea). The
+behavior is in `specs/serve-compact.md` (R3835-R3839). Its first live run, on
+Bill's index: 1,770 dead chunks purged, fts 27.9% full, copied in 3 s from
+790.2 MB to 398.8 MB; 439 MB ten minutes later. The ordered id keys, the
+other half of this item's remedy, became Item 19 when this part landed.
+
 ## Decisions
 
 - DECIDED (Bill, 2026-11-02): the split is its own carve, apart from
@@ -1007,6 +1129,16 @@ indexes on purpose. Dropped (DECIDED below).
   15% to 5%, since the operation costs seconds, not a minute; packing passes
   are adaptive, repeating while a pass lowers the highest live page by at
   least 1% of the file, at most 3.
+
+- DECIDED (Bill, 2026-11-05): Item 18's safety net is a fill-triggered dense
+  copy: when a bucket's leaf fill is below about 60%, startup compaction copies
+  the index at fill 0.9 instead of packing and truncating it.
+
+- DECIDED (Bill, 2026-11-05): ordered id keys are part of Item 18 (moved to
+  Item 19 when the safety net landed as #220), the remedy for pages refilling
+  only half full: every key holding a chunkid or fileid,
+  in microfts2 and in ark, uses an order-preserving varint (SQLite4's), while
+  values keep LEB128 uvarints. A larger page size is not.
 
 - DECIDED (Bill, 2026-11-05): Item 17 is dropped. Re-measured after Item 16,
   minified and generated files cost under 0.5% of the index, so detecting them

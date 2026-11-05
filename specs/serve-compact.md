@@ -13,7 +13,11 @@ tail free; the tail is then cut off. On today's index (measured
 2026-11-04, storage carve Item 2) that took about 8 seconds and
 reclaimed 207 MB of 1.34 GB, against a minute and about 215 MB for
 bbolt's `Compact`, which copies every live record into a fresh file.
-The copy remains as the fallback.
+Packing cannot refill pages, though, so compaction copies the file
+instead when a bucket's pages are mostly empty (step 4): on the
+2026-11-05 index, microfts2's pages were 27% full after its format-6
+conversion, and a copy took 2.4 seconds to halve the file. The copy is
+also the fallback when packing cannot be trusted.
 
 `ark serve -compact` runs that compaction as a startup step before
 the server begins handling requests. When the flag is absent,
@@ -37,49 +41,70 @@ When `-compact` is passed (or `auto_compact` is set, below):
    bytes in free pages, which bbolt reports without walking the
    file. The **estimated saving** is those free bytes as a share of
    the file's size.
-4. **The savings check.** When the estimated saving is under 5%,
+4. **The fill check.** Read bbolt's statistics for each top-level
+   bucket: its leaf pages' bytes in use against bytes allocated. When
+   any bucket is under 60% full, skip to the copy (step 11) whatever the
+   estimate says: packing moves pages but cannot refill them, and a
+   change that shrinks values in place (microfts2's format-6 conversion
+   left its C records' pages 6.6% full) leaves pages nearly empty with
+   no free pages to show for it. Log the bucket and its fill. A bucket
+   of fewer than 256 leaf pages (1 MB) does not count: a tree of a few
+   pages cannot be full, and a fresh index's buckets read 38% full.
+   The statistics walk every page: about 85 ms on a warm 800 MB index,
+   but 16 s cold, which the first start after a reboot would pay. So the
+   server records them at shutdown, when the file is warm: an `I` record
+   `compact_fill` holding each bucket's fill and the id of the
+   transaction that wrote it. The check uses that record when its
+   transaction is still the file's latest, so nothing has been written
+   since, and walks the pages otherwise (after a crash, or when the record
+   is missing).
+5. **The savings check.** When the estimated saving is under 5%,
    skip compaction, log why, and proceed with normal startup. The
    threshold was 15% while compaction meant a minute-long copy; pack
    and truncate costs seconds, so it pays at a smaller saving.
-5. **The guard.** Packing and truncating writes bbolt's meta page by
+6. **The guard.** Packing and truncating writes bbolt's meta page by
    hand, which depends on bbolt's internal layout. It runs only when the
    binary was built with the bbolt version it was last checked against
    (v1.5.0; written against v1.4.3, whose meta layout, freelist rebuild and
    allocation order v1.5.0 keeps) and the meta page carries the expected magic, version and
-   page size. Otherwise compaction makes the full copy instead (step 10).
-6. **Mark the index dirty** (see `index-durability.md`), so a crash at
+   page size. Otherwise compaction makes the full copy instead (step 11).
+7. **Mark the index dirty** (see `index-durability.md`), so a crash at
    any later step leads the next start to check the index and rebuild
    it if damaged.
-7. **Pack.** Rewrite every key of every top-level bucket with its own
+8. **Pack.** Rewrite every key of every top-level bucket with its own
    value, in write transactions of 2,000 keys with no per-commit sync.
    Repeat while a pass lowers the highest live page by at least 1% of
    the file's pages, at most three passes (one pass can move it up:
    a transaction cannot reuse the pages it freed until it commits).
    Then sync.
-8. **Lower the high-water mark.** With the database closed, on the
+9. **Lower the high-water mark.** With the database closed, on the
    current meta page (the valid one with the larger transaction id),
    set the freelist to bbolt's "not persisted" value and the page count
    to the highest live page plus one, recompute the meta checksum, and
    sync. bbolt rebuilds a freelist that is not persisted at its next
    open, by scanning the reachable pages, so the freelist needs no
    editing.
-9. **Commit, then truncate.** Open the database read-write and commit
+10. **Commit, then truncate.** Open the database read-write and commit
    one empty transaction: bbolt rebuilds and saves the freelist and
    writes the other meta slot, so both slots now describe the shorter
    file. Only then truncate the file to the page count, sync, and mark
    the index clean. Truncation comes last so that a crash anywhere
    before it leaves a file whose metas still fit it.
-10. **The fallback copy** (when the guard refuses): copy every key and
-   value into a sibling file with bbolt's `Compact`, committing in
+11. **The copy** (when the fill check calls for it, or the guard refuses): copy every key and
+   value into a sibling file, every destination bucket filled to 90%
+   (bbolt's `Compact` fills pages completely, and a completely full page
+   splits on the next write into it; measured 2026-11-05, a copy at 90%
+   came out 418 MB against 378 MB at 100%, but regrew 86 MB under the
+   same writes against 113 MB), committing in
    transactions of at most 64 MB (a single transaction would hold the
    whole copy's dirty pages in memory until it commits), and rename it
    over the live file atomically when it is smaller.
-11. On failure at any step: leave what is in place, remove a partial
+12. On failure at any step: leave what is in place, remove a partial
     copy, log the error, and continue startup. Compaction is
     best-effort — a failure here must not block service. A failure
-    after step 6 leaves the index marked dirty, so the next start
+    after step 7 leaves the index marked dirty, so the next start
     checks it.
-12. Open the database and proceed with normal startup.
+13. Open the database and proceed with normal startup.
 
 The compaction window is single-process: server is not yet
 listening, no clients are connected. No write transactions can be
@@ -122,9 +147,11 @@ compact: 2 passes, highest live page 311321 → 277688
 compacting ark: 1.3 GB → 1.1 GB (estimated 16.0%, actual 15.4%)
 ```
 
-A fallback names its reason before the copy's lines:
+A copy names its reason before its result line, either a bucket's fill
+or the guard:
 
 ```
+compact: bucket fts 27.4% full, under the 60% threshold; copying at 90% fill
 compact: bbolt v1.5.1, not v1.5.0: copying instead of packing
 ```
 
