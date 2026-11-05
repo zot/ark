@@ -53,9 +53,8 @@ time, as `db-split`; renamed `storage` the same day when the profiling pass
 - [x] ~~**Item 15 — drop the F record's token bag.**~~ **LANDED (2026-11-04 — `#218`.)**
       `/mini-spec`, in microfts2 then ark. Never read; 94.7% of F. See Item 15.
 - [x] ~~**Item 16 — postings carry the counts; chunks carry no lists.**~~ **LANDED (2026-11-05 — `#219`.)** `/mini-spec`, a microfts2 redesign. See Item 16.
-- [ ] **Item 17 — minified and generated files.** **OPEN (not queued.)**
-      Detect them and propose each as a commented-out exclude in its source,
-      for a person to accept. Needs Item 5. See Item 5 (the measurements) and
+- [x] ~~**Item 17 — minified and generated files.**~~ **DROPPED (Bill, 2026-11-05.)**
+      Re-measured after Item 16: they cost under 0.5% of the index. See
       Item 17.
 
 <a id="problem"></a>
@@ -960,8 +959,20 @@ shrunk are gone.
 
 **Item 17.** Split from Item 5 on 2026-11-04 (DECIDED below): the detection
 of minified and generated files and the proposals written as comments, whose
-measurements and open design questions are still in Item 5's text. Item 5
-became the writer they need.
+measurements and open design questions are in Item 5's text. Item 5 became the
+writer they need.
+
+**Re-measured 2026-11-05, after Item 16** (format `"6"`; probe in
+`~/storage-probe-20261105/minified/`, outside the repo), against a 796.6 MB
+index. The 616 indexed `.js`, `.css` and `.json` files cost 1.9 MB of it in
+all (0.24%), and the 195 in the top long-line band 0.24 MB: their chunks mostly
+dedupe against identical copies, and Item 16 removed the C-record lists that
+made long chunks expensive. The GitHub job-page assets cost about 0.9 MB and
+ark's three esbuild bundles, indexed twice (`dist/` and `cache/html/`), about
+3.3 MB, half of it the second copy. What does cost is the 2,997 `.jsonl` chat
+logs, 90.4 MB (11.3%: 46 MB of postings, 32 MB of embeddings), which score as
+minified because a chat log is one long line per message, and which ark
+indexes on purpose. Dropped (DECIDED below).
 
 ## Decisions
 
@@ -980,6 +991,8 @@ became the writer they need.
   `ark.toml`, in the source it belongs to, for a person to accept by
   uncommenting. This requires comment-preserving `ark.toml` writes first
   (Item 5).
+  *Superseded 2026-11-05: Item 17, the detection these proposals were for, is
+  dropped (see below). The lossless writer (Item 5, #217) stands on its own.*
 
 - DECIDED (Bill, 2026-11-04): Items 3, 2 and 5 come before Items 1 and 4, in
   that order, so the vector split and the engine choice are made knowing what
@@ -994,6 +1007,12 @@ became the writer they need.
   15% to 5%, since the operation costs seconds, not a minute; packing passes
   are adaptive, repeating while a pass lowers the highest live page by at
   least 1% of the file, at most 3.
+
+- DECIDED (Bill, 2026-11-05): Item 17 is dropped. Re-measured after Item 16,
+  minified and generated files cost under 0.5% of the index, so detecting them
+  and proposing excludes saves nothing worth building. The chat logs, which
+  look minified to a line-length test, are the real cost and are indexed on
+  purpose.
 
 - DECIDED (Bill, 2026-11-04): Item 16 is queued measure-first (#219): a
   prototype of the new T/W value walk on a copy of the index, timed and scored
