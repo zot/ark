@@ -22,8 +22,8 @@
 **Alarm:** 2
 **Fire alarm:** make CompactDB ignore the decision and always compact; the log then carries a `compacting ark` line and the test goes red on it.
 **Inject:** compact.go:CompactDB
-@alarm-hash: 404bd490716c9528
-**Pulled:** 2026-11-04 — rang — decision ignored (always compact): TestCompactSkipsWhenLittleFree red, "copy ran on a database with little free space" and "no skip line naming the threshold"; restored clean *Earlier —* 2026-11-02 — rang — decision ignored (always copy): TestCompactSkipsWhenLittleFree red, "copy ran on a database with little free space" and "no skip line naming the threshold"; restored clean
+@alarm-hash: dccf6525a89815ee
+**Pulled:** 2026-11-05 — rang — decision ignored (always compact), after the purge step was added at the top of CompactDB: TestCompactSkipsWhenLittleFree red, "copy ran on a database with little free space" and "no skip line naming the threshold"; restored clean *Earlier —* 2026-11-04 — rang — decision ignored (always compact): TestCompactSkipsWhenLittleFree red, "copy ran on a database with little free space" and "no skip line naming the threshold"; restored clean *Earlier —* 2026-11-02 — rang — decision ignored (always copy): TestCompactSkipsWhenLittleFree red, "copy ran on a database with little free space" and "no skip line naming the threshold"; restored clean
 
 ## Test: a database with much free space is compacted and shrinks
 **Purpose:** when deletions leave the freelist large, CompactDB packs and truncates the file to a smaller one holding the same data (R3820-R3823).
@@ -58,8 +58,8 @@
 **Alarm:** 5
 **Fire alarm:** ignore the guard (always pack); red is the packing line in the log and no fallback line
 **Inject:** compact.go:CompactDB
-@alarm-hash: 404bd490716c9528
-**Pulled:** 2026-11-04 — rang — guard ignored (always pack): TestCompactFallsBackToCopy red, "no fallback line" and "packed despite the guard"; restored clean
+@alarm-hash: dccf6525a89815ee
+**Pulled:** 2026-11-05 — rang — guard ignored (always pack): TestCompactFallsBackToCopy red, "no fallback line" and "packed despite the guard"; restored clean *Earlier —* 2026-11-04 — rang — guard ignored (always pack): TestCompactFallsBackToCopy red, "no fallback line" and "packed despite the guard"; restored clean
 
 ## Test: the truncated file survives losing its newest meta
 **Purpose:** truncation comes after the commit that rewrites the other meta slot, so if the newest meta is unreadable (a torn write) bbolt's fallback slot still describes the short file (R3821, R3822). bbolt opens with the newest valid meta, so the order matters only when that one is lost; the test loses it on purpose
@@ -92,3 +92,15 @@ No alarm of its own: swapping truncation before the commit did not turn it red (
 **Inject:** compact.go:morePasses
 @alarm-hash: a1c4277030167ec6
 **Pulled:** 2026-11-04 — rang — cap of 3 dropped: TestMorePasses red, `morePasses(3, 1000, 500, 1000) = true, want false`; restored clean
+
+## Test: compaction purges dead postings first
+**Purpose:** startup compaction calls microfts2's Purge before the estimate, and does so even when the savings check then skips compaction (R3834)
+**Input:** the little-free-space fixture (a microfts2 index with 5,000 small keys); through microfts2, add a one-line file and remove it, leaving one dead chunk; CompactDB
+**Expected:** the log carries the purge line naming 1 dead chunk and the skip line; afterwards microfts2's dead set is empty
+**Refs:** crc-DB.md, R3834
+**Code:** compact_test.go
+**Alarm:** 8
+**Fire alarm:** purge only once compaction runs (move purgeDeadPostings from the top of CompactDB to after the savings check's skip return); red is no purge line and dead chunks left, since this fixture skips
+**Inject:** compact.go:CompactDB
+@alarm-hash: dccf6525a89815ee
+**Pulled:** 2026-11-05 — rang (second attempt; the first injection kept the purge on the skip path and stayed green) — purge moved after the savings check's skip return: TestCompactPurgesDeadPostings red, no purge line and the dead set still {Dead:1}; restored clean

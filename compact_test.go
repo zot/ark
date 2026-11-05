@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/zot/microfts2"
 	"go.etcd.io/bbolt"
 )
 
@@ -51,6 +52,13 @@ func indexKey(i int) string {
 // then deletes every key whose index is not a multiple of keepEvery.
 func fillIndex(t *testing.T, dir string, n, valSize, keepEvery int) map[string][]byte {
 	t.Helper()
+	// A real microfts2 index underneath, as CompactDB always finds: its purge
+	// step opens the file through microfts2 (R3834).
+	fts, err := microfts2.Create(IndexPath(dir), microfts2.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fts.Close()
 	db, err := bbolt.Open(IndexPath(dir), 0644, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -60,6 +68,12 @@ func fillIndex(t *testing.T, dir string, n, valSize, keepEvery int) map[string][
 	err = db.Update(func(tx *bbolt.Tx) error {
 		b, err := tx.CreateBucketIfNotExists([]byte("fts"))
 		if err != nil {
+			return err
+		}
+		if err := b.ForEach(func(k, v []byte) error { // microfts2's own records
+			kept[string(k)] = bytes.Clone(v)
+			return nil
+		}); err != nil {
 			return err
 		}
 		for i := 0; i < n; i++ {
@@ -319,5 +333,48 @@ func TestPackTruncateOrder(t *testing.T) {
 	}
 	if got := strings.Join(steps, " "); got != "meta commit truncate clean" {
 		t.Errorf("steps %q, want %q", got, "meta commit truncate clean")
+	}
+}
+
+// TestCompactPurgesDeadPostings: startup compaction purges removed chunks'
+// postings first, and does so even when the savings check then skips the
+// compaction itself.
+// Test: test-Compact.md | CRC: crc-DB.md | R3834
+func TestCompactPurgesDeadPostings(t *testing.T) {
+	dir := t.TempDir()
+	fillIndex(t, dir, 5000, 200, 1) // the skip test's fixture: little free space
+	fts, err := microfts2.Open(IndexPath(dir), microfts2.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := filepath.Join(dir, "a.txt")
+	if err := os.WriteFile(src, []byte("doomed purge text\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	fts.AddStrategyFunc("line", microfts2.LineChunkFunc)
+	if _, err := fts.AddFile(src, "line"); err != nil {
+		t.Fatal(err)
+	}
+	if err := fts.RemoveFile(src); err != nil {
+		t.Fatal(err)
+	}
+	fts.Close()
+	logged := captureLog(t)
+	if err := CompactDB(dir); err != nil {
+		t.Fatalf("CompactDB: %v", err)
+	}
+	if !strings.Contains(logged.String(), "purged 1 dead chunks") {
+		t.Errorf("no purge line; log:\n%s", logged.String())
+	}
+	if !strings.Contains(logged.String(), "skipping") {
+		t.Errorf("expected the savings check to skip; log:\n%s", logged.String())
+	}
+	fts, err = microfts2.Open(IndexPath(dir), microfts2.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer fts.Close()
+	if st, err := fts.Purge(); err != nil || st.Dead != 0 {
+		t.Errorf("dead set after CompactDB: %+v (%v), want empty", st, err)
 	}
 }

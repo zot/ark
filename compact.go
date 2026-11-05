@@ -9,7 +9,9 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"time"
 
+	"github.com/zot/microfts2"
 	"go.etcd.io/bbolt"
 )
 
@@ -26,10 +28,11 @@ const compactTxMaxSize = 64 << 20
 const compactMinSavings = 0.05
 
 const (
-	packBatchKeys    = 2000     // keys rewritten per packing transaction (R3820)
-	packMaxPasses    = 3        // packing passes at most (R3820)
-	packMinGain      = 0.01     // a pass must lower the highest live page by this share of the pages to earn another (R3820)
-	packBboltVersion = "v1.5.0" // the bbolt the hand-written meta edit was last checked against (R3819); written for v1.4.3
+	purgeOpenTimeout = time.Second // the server is not running yet; the lock is free or held by a stale peer
+	packBatchKeys    = 2000        // keys rewritten per packing transaction (R3820)
+	packMaxPasses    = 3           // packing passes at most (R3820)
+	packMinGain      = 0.01        // a pass must lower the highest live page by this share of the pages to earn another (R3820)
+	packBboltVersion = "v1.5.0"    // the bbolt the hand-written meta edit was last checked against (R3819); written for v1.4.3
 	boltMagic        = 0xED0CDAED
 	boltVersion      = 2
 	boltMetaOffset   = 16                 // the meta struct follows the 16-byte page header
@@ -121,6 +124,9 @@ func CompactDB(dbPath string) error {
 	if err != nil {
 		return nil // nothing to compact yet (fresh install)
 	}
+	if err := purgeDeadPostings(live); err != nil {
+		return err
+	}
 	free, err := freeBytes(live)
 	if err != nil {
 		return err
@@ -139,6 +145,30 @@ func CompactDB(dbPath string) error {
 	log.Printf("compact: %s free of %s (%.1f%%); packing",
 		formatBytesInternal(free), formatBytesInternal(oldSize), share*100)
 	return packTruncate(dbPath, share, oldSize)
+}
+
+// purgeDeadPostings drops removed chunks' postings through microfts2's Purge,
+// before the estimate, since the pages it frees are part of what compaction can
+// reclaim. It runs even when compaction is then skipped; with nothing dead,
+// Purge writes nothing and this logs nothing.
+// CRC: crc-DB.md | R3834
+func purgeDeadPostings(live string) error {
+	fts, err := microfts2.Open(live, microfts2.Options{Timeout: purgeOpenTimeout})
+	if err != nil {
+		return fmt.Errorf("open for purge: %w", err)
+	}
+	st, err := fts.Purge()
+	if cerr := fts.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return fmt.Errorf("purge: %w", err)
+	}
+	if st.Dead > 0 {
+		log.Printf("compact: purged %d dead chunks: %d postings from %d trigram records",
+			st.Dead, st.Postings, st.Lists)
+	}
+	return nil
 }
 
 // freeBytes reads the freelist's free-page bytes. A read-only open loads the

@@ -52,7 +52,7 @@ time, as `db-split`; renamed `storage` the same day when the profiling pass
       `/mini-spec`, in microfts2 then ark. See Item 14.
 - [x] ~~**Item 15 — drop the F record's token bag.**~~ **LANDED (2026-11-04 — `#218`.)**
       `/mini-spec`, in microfts2 then ark. Never read; 94.7% of F. See Item 15.
-- [ ] **Item 16 — postings carry the counts; chunks carry no lists.** **OPEN (#219.)** `/mini-spec`, a microfts2 redesign. See Item 16.
+- [x] ~~**Item 16 — postings carry the counts; chunks carry no lists.**~~ **LANDED (2026-11-05 — `#219`.)** `/mini-spec`, a microfts2 redesign. See Item 16.
 - [ ] **Item 17 — minified and generated files.** **OPEN (not queued.)**
       Detect them and propose each as a commented-out exclude in its source,
       for a person to accept. Needs Item 5. See Item 5 (the measurements) and
@@ -917,6 +917,47 @@ and the length both scorers normalize by is the distinct-token count
 would renumber chunks, which ark's records (embeddings among them) are keyed
 by, so a converter that keeps chunk ids is the likelier migration.
 
+**Measured by #219 (2026-11-04),** a prototype on a copy of the live index
+(`~/storage-probe-20261104/posting-walk/`, outside the repo): T postings with
+counts (delta-coded, a has-count bit; 30.2% of 58,079,035 postings have a count
+above 1) and C records without lists. T values 170.6 MB to 84.5 MB, C values
+351.3 MB to 15.1 MB. Over 300 seeded queries drawn from the index's own text,
+results were identical to today's `DB.Search` for all 300, in default
+(coverage) and density mode, 851,479 rows each. Latency, warm, one pass:
+
+| path | median | p90 | p99 | max |
+|---|---|---|---|---|
+| today, default | 66.4 ms | 609.3 ms | 2.116 s | 5.084 s |
+| prototype, default | 24.8 ms | 62.7 ms | 114.7 ms | 290.7 ms |
+| today, density | 59.7 ms | 446.4 ms | 1.472 s | 4.213 s |
+| prototype, density | 26.1 ms | 69.1 ms | 145.6 ms | 278.3 ms |
+
+**The control run separated them** (the same day, three timed passes per
+path). Today's layout compacted with `bbolt.Compact` (970.6 MB, packed like the
+prototype's file) and today's pipeline with each posting decoded once per
+query gave medians of 46 to 61 ms, p99 0.9 to 1.9 s: the same as the
+uncompacted copy (50 to 83 ms, p99 0.9 to 4.0 s), within run-to-run spread.
+The prototype held 24.9 to 25.6 ms median and 108 to 132 ms p99 on every pass.
+So the speedup is the layout (no C-record list decode, counts only for the
+query's trigrams), not page locality and not posting reuse. All 24
+path/mode/pass cells matched today's results exactly. Still not exercised: the
+write and removal paths, the overlay, loose search, and chunk and file filters.
+
+**Landed as #219 (2026-11-05).** microfts2 format `"6"`: postings carry the
+counts, C records carry no lists, W records (written, never read) are gone, and
+a removal writes a dead-set record instead of editing postings; a rewrite drops
+dead postings and `Purge`, which ark's startup compaction now calls first,
+clears the rest. The layout and its reasons are in microfts2's
+`specs/storage.md` and its migration `complete/006-postings-carry-counts.md`
+(R770-R790); ark's purge step is R3834 in `specs/serve-compact.md`. Two things
+the prototype had not covered turned up while writing it: loose search's term
+scorer reads every trigram of a term, the filtered-out ones included, so loose
+search counts those too; and `Purge` works in batches, which needed a test
+of its own. Bill's index: 222,554 C and 204,684 T records converted in about
+19 s, then packed from 1.4 GB to 705.7 MB at the next start. Bill's rank
+encoding of trigrams (Item 3) is moot now that the C lists it would have
+shrunk are gone.
+
 **Item 17.** Split from Item 5 on 2026-11-04 (DECIDED below): the detection
 of minified and generated files and the proposals written as comments, whose
 measurements and open design questions are still in Item 5's text. Item 5
@@ -957,6 +998,14 @@ became the writer they need.
 - DECIDED (Bill, 2026-11-04): Item 16 is queued measure-first (#219): a
   prototype of the new T/W value walk on a copy of the index, timed and scored
   against today's C-record decode, before any spec.
+
+- DECIDED (Bill, 2026-11-04): after #219's measurements, Item 16 goes on to
+  design in #219. Removal is lazy, with an explicit dead set (a record per dead
+  chunk id) that the posting walk and every DF count skip, so results stay
+  exactly what eager removal gives. Dead ids leave a posting list whenever a
+  write rewrites it, and through a microfts2 `Purge` that ark's startup
+  compaction calls before packing. Chunk ids are never reused (a counter), so a
+  dead id can never name a live chunk.
 
 - DECIDED (Bill, 2026-11-04): Item 5 is the lossless ark.toml writer alone
   (#217, with gap O254's fix), and detection with its proposals is Item 17.

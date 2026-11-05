@@ -3683,6 +3683,7 @@ implementation, not a separate format break.
 - **R3821:** After packing, with the database closed, the current meta page (valid, larger transaction id) gets freelist = bbolt's not-persisted value and page count = highest live page + 1, with its checksum recomputed and the page synced
 - **R3822:** Then compaction opens the database read-write and commits one empty transaction, so both meta slots describe the shorter file, and only then truncates the file to the page count, syncs, and marks the index clean: truncation is the last step
 - **R3823:** A compaction that runs logs the estimate before it starts, then the passes and the highest live page before and after, and a result line with the old size, the new size, the estimated share and the actual share
+- **R3834:** Startup compaction, before it estimates the saving, opens the index through microfts2 and calls `Purge`, which drops dead postings (removed chunks' ids, left in the trigram postings by microfts2 format "6"); it logs what was dropped when anything was, and runs even when the savings check then skips compaction
 
 ## Feature: ark tag verify
 **Source:** specs/tag-verify.md

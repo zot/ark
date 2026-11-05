@@ -26,53 +26,60 @@ When `-compact` is passed (or `auto_compact` is set, below):
 1. Acquire the file lock on `~/.ark/` (the same one that prevents
    two `ark serve` instances from running simultaneously). If
    another process holds it, fail with the usual error.
-2. Open the existing database read-only and read its freelist: the
+2. **Purge dead postings.** Removing a chunk leaves its id in the
+   trigram postings, marked dead, until something rewrites them
+   (microfts2's `storage.md`, the dead set). Open the index through
+   microfts2, call `Purge` (it writes nothing when the dead set is
+   empty), log what it dropped if it dropped anything, and close it. This runs before the estimate, because the
+   pages it frees are part of what compaction can reclaim, and it runs
+   even when the savings check then skips compaction.
+3. Open the existing database read-only and read its freelist: the
    bytes in free pages, which bbolt reports without walking the
    file. The **estimated saving** is those free bytes as a share of
    the file's size.
-3. **The savings check.** When the estimated saving is under 5%,
+4. **The savings check.** When the estimated saving is under 5%,
    skip compaction, log why, and proceed with normal startup. The
    threshold was 15% while compaction meant a minute-long copy; pack
    and truncate costs seconds, so it pays at a smaller saving.
-4. **The guard.** Packing and truncating writes bbolt's meta page by
+5. **The guard.** Packing and truncating writes bbolt's meta page by
    hand, which depends on bbolt's internal layout. It runs only when the
    binary was built with the bbolt version it was last checked against
    (v1.5.0; written against v1.4.3, whose meta layout, freelist rebuild and
    allocation order v1.5.0 keeps) and the meta page carries the expected magic, version and
-   page size. Otherwise compaction makes the full copy instead (step 9).
-5. **Mark the index dirty** (see `index-durability.md`), so a crash at
+   page size. Otherwise compaction makes the full copy instead (step 10).
+6. **Mark the index dirty** (see `index-durability.md`), so a crash at
    any later step leads the next start to check the index and rebuild
    it if damaged.
-6. **Pack.** Rewrite every key of every top-level bucket with its own
+7. **Pack.** Rewrite every key of every top-level bucket with its own
    value, in write transactions of 2,000 keys with no per-commit sync.
    Repeat while a pass lowers the highest live page by at least 1% of
    the file's pages, at most three passes (one pass can move it up:
    a transaction cannot reuse the pages it freed until it commits).
    Then sync.
-7. **Lower the high-water mark.** With the database closed, on the
+8. **Lower the high-water mark.** With the database closed, on the
    current meta page (the valid one with the larger transaction id),
    set the freelist to bbolt's "not persisted" value and the page count
    to the highest live page plus one, recompute the meta checksum, and
    sync. bbolt rebuilds a freelist that is not persisted at its next
    open, by scanning the reachable pages, so the freelist needs no
    editing.
-8. **Commit, then truncate.** Open the database read-write and commit
+9. **Commit, then truncate.** Open the database read-write and commit
    one empty transaction: bbolt rebuilds and saves the freelist and
    writes the other meta slot, so both slots now describe the shorter
    file. Only then truncate the file to the page count, sync, and mark
    the index clean. Truncation comes last so that a crash anywhere
    before it leaves a file whose metas still fit it.
-9. **The fallback copy** (when the guard refuses): copy every key and
+10. **The fallback copy** (when the guard refuses): copy every key and
    value into a sibling file with bbolt's `Compact`, committing in
    transactions of at most 64 MB (a single transaction would hold the
    whole copy's dirty pages in memory until it commits), and rename it
    over the live file atomically when it is smaller.
-10. On failure at any step: leave what is in place, remove a partial
+11. On failure at any step: leave what is in place, remove a partial
     copy, log the error, and continue startup. Compaction is
     best-effort — a failure here must not block service. A failure
-    after step 5 leaves the index marked dirty, so the next start
+    after step 6 leaves the index marked dirty, so the next start
     checks it.
-11. Open the database and proceed with normal startup.
+12. Open the database and proceed with normal startup.
 
 The compaction window is single-process: server is not yet
 listening, no clients are connected. No write transactions can be
