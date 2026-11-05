@@ -243,7 +243,7 @@ func bucketFills(tx *bbolt.Tx) map[string]float64 {
 // CRC: crc-DB.md | R3838
 func writeFillRecord(bolt *bbolt.DB) error {
 	return bolt.Update(func(tx *bbolt.Tx) error {
-		ab := tx.Bucket(arkBucketName)
+		ab := arkBucket(tx)
 		if ab == nil {
 			return nil
 		}
@@ -269,7 +269,7 @@ func lowFillBucket(live string) (string, float64, error) {
 	defer db.Close()
 	var fills map[string]float64
 	err = db.View(func(tx *bbolt.Tx) error {
-		if ab := tx.Bucket(arkBucketName); ab != nil {
+		if ab := arkBucket(tx); ab != nil {
 			var rec fillRecord
 			if v := ab.Get(makeIKey(compactFillField)); v != nil && json.Unmarshal(v, &rec) == nil && rec.TxID == uint64(tx.ID()) {
 				fills = rec.Buckets

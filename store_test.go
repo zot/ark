@@ -3,14 +3,17 @@ package ark
 // CRC: crc-Store.md | Test: test-Store.md, test-Tags.md
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"math"
+	"math/rand"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
+	"github.com/zot/microfts2"
 	"go.etcd.io/bbolt"
 )
 
@@ -2004,5 +2007,153 @@ func TestAddUnresolvedRecordKeepsReasonAndProposer(t *testing.T) {
 	}
 	if got[0].FirstSeen == 0 {
 		t.Error("FirstSeen was not stamped")
+	}
+}
+
+// CRC: crc-Store.md | Test: test-Store.md | R3841
+func TestTagIDKeysNeverReachALongerTag(t *testing.T) {
+	s := testStore(t)
+	// fileid 98 is 'b' as a one-byte ordered varint: without the NUL,
+	// D + "a" + 98 and D + "ab" + ... would share their first bytes.
+	if err := s.UpdateTagDefs(98, map[string]string{"a": "short"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.UpdateTagDefs(1, map[string]string{"ab": "long"}); err != nil {
+		t.Fatal(err)
+	}
+	vec := make([]float32, 768)
+	for _, p := range []struct {
+		tag string
+		id  uint64
+	}{{"a", 98}, {"ab", 1}} {
+		if err := s.WriteTagDefEmbedding(p.tag, p.id, vec); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.WriteHotCorrelation(p.tag, p.id, 0.5); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct {
+		tag string
+		id  uint64
+	}{{"a", 98}, {"ab", 1}} {
+		defs, err := s.ListTagDefs([]string{c.tag})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(defs) != 1 || defs[0].FileID != c.id {
+			t.Fatalf("ListTagDefs(%q) = %+v, want one def in file %d", c.tag, defs, c.id)
+		}
+		hc, err := s.ReadHotCorrelations(c.tag)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(hc) != 1 || hc[0].ChunkID != c.id {
+			t.Fatalf("ReadHotCorrelations(%q) = %+v, want chunk %d", c.tag, hc, c.id)
+		}
+	}
+	// Replacing one tag's entries must leave a longer tag's alone.
+	if err := s.ReplaceHotCorrelations("a", []HotCorrelation{{ChunkID: 98, Score: 0.7}}); err != nil {
+		t.Fatal(err)
+	}
+	if hc, err := s.ReadHotCorrelations("ab"); err != nil || len(hc) != 1 {
+		t.Fatalf("after ReplaceHotCorrelations(\"a\"), tag ab has %+v (err %v), want its one entry", hc, err)
+	}
+	eds, err := s.ScanTagDefEmbeddings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]uint64{}
+	for _, e := range eds {
+		got[e.Tag] = e.FileID
+	}
+	if len(got) != 2 || got["a"] != 98 || got["ab"] != 1 {
+		t.Fatalf("ScanTagDefEmbeddings = %v, want a:98 ab:1", got)
+	}
+}
+
+// CRC: crc-Store.md | Test: test-Store.md | R3840, R3842
+func TestArkIDKeysSortByID(t *testing.T) {
+	s := testStore(t)
+	ids := make([]uint64, 300)
+	for i := range ids {
+		ids[i] = uint64(i + 1)
+	}
+	rand.New(rand.NewSource(1)).Shuffle(len(ids), func(i, j int) { ids[i], ids[j] = ids[j], ids[i] })
+	vec := make([]float32, 768)
+	vec[0] = 1
+	for _, id := range ids {
+		if err := s.WriteChunkEmbedding(id, vec); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.WriteFileCentroid(id, vec, 1); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.WriteFileEncoding(id, FileEncodingRecord{Encoding: EncodingUTF16LE}); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.WritePageContent(id, 3, []byte("page")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	err := s.bolt.View(func(txn *bbolt.Tx) error {
+		c := arkBucket(txn).Cursor()
+		for _, pfx := range []string{prefixEmbedChunk, prefixEmbedFileCent, string(prefixEncoding), prefixPageContent} {
+			var last uint64
+			n := 0
+			for k, _ := c.Seek([]byte(pfx)); k != nil && bytes.HasPrefix(k, []byte(pfx)); k, _ = c.Next() {
+				rest := k[len(pfx):]
+				id, w := microfts2.KeyID(rest)
+				if w <= 0 {
+					t.Fatalf("%s key %x does not start with an ordered id", pfx, k)
+				}
+				rest = rest[w:]
+				if pfx == prefixPageContent {
+					page, pw := binary.Uvarint(rest)
+					if page != 3 || pw != len(rest) {
+						t.Fatalf("PC key %x page = %d", k, page)
+					}
+				} else if len(rest) != 0 {
+					t.Fatalf("%s key %x has %d bytes after its id", pfx, k, len(rest))
+				}
+				if n > 0 && id <= last {
+					t.Fatalf("%s keys out of order: %d after %d", pfx, id, last)
+				}
+				last = id
+				n++
+			}
+			if n != 300 {
+				t.Fatalf("%s walk found %d keys, want 300", pfx, n)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// CRC: crc-Store.md | Test: test-Store.md | R3844
+func TestArkWritesFillAppendedPages(t *testing.T) {
+	s := testStore(t)
+	val := bytes.Repeat([]byte{7}, 100)
+	for i := uint64(1); i <= 3000; i++ {
+		err := s.bolt.Update(func(txn *bbolt.Tx) error {
+			return bPut(txn, chunkEmbedKey(i), val)
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	err := s.bolt.View(func(txn *bbolt.Tx) error {
+		st := arkBucket(txn).Stats()
+		fill := float64(st.LeafInuse) / float64(st.LeafPageN*s.bolt.Info().PageSize)
+		if fill < 0.8 {
+			t.Fatalf("ark leaf fill %.2f over %d pages, want >= 0.8", fill, st.LeafPageN)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }

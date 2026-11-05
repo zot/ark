@@ -6,7 +6,6 @@ package ark
 import (
 	"container/heap"
 	"crypto/rand"
-	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -1607,12 +1606,11 @@ func (l *Librarian) SweepHotCorrelations() (*HCSweepResult, error) {
 	var maxSeen uint64 = bookmark
 	if err := l.db.store.WalkRecordsSinceSerial([]byte(prefixEmbedDef), bookmark,
 		func(origKey []byte, serial uint64) error {
-			// origKey = ED + tag + fileid:8
-			if len(origKey) < len(prefixEmbedDef)+8 {
+			// origKey = ED + tag + \x00 + fileid (R3841)
+			tag, fid, ok := parseTagIDKey(origKey, len(prefixEmbedDef))
+			if !ok {
 				return nil
 			}
-			tag := string(origKey[len(prefixEmbedDef) : len(origKey)-8])
-			fid := binary.BigEndian.Uint64(origKey[len(origKey)-8:])
 			changedEDs = append(changedEDs, edChange{tag: tag, fileID: fid, serial: serial})
 			if serial > maxSeen {
 				maxSeen = serial
@@ -1634,7 +1632,7 @@ func (l *Librarian) SweepHotCorrelations() (*HCSweepResult, error) {
 				return nil
 			}
 			rest := origKey[len(prefixEmbedChunk):]
-			cid, _ := binary.Uvarint(rest)
+			cid, _ := microfts2.KeyID(rest) // R3840
 			changedECs = append(changedECs, ecChange{chunkID: cid, serial: serial})
 			if serial > maxSeen {
 				maxSeen = serial

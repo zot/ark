@@ -3287,7 +3287,7 @@ Bigrams removed from microfts2 (2026-03-22). Typo tolerance now via SearchFuzzy.
 - **R1874:** F record key changes from `F[fileid:8][tagname]` to `F[chunkid varint][tagname]`. Multi-record per chunkid, one record per (chunkid, tagname) pair.
 - **R1875:** F record value layout preserved: `[count: uint32 big-endian][optional packed tvid varints]`. Only the key prefix changes; value encoding is unchanged from the pre-migration shape.
 - **R1876:** T record key and value layout preserved (`T[tagname]` → `[count: uint32 big-endian][optional float32 vector (3072 bytes)]`). The count *semantic* shifts from "number of files containing the tag" to "number of (chunk, tag) pairs in F records." A file with 3 chunks all carrying the same tag contributes 3; a chunk shared by 2 files contributes 1.
-- **R1877:** D records unchanged: key remains `D[tagname][fileid:8]`, value remains description bytes. Definitions are a file-level property.
+- **~~R1877:~~** (Retired T324 — see R3841) D records unchanged: key remains `D[tagname][fileid:8]`, value remains description bytes. Definitions are a file-level property.
 - **R1878:** EV, EC, EF, M, U, I, E:, PC records unchanged by this migration.
 
 ### Schema marker
@@ -3302,7 +3302,7 @@ Bigrams removed from microfts2 (2026-03-22). Typo tolerance now via SearchFuzzy.
 - **R1883:** `Store.UpdateTagValues(chunkTags []ChunkTagValues) error` replaces the fileid-keyed UpdateTagValues + UpdateTags pair. ChunkTagValues = `{ChunkID uint64; Values []TagValue}`. T-record increments are computed per-chunk during the merged write.
 - **R1884:** `Store.AppendTagValues(chunkTags []ChunkTagValues) error` mirrors UpdateTagValues for the append path.
 - **R1885:** `Store.UpdateTags(fileid, tags)` and `Store.AppendTags(fileid, tags)` are removed. Their content is now expressed via ChunkTagValues.
-- **R1886:** `Store.UpdateTagDefs(fileid, defs)` and `Store.AppendTagDefs(fileid, defs)` keep their fileid signature; D records remain `D[tagname][fileid:8]`.
+- **~~R1886:~~** (Retired T325 — see R3841) `Store.UpdateTagDefs(fileid, defs)` and `Store.AppendTagDefs(fileid, defs)` keep their fileid signature; D records remain `D[tagname][fileid:8]`.
 
 ### Reverse lookups
 
@@ -3844,7 +3844,7 @@ implementation, not a separate format break.
 ## Feature: tag-definition embeddings (ED records)
 **Source:** specs/tag-def-embeddings.md
 
-- **R2151:** Each tag-definition (D record) has a parallel ED record holding a float32 vector embedding of the definition's description text. One ED per (tag, fileid), keyed `ED` + tagname + fileid:8.
+- **~~R2151:~~** (Retired T326 — see R3841) Each tag-definition (D record) has a parallel ED record holding a float32 vector embedding of the definition's description text. One ED per (tag, fileid), keyed `ED` + tagname + fileid:8.
 - **R2152:** ED embeds the description text alone — not the tag name. The chunk → tag-name query direction makes the name's lexical surface bias the vector against the description's meaning, so the name is excluded.
 - **~~R2153:~~** (Retired T302 — see R3757) ED uses the same float32 vector format and dimensionality as EV and EC (3072 bytes for nomic-768).
 - **R2154:** When a fileid's D records are replaced (`Store.UpdateTagDefs`), the fileid's ED records are dropped in the same transaction. Mirrors D's R505 lifecycle.
@@ -3882,7 +3882,7 @@ implementation, not a separate format break.
 - **R2178:** Original record values (T, EV, ED, EC) are unchanged by stamping. Existing readers (`ReadTagNameEmbedding`, `ReadTagValueEmbedding`, `ReadTagDefEmbedding`, `ReadChunkEmbedding`, scan/walk variants) continue to work without modification.
 - **R2179:** `Store.WriteTagNameEmbedding(tag, vec)` stamps `ST<tag>` in the same transaction as the T-record put.
 - **R2180:** `Store.WriteTagValueEmbedding(tvid, vec)` stamps `SEV<tvid-varint>` in the same transaction as the EV put.
-- **R2181:** `Store.WriteTagDefEmbedding(tag, fileid, vec)` stamps `SED<tag><fileid:8>` in the same transaction as the ED put.
+- **~~R2181:~~** (Retired T328 — see R3843) `Store.WriteTagDefEmbedding(tag, fileid, vec)` stamps `SED<tag><fileid:8>` in the same transaction as the ED put.
 - **R2182:** `Store.WriteChunkEmbedding(chunkID, vec)` stamps `SEC<chunkID-varint>` in the same transaction as the EC put.
 - **R2183:** `Store.WriteChunkEmbeddingBatch(chunks)` allocates one serial via `allocSerial` at the top of its callback and stamps every batch record's `SEC<...>` entry with that single allocated serial in the same txn.
 - **R2184:** All records stamped within one write transaction share a single serial — "records that moved together carry the same mark." Across transactions, serials are strictly monotonic.
@@ -3935,7 +3935,7 @@ implementation, not a separate format break.
 - **R2223:** `Librarian.TagDrift(tag) ([]DriftPair, error)` returns pairwise within-tag def cosines, sorted descending. For a tag with `n` defs the result has `n*(n-1)/2` pairs.
 - **R2224:** `TagSimilarity` carries `Tag` (empty for `TagPairConflict` since both tags are inputs), `Score`, `SrcFileID`, `DstFileID`, `SrcPath`, `DstPath`.
 - **R2225:** `DriftPair` carries `FileIDA`, `FileIDB`, `PathA`, `PathB`, `Score`.
-- **R2226:** HC keys use the same variable-tag + fixed-suffix scheme as ED records: `HC<tag-bytes><chunkid:8-bytes-big-endian>`.
+- **~~R2226:~~** (Retired T327 — see R3841) HC keys use the same variable-tag + fixed-suffix scheme as ED records: `HC<tag-bytes><chunkid:8-bytes-big-endian>`.
 - **R2227:** HC values are flat `score:float64` (8 bytes). No version metadata embedded in the value — freshness lives in the S substrate.
 - **R2228:** Top-K bound `K_TOP_HC` is fixed at **20** for this slice. Configuration is a future tuning question, not part of 1E.
 - **R2229:** HC writes are stamped through the existing S-substrate machinery (Phase 1C). The HC record's own stamp serves as its alibi at freshness check time — `Store.WriteHotCorrelation` (or its equivalent) writes the value and stamps `S<HC<key>>` in the same transaction, on the same path as `WriteChunkEmbedding`, `WriteTagDefEmbedding`, etc. (R2179–R2183).
@@ -5677,3 +5677,12 @@ reason.
 - **R3831:** A save does not write the built-in sources ark adds at load (its home and the Luhmann project directory) unless the file already names them
 - **R3832:** The merged text is decoded and compared with the config being saved; when they differ, the save fails with an error naming the first differing key and the file is left as it was
 - **R3833:** The save writes a sibling file and renames it over ark.toml, so a crash leaves the old file or the new one
+
+## Feature: ordered id keys
+**Source:** specs/migrations/complete/022-ordered-id-keys.md
+
+- **R3840:** Every chunkid and fileid in an `ark`-bucket key (`D`, `EC`, `ED`, `EF`, `F`, `HC`, `N`, `PC`, `RC`, `RF`, `RJ`, `RM`, `X`) is written with `microfts2.AppendKeyID` and read with `microfts2.KeyID`; tvids and page numbers in keys, and every id in a value, stay LEB128 uvarints
+- **R3841:** `D`, `ED` and `HC` keys are the prefix, the tagname, a `\x00`, and the id as an ordered varint; a reader takes the tagname up to the first `\x00`, and a scan for one tag's records seeks prefix + tagname + `\x00`, so it never reaches a longer tagname with the same beginning
+- **R3842:** An `N` key is `N` followed by the fileid as an ordered varint
+- **R3843:** An `S` stamp's key is `S` followed by its record's key in the record's current form (so `SEC`, `SED`, `SHC` carry ordered ids and, for `SED` and `SHC`, the `\x00`)
+- **R3844:** Every write to the `ark` bucket sets `FillPercent` to 0.9 on the bucket handle it writes through

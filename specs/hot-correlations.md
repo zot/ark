@@ -113,11 +113,11 @@ type DriftPair struct {
 ## HC Record Format
 
 ```
-HC + <tag-bytes> + <chunkid:8>  →  <score:float64>
+HC + <tag-bytes> + \x00 + <chunkid-id>  →  <score:float64>
 ```
 
-Same key encoding as ED records (variable-length tag prefix, fixed
-8-byte chunkid suffix). Value is just the score: 8 bytes flat. No
+Same key encoding as ED records (tagname, a NUL, then the chunkid as an
+ordered varint; see record-formats.md, "id"). Value is just the score: 8 bytes flat. No
 version metadata embedded in the value.
 
 Top-K bound is enforced by the sweep, not by storage: at the

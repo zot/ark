@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/zot/microfts2"
 	"go.etcd.io/bbolt"
 )
 
@@ -25,7 +26,7 @@ import (
 // CRC: crc-Store.md | R2975
 type Store struct {
 	// bolt is microfts2's shared *bbolt.DB; ark does not own it. The `ark`
-	// bucket is obtained per txn via tx.Bucket(arkBucketName) — there is no
+	// bucket is obtained per txn via arkBucket(tx) — there is no
 	// persistent handle (DBIs do not exist in bbolt).
 	// CRC: crc-DB.md | R2975, R2976
 	bolt *bbolt.DB
@@ -263,12 +264,29 @@ var errNotFound = errors.New("ark: key not found")
 
 func isNotFound(err error) bool { return errors.Is(err, errNotFound) }
 
+// arkFill is the FillPercent every write sets on the ark bucket: id keys
+// are ordered, so new records mostly append at the right edge, and a page
+// split there keeps this fill (bbolt's default 0.5 would leave it half empty).
+const arkFill = 0.9
+
+// arkBucket returns the ark bucket in txn, setting its FillPercent to arkFill
+// when txn is writable. bbolt caches the handle per writable txn and reads
+// FillPercent when it splits pages at commit, so one set covers the txn.
+// CRC: crc-Store.md | R3844
+func arkBucket(txn *bbolt.Tx) *bbolt.Bucket {
+	b := txn.Bucket(arkBucketName)
+	if b != nil && txn.Writable() {
+		b.FillPercent = arkFill
+	}
+	return b
+}
+
 // bGet reads key from the ark bucket. Returns errNotFound when the key is
 // absent (bbolt Get → nil), preserving the lmdb.Txn.Get contract callers
 // were written against. The returned slice is valid only within txn.
 // CRC: crc-Store.md | R2979
 func bGet(txn *bbolt.Tx, key []byte) ([]byte, error) {
-	if v := txn.Bucket(arkBucketName).Get(key); v != nil {
+	if v := arkBucket(txn).Get(key); v != nil {
 		return v, nil
 	}
 	return nil, errNotFound
@@ -277,14 +295,14 @@ func bGet(txn *bbolt.Tx, key []byte) ([]byte, error) {
 // bPut writes key→val into the ark bucket.
 // CRC: crc-Store.md | R2979
 func bPut(txn *bbolt.Tx, key, val []byte) error {
-	return txn.Bucket(arkBucketName).Put(key, val)
+	return arkBucket(txn).Put(key, val)
 }
 
 // bDel removes key from the ark bucket. bbolt returns no error for a missing
 // key, so the lmdb IsNotFound delete-guards become no-ops.
 // CRC: crc-Store.md | R2979
 func bDel(txn *bbolt.Tx, key []byte) error {
-	return txn.Bucket(arkBucketName).Delete(key)
+	return arkBucket(txn).Delete(key)
 }
 
 // OpenStore opens or creates ark's bucket inside microfts2's bbolt database.
@@ -341,7 +359,7 @@ func (s *Store) SyncUnresolved(recs []UnresolvedRecord) (int, error) {
 	now := time.Now().UnixNano()
 	var keys, vals [][]byte
 	err := s.bolt.View(func(txn *bbolt.Tx) error {
-		b := txn.Bucket(arkBucketName)
+		b := arkBucket(txn)
 		for _, rec := range recs {
 			key := unresolvedKey(rec.Path)
 			if old := b.Get(key); old != nil {
@@ -979,11 +997,10 @@ func tagTotalKey(tag string) []byte {
 	return key
 }
 
-// tagFileKey builds an F record key: F + varint(chunkID) + tag.
-// CRC: crc-Store.md | R1874
+// tagFileKey builds an F record key: F + chunkID (ordered varint) + tag.
+// CRC: crc-Store.md | R1874, R3840
 func tagFileKey(chunkID uint64, tag string) []byte {
-	key := []byte{byte(prefixTagFile)}
-	key = encodeVarint(key, chunkID)
+	key := microfts2.AppendKeyID([]byte{byte(prefixTagFile)}, chunkID)
 	return append(key, tag...)
 }
 
@@ -993,7 +1010,7 @@ func parseFKey(k []byte) (uint64, string, bool) {
 	if len(k) < 2 || k[0] != byte(prefixTagFile) {
 		return 0, "", false
 	}
-	chunkID, n := binary.Uvarint(k[1:])
+	chunkID, n := microfts2.KeyID(k[1:]) // R3840
 	if n <= 0 {
 		return 0, "", false
 	}
@@ -1013,7 +1030,7 @@ func parseFKey(k []byte) (uint64, string, bool) {
 func scanPrefix(txn *bbolt.Tx, prefix []byte, fn func(k, v []byte) error) error {
 	type kv struct{ k, v []byte }
 	var items []kv
-	c := txn.Bucket(arkBucketName).Cursor()
+	c := arkBucket(txn).Cursor()
 	for k, v := c.Seek(prefix); k != nil && bytes.HasPrefix(k, prefix); k, v = c.Next() {
 		items = append(items, kv{append([]byte(nil), k...), append([]byte(nil), v...)})
 	}
@@ -1032,12 +1049,9 @@ type FileEncodingRecord struct {
 	Writable bool         `json:"writable"`
 }
 
-// CRC: crc-Store.md | R3660 — N record key: 'N' + fileid (8 bytes, big-endian)
+// CRC: crc-Store.md | R3660, R3842 — N record key: 'N' + fileid (ordered varint)
 func encodingKey(fileid uint64) []byte {
-	key := make([]byte, 9)
-	key[0] = byte(prefixEncoding)
-	binary.BigEndian.PutUint64(key[1:], fileid)
-	return key
+	return microfts2.AppendKeyID([]byte{byte(prefixEncoding)}, fileid)
 }
 
 // WriteFileEncoding records a non-UTF-8 file's encoding.
@@ -1101,19 +1115,56 @@ func unresolvedKey(path string) []byte {
 	return key
 }
 
-// tagDefKey builds a D prefix key: D[tagname][fileid].
+// tagDefKey builds a D prefix key: D + tagname + \x00 + fileid.
 //
 // The trailing fileid is why one tag can hold several definitions at once,
 // each attributed to its source file. A pattern file's derived definition and
 // a hand-written @tag: line elsewhere in the corpus therefore coexist rather
 // than one clobbering the other, and neither claims precedence (R3276).
-// CRC: crc-Store.md | R504, R3276
+// CRC: crc-Store.md | R504, R3276, R3841
 func tagDefKey(tag string, fileid uint64) []byte {
-	key := make([]byte, 1+len(tag)+8)
-	key[0] = byte(prefixTagDef)
-	copy(key[1:], tag)
-	binary.BigEndian.PutUint64(key[1+len(tag):], fileid)
-	return key
+	return tagIDKey(string(prefixTagDef), tag, fileid)
+}
+
+// tagIDKey builds a key that puts a tagname before an id (D, ED, HC):
+// prefix + tag + \x00 + id as an ordered varint. The ordered varint reads
+// only forward and its one-byte form overlaps ASCII, so the NUL is what
+// tells where the tag ends; tagnames never contain one.
+// CRC: crc-Store.md | R3840, R3841
+func tagIDKey(prefix, tag string, id uint64) []byte {
+	key := make([]byte, 0, len(prefix)+len(tag)+1+9)
+	key = append(key, prefix...)
+	key = append(key, tag...)
+	key = append(key, 0)
+	return microfts2.AppendKeyID(key, id)
+}
+
+// tagIDPrefix is the scan prefix for one tag's records under a tagIDKey
+// class: prefix + tag + \x00, which a longer tag sharing the same start
+// cannot match.
+// CRC: crc-Store.md | R3841
+func tagIDPrefix(prefix, tag string) []byte {
+	return append([]byte(prefix+tag), 0)
+}
+
+// parseTagIDKey splits a tagIDKey key after its prefixLen-byte prefix into
+// its tag and id. ok is false unless the key is exactly tag + \x00 + one
+// ordered varint.
+// CRC: crc-Store.md | R3841
+func parseTagIDKey(k []byte, prefixLen int) (tag string, id uint64, ok bool) {
+	if len(k) <= prefixLen {
+		return "", 0, false
+	}
+	rest := k[prefixLen:]
+	i := bytes.IndexByte(rest, 0)
+	if i < 0 {
+		return "", 0, false
+	}
+	id, n := microfts2.KeyID(rest[i+1:])
+	if n <= 0 || i+1+n != len(rest) {
+		return "", 0, false
+	}
+	return string(rest[:i]), id, true
 }
 
 // TagDefRecord is a tag definition from LMDB.
@@ -1142,17 +1193,14 @@ func (s *Store) UpdateTagDefs(fileid uint64, defs map[string]string) error {
 }
 
 // deleteTagDefsInTxn deletes the D and ED records of every fileid in the set,
-// in one walk of each prefix. Both key forms end with an 8-byte big-endian
-// fileid, and the walk is bounded by tag-def count (~270 today), not file
+// in one walk of each prefix. Both key forms end with a NUL and the fileid
+// (tagIDKey), and the walk is bounded by tag-def count (~270 today), not file
 // count, so a batch removal pays it once rather than once per file.
-// CRC: crc-Store.md | R3801, R3802
+// CRC: crc-Store.md | R3801, R3802, R3841
 func deleteTagDefsInTxn(txn *bbolt.Tx, fileIDs map[uint64]bool) {
 	delByFileid := func(prefix []byte, prefixLen int) {
 		_ = scanPrefix(txn, prefix, func(k, _ []byte) error {
-			if len(k) < prefixLen+8 {
-				return nil
-			}
-			if fileIDs[binary.BigEndian.Uint64(k[len(k)-8:])] {
+			if _, fid, ok := parseTagIDKey(k, prefixLen); ok && fileIDs[fid] {
 				return bDel(txn, k)
 			}
 			return nil
@@ -1201,14 +1249,10 @@ func (s *Store) ListTagDefs(tags []string) ([]TagDefRecord, error) {
 	err := s.bolt.View(func(txn *bbolt.Tx) error {
 		prefix := []byte{byte(prefixTagDef)}
 		return scanPrefix(txn, prefix, func(k, v []byte) error {
-			if len(k) < 9 {
+			tag, fid, ok := parseTagIDKey(k, 1) // R3841
+			if !ok || len(tagSet) > 0 && !tagSet[tag] {
 				return nil
 			}
-			tag := string(k[1 : len(k)-8])
-			if len(tagSet) > 0 && !tagSet[tag] {
-				return nil
-			}
-			fid := binary.BigEndian.Uint64(k[len(k)-8:])
 			results = append(results, TagDefRecord{
 				Tag:         tag,
 				Description: string(v),
@@ -1643,12 +1687,13 @@ func (s *Store) removeOneChunkIDFromVRecord(txn *bbolt.Tx, tt *TvidTxn, tag, val
 	return true, bPut(txn, fullKey, newV)
 }
 
-// extRoutingKey builds an X record key: X + varint(tvid_ext) + varint(target_chunkid).
-// CRC: crc-Store.md | R1989
+// extRoutingKey builds an X record key: X + varint(tvid_ext) + target_chunkid
+// (ordered varint).
+// CRC: crc-Store.md | R1989, R3840
 func extRoutingKey(tvidExt, targetChunk uint64) []byte {
 	key := []byte{byte(prefixExtRouting)}
 	key = encodeVarint(key, tvidExt)
-	return encodeVarint(key, targetChunk)
+	return microfts2.AppendKeyID(key, targetChunk)
 }
 
 // extRoutingPrefix returns the scan prefix for one tvid_ext.
@@ -1671,7 +1716,7 @@ func parseExtRoutingKey(k []byte) (tvidExt, targetChunk uint64, ok bool) {
 		return 0, 0, false
 	}
 	rest = rest[n:]
-	targetChunk, n = binary.Uvarint(rest)
+	targetChunk, n = microfts2.KeyID(rest) // R3840
 	if n <= 0 || n != len(rest) {
 		return 0, 0, false
 	}
@@ -1803,8 +1848,7 @@ func (s *Store) ReadExtFamilyTvidsForChunk(txn *bbolt.Tx, chunkID uint64) ([]uin
 // emptied, its tvid is recorded in the TvidTxn for removal from the
 // live map on commit. CRC: crc-Store.md | R1900, R1963
 func (s *Store) removeChunkIDInTxn(txn *bbolt.Tx, tt *TvidTxn, chunkID uint64) error {
-	fPrefix := []byte{byte(prefixTagFile)}
-	fPrefix = encodeVarint(fPrefix, chunkID)
+	fPrefix := microfts2.AppendKeyID([]byte{byte(prefixTagFile)}, chunkID) // R3840
 
 	// First pass: collect all (tag, tvids) for this chunkid
 	type fEntry struct {
@@ -2080,8 +2124,7 @@ func (s *Store) TagsForChunk(chunkID uint64) ([]TagValue, error) {
 		}
 		return s.tmp.TagsForChunk(chunkID), nil
 	}
-	prefix := []byte{byte(prefixTagFile)}
-	prefix = encodeVarint(prefix, chunkID)
+	prefix := microfts2.AppendKeyID([]byte{byte(prefixTagFile)}, chunkID) // R3840
 
 	var result []TagValue
 	err := s.bolt.View(func(txn *bbolt.Tx) error {
@@ -2522,7 +2565,7 @@ func recordPrefixOf(k []byte) string {
 func (s *Store) RecordCounts() (map[string]RecordStats, error) {
 	counts := make(map[string]RecordStats)
 	err := s.bolt.View(func(txn *bbolt.Tx) error {
-		c := txn.Bucket(arkBucketName).Cursor()
+		c := arkBucket(txn).Cursor()
 		for k, v := c.First(); k != nil; k, v = c.Next() {
 			if len(k) > 0 {
 				p := recordPrefixOf(k)
@@ -2661,13 +2704,9 @@ func embedValueKey(tvid uint64) []byte {
 	return encodeVarint(key, tvid)
 }
 
-// embedDefKey builds an ED prefix key: ED[tagname][fileid:8]. R2151
+// embedDefKey builds an ED key: ED + tagname + \x00 + fileid. R3841
 func embedDefKey(tag string, fileid uint64) []byte {
-	key := make([]byte, len(prefixEmbedDef)+len(tag)+8)
-	copy(key, prefixEmbedDef)
-	copy(key[len(prefixEmbedDef):], tag)
-	binary.BigEndian.PutUint64(key[len(prefixEmbedDef)+len(tag):], fileid)
-	return key
+	return tagIDKey(prefixEmbedDef, tag, fileid)
 }
 
 // TagDefRef identifies a single (tag, fileid) tag-definition pair.
@@ -2783,11 +2822,10 @@ func (s *Store) ScanTagDefEmbeddings() ([]TagDefEmbedding, error) {
 	var out []TagDefEmbedding
 	err := s.bolt.View(func(txn *bbolt.Tx) error {
 		return scanPrefix(txn, []byte(prefixEmbedDef), func(k, v []byte) error {
-			if len(k) < len(prefixEmbedDef)+8 {
+			tag, fid, ok := parseTagIDKey(k, len(prefixEmbedDef)) // R3841
+			if !ok {
 				return nil
 			}
-			tag := string(k[len(prefixEmbedDef) : len(k)-8])
-			fid := binary.BigEndian.Uint64(k[len(k)-8:])
 			out = append(out, TagDefEmbedding{Tag: tag, FileID: fid, Vec: bytesToFloat32(v)})
 			return nil
 		})
@@ -2912,24 +2950,18 @@ func (s *Store) MissingTagDefEmbeddings() ([]TagDefRef, error) {
 	err := s.bolt.View(func(txn *bbolt.Tx) error {
 		// Collect every D record as a candidate.
 		if err := scanPrefix(txn, []byte{byte(prefixTagDef)}, func(k, v []byte) error {
-			if len(k) < 9 {
-				return nil
+			if tag, fid, ok := parseTagIDKey(k, 1); ok { // R3841
+				missing[tdKey{tag, fid}] = string(v)
 			}
-			tag := string(k[1 : len(k)-8])
-			fid := binary.BigEndian.Uint64(k[len(k)-8:])
-			missing[tdKey{tag, fid}] = string(v)
 			return nil
 		}); err != nil {
 			return err
 		}
 		// Strip pairs that already have an ED record.
 		return scanPrefix(txn, []byte(prefixEmbedDef), func(k, _ []byte) error {
-			if len(k) < len(prefixEmbedDef)+8 {
-				return nil
+			if tag, fid, ok := parseTagIDKey(k, len(prefixEmbedDef)); ok { // R3841
+				delete(missing, tdKey{tag, fid})
 			}
-			tag := string(k[len(prefixEmbedDef) : len(k)-8])
-			fid := binary.BigEndian.Uint64(k[len(k)-8:])
-			delete(missing, tdKey{tag, fid})
 			return nil
 		})
 	})
@@ -3035,15 +3067,11 @@ type HotCorrelation struct {
 	Score   float64
 }
 
-// hotCorrKey builds an HC prefix key: HC[tagname][chunkid:8].
+// hotCorrKey builds an HC key: HC + tagname + \x00 + chunkid.
 // Same encoding as embedDefKey, with chunkid replacing fileid.
-// CRC: crc-Store.md | R2226
+// CRC: crc-Store.md | R3841
 func hotCorrKey(tag string, chunkID uint64) []byte {
-	key := make([]byte, len(prefixHotCorrelation)+len(tag)+8)
-	copy(key, prefixHotCorrelation)
-	copy(key[len(prefixHotCorrelation):], tag)
-	binary.BigEndian.PutUint64(key[len(prefixHotCorrelation)+len(tag):], chunkID)
-	return key
+	return tagIDKey(prefixHotCorrelation, tag, chunkID)
 }
 
 // hotCorrValue packs a cosine score into 8 big-endian bytes.
@@ -3079,27 +3107,18 @@ func (s *Store) WriteHotCorrelation(tag string, chunkID uint64, score float64) e
 
 // ReadHotCorrelations returns every HC entry for a tag. Order is
 // undefined — caller sorts.
-// CRC: crc-Store.md | R2226
+// The scan prefix ends in the tag's NUL, so a longer tag that starts the
+// same way is never reached.
+// CRC: crc-Store.md | R3841
 func (s *Store) ReadHotCorrelations(tag string) ([]HotCorrelation, error) {
-	prefix := make([]byte, len(prefixHotCorrelation)+len(tag))
-	copy(prefix, prefixHotCorrelation)
-	copy(prefix[len(prefixHotCorrelation):], tag)
-	suffixOffset := len(prefix)
-	tagLen := len(tag)
+	prefix := tagIDPrefix(prefixHotCorrelation, tag)
 	var out []HotCorrelation
 	err := s.bolt.View(func(txn *bbolt.Tx) error {
 		return scanPrefix(txn, prefix, func(k, v []byte) error {
-			// Reject keys whose tag portion is longer than ours — scanPrefix
-			// matches by byte prefix, so HC<tag>foo<chunkid> would also match
-			// when querying HC<tag>. Re-check the tag boundary.
-			if len(k) != suffixOffset+8 {
+			_, chunkID, ok := parseTagIDKey(k, len(prefixHotCorrelation))
+			if !ok {
 				return nil
 			}
-			// Extract tag portion to be sure prefix matches exactly.
-			if string(k[len(prefixHotCorrelation):len(prefixHotCorrelation)+tagLen]) != tag {
-				return nil
-			}
-			chunkID := binary.BigEndian.Uint64(k[suffixOffset:])
 			out = append(out, HotCorrelation{ChunkID: chunkID, Score: hotCorrParse(v)})
 			return nil
 		})
@@ -3124,19 +3143,13 @@ func (s *Store) DeleteHotCorrelation(tag string, chunkID uint64) error {
 // the supplied slice. All deletes and writes happen in one LMDB txn;
 // every new entry is stamped with that txn's serial. Used by the
 // sweep's phase-3 tag rebuild.
-// CRC: crc-Store.md | R2229, R2238
+// CRC: crc-Store.md | R2229, R2238, R3841
 func (s *Store) ReplaceHotCorrelations(tag string, entries []HotCorrelation) error {
 	return s.bolt.Update(func(txn *bbolt.Tx) error {
 		// Delete every existing HC entry for this tag, plus its stamp.
-		prefix := make([]byte, len(prefixHotCorrelation)+len(tag))
-		copy(prefix, prefixHotCorrelation)
-		copy(prefix[len(prefixHotCorrelation):], tag)
-		tagLen := len(tag)
+		prefix := tagIDPrefix(prefixHotCorrelation, tag)
 		if err := scanPrefix(txn, prefix, func(k, _ []byte) error {
-			if len(k) != len(prefixHotCorrelation)+tagLen+8 {
-				return nil
-			}
-			if string(k[len(prefixHotCorrelation):len(prefixHotCorrelation)+tagLen]) != tag {
+			if _, _, ok := parseTagIDKey(k, len(prefixHotCorrelation)); !ok {
 				return nil
 			}
 			origKey := append([]byte(nil), k...)
@@ -3172,14 +3185,14 @@ func (s *Store) ReplaceHotCorrelations(tag string, entries []HotCorrelation) err
 // SED side-index entries. Zero if the tag has no defs. Used by HC's
 // alibi-stamp freshness check — a tag's HC entry is stale if any of
 // its def serials has advanced past the entry's own stamp.
-// CRC: crc-Store.md | R2229, R2249
+// CRC: crc-Store.md | R2229, R2249, R3841, R3843
 func (s *Store) MaxTagDefSerial(tag string) (uint64, error) {
-	prefix := serialKey([]byte(prefixEmbedDef), []byte(tag))
-	wantKeyLen := len(prefix) + 8
+	sed := serialKey([]byte(prefixEmbedDef), nil)
+	prefix := tagIDPrefix(string(sed), tag)
 	var maxSerial uint64
 	err := s.bolt.View(func(txn *bbolt.Tx) error {
 		return scanPrefix(txn, prefix, func(k, v []byte) error {
-			if len(k) != wantKeyLen {
+			if _, _, ok := parseTagIDKey(k, len(sed)); !ok {
 				return nil
 			}
 			serial, _ := binary.Uvarint(v)
@@ -3211,14 +3224,13 @@ func (s *Store) DropHotCorrelations() error {
 // --- Chunk Embedding Records (EC/EF) ---
 // CRC: crc-Store.md | R1833-R1845
 
+// R3840: EC and EF keys hold their id as an ordered varint.
 func chunkEmbedKey(chunkID uint64) []byte {
-	key := []byte(prefixEmbedChunk)
-	return encodeVarint(key, chunkID)
+	return microfts2.AppendKeyID([]byte(prefixEmbedChunk), chunkID)
 }
 
 func fileCentroidKey(fileID uint64) []byte {
-	key := []byte(prefixEmbedFileCent)
-	return encodeVarint(key, fileID)
+	return microfts2.AppendKeyID([]byte(prefixEmbedFileCent), fileID)
 }
 
 // ChunkVec pairs a chunkID with its embedding vector. R1837
@@ -3396,7 +3408,7 @@ func (s *Store) ScanFileCentroids() (map[uint64][]float32, error) {
 	err := s.bolt.View(func(txn *bbolt.Tx) error {
 		return scanPrefix(txn, []byte(prefixEmbedFileCent), func(k, v []byte) error {
 			rest := k[len(prefixEmbedFileCent):]
-			fileID, _ := binary.Uvarint(rest)
+			fileID, _ := microfts2.KeyID(rest) // R3840
 			data := make([]byte, len(v))
 			copy(data, v)
 			if len(data) < 4 {
@@ -3424,7 +3436,7 @@ func (s *Store) ScanFileCentroidCounts() (map[uint64]uint32, error) {
 	err := s.bolt.View(func(txn *bbolt.Tx) error {
 		return scanPrefix(txn, []byte(prefixEmbedFileCent), func(k, v []byte) error {
 			rest := k[len(prefixEmbedFileCent):]
-			fileID, _ := binary.Uvarint(rest)
+			fileID, _ := microfts2.KeyID(rest) // R3840
 			data := make([]byte, len(v))
 			copy(data, v)
 			if len(data) < 4 {
@@ -3452,9 +3464,9 @@ func (s *Store) ViewChunkEmbeddings(fn func(txn *bbolt.Tx, chunkID uint64, vec [
 	// CRC: crc-Store.md | R2979
 	prefix := []byte(prefixEmbedChunk)
 	err := s.bolt.View(func(txn *bbolt.Tx) error {
-		c := txn.Bucket(arkBucketName).Cursor()
+		c := arkBucket(txn).Cursor()
 		for k, v := c.Seek(prefix); k != nil && bytes.HasPrefix(k, prefix); k, v = c.Next() {
-			chunkID, _ := binary.Uvarint(k[len(prefix):])
+			chunkID, _ := microfts2.KeyID(k[len(prefix):]) // R3840
 			cont, err := fn(txn, chunkID, v)
 			if err != nil {
 				return err
@@ -3486,7 +3498,7 @@ func (s *Store) ConvertChunkEmbeddingsInt8(batch int, progress func(converted in
 		var keys, vals [][]byte
 		var resume []byte
 		err = s.bolt.View(func(txn *bbolt.Tx) error {
-			c := txn.Bucket(arkBucketName).Cursor()
+			c := arkBucket(txn).Cursor()
 			for k, v := c.Seek(next); k != nil && bytes.HasPrefix(k, prefix); k, v = c.Next() {
 				if len(keys) == batch {
 					resume = bytes.Clone(k)
@@ -3537,9 +3549,9 @@ func (s *Store) ViewChunkEmbeddingBatches(batch int, fn func(txn *bbolt.Tx, ids 
 	return s.bolt.View(func(txn *bbolt.Tx) error {
 		ids := make([]uint64, 0, batch)
 		vals := make([][]byte, 0, batch)
-		c := txn.Bucket(arkBucketName).Cursor()
+		c := arkBucket(txn).Cursor()
 		for k, v := c.Seek(prefix); k != nil && bytes.HasPrefix(k, prefix); k, v = c.Next() {
-			id, _ := binary.Uvarint(k[len(prefix):])
+			id, _ := microfts2.KeyID(k[len(prefix):]) // R3840
 			ids = append(ids, id)
 			vals = append(vals, v)
 			if len(ids) == batch {
@@ -3563,7 +3575,7 @@ func (s *Store) ScanChunkEmbeddingKeys() (map[uint64]int, error) {
 	err := s.bolt.View(func(txn *bbolt.Tx) error {
 		return scanPrefix(txn, []byte(prefixEmbedChunk), func(k, v []byte) error {
 			rest := k[len(prefixEmbedChunk):]
-			chunkID, _ := binary.Uvarint(rest)
+			chunkID, _ := microfts2.KeyID(rest) // R3840
 			result[chunkID], _ = chunkVecDim(v) // R3752
 			return nil
 		})
@@ -3593,10 +3605,10 @@ func (s *Store) DropChunkEmbeddings() error {
 	})
 }
 
-// pageContentKey builds the PC[fileID][page] key. R1720
+// pageContentKey builds the PC[fileID][page] key: the fileID an ordered
+// varint, the page LEB128. R1720, R3840
 func pageContentKey(fileID uint64, page uint32) []byte {
-	key := []byte(prefixPageContent)
-	key = encodeVarint(key, fileID)
+	key := microfts2.AppendKeyID([]byte(prefixPageContent), fileID)
 	return encodeVarint(key, uint64(page))
 }
 
@@ -3637,7 +3649,7 @@ func (s *Store) RemovePageContents(fileID uint64) error {
 // transaction, so a file removal takes them with it.
 // CRC: crc-Store.md | R3801
 func removePageContentsInTxn(txn *bbolt.Tx, fileID uint64) error {
-	prefix := encodeVarint([]byte(prefixPageContent), fileID)
+	prefix := microfts2.AppendKeyID([]byte(prefixPageContent), fileID) // R3840
 	return scanPrefix(txn, prefix, func(k, _ []byte) error {
 		return bDel(txn, k)
 	})
@@ -3905,8 +3917,7 @@ func surfaceCooldownKey(session string, chunkID uint64) []byte {
 	key = append(key, prefixSurfaceCooldown...)
 	key = append(key, session...)
 	key = append(key, 0)
-	key = encodeVarint(key, chunkID)
-	return key
+	return microfts2.AppendKeyID(key, chunkID) // R3840
 }
 
 // surfaceCooldownSessionPrefix returns the range-scan prefix for one session.
@@ -4069,8 +4080,7 @@ type CandidateRow struct {
 func derivedFreshnessKey(chunkID uint64) []byte {
 	buf := make([]byte, 0, len(prefixDerivedFreshness)+binary.MaxVarintLen64)
 	buf = append(buf, prefixDerivedFreshness...)
-	buf = encodeVarint(buf, chunkID)
-	return buf
+	return microfts2.AppendKeyID(buf, chunkID) // R3840
 }
 
 // WriteDerivedFreshness stamps a chunk's RF record with the given
@@ -4426,7 +4436,7 @@ func derivedRoutedKey(prefix string, srcTvid, targetChunk uint64) []byte {
 	key := make([]byte, 0, len(prefix)+2*binary.MaxVarintLen64)
 	key = append(key, prefix...)
 	key = encodeVarint(key, srcTvid)
-	return encodeVarint(key, targetChunk)
+	return microfts2.AppendKeyID(key, targetChunk) // R3840
 }
 
 // derivedRoutedPrefix returns the scan prefix for one source tvid
@@ -4451,7 +4461,7 @@ func parseDerivedRoutedKey(prefix string, k []byte) (srcTvid, targetChunk uint64
 		return 0, 0, false
 	}
 	rest = rest[n:]
-	targetChunk, n = binary.Uvarint(rest)
+	targetChunk, n = microfts2.KeyID(rest) // R3840
 	if n <= 0 || n != len(rest) {
 		return 0, 0, false
 	}

@@ -41,8 +41,8 @@ Examples:
 ```
 ST<tagname>                  → serial of last T-name embedding write
 SEV<tvid-varint>             → serial of last EV write
-SED<tagname><fileid:8>       → serial of last ED write
-SEC<chunkID-varint>          → serial of last EC write
+SED<tagname>\x00<fileid-id> → serial of last ED write
+SEC<chunkid-id>              → serial of last EC write
 ```
 
 Single-byte `S` was chosen over the originally-sketched `TS`. `T` is
@@ -112,9 +112,9 @@ Every write to one of the four embedding methods writes a parallel
 - `Store.WriteTagNameEmbedding(tag, vec)` → stamps `ST<tag>`.
 - `Store.WriteTagValueEmbedding(tvid, vec)` → stamps `SEV<tvid-varint>`.
 - `Store.WriteTagDefEmbedding(tag, fileid, vec)` → stamps
-  `SED<tag><fileid:8>`.
+  `SED<tag>\x00<fileid-id>`.
 - `Store.WriteChunkEmbedding(chunkID, vec)` → stamps
-  `SEC<chunkID-varint>`.
+  `SEC<chunkid-id>`.
 - `Store.WriteChunkEmbeddingBatch(chunks)` → stamps `SEC<...>` once
   per chunk, all sharing the batch's single allocated serial.
 

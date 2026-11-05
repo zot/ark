@@ -30,14 +30,14 @@ vec); read I:serial again
 (serial, true, nil) with serial > 0
 **Refs:** R2180
 
-## Test: WriteTagDefEmbedding stamps SED<tag><fileid:8>
+## Test: WriteTagDefEmbedding stamps its SED key
 **Purpose:** ED writer stamps in same txn
 **Input:** WriteTagDefEmbedding("decision", fileid=42, vec)
 **Expected:** RecordSerial([]byte("ED"), embedDefKey("decision", 42)[2:])
 returns (serial, true, nil) with serial > 0
-**Refs:** R2181
+**Refs:** R3843
 
-## Test: WriteChunkEmbedding stamps SEC<chunkID-varint>
+## Test: WriteChunkEmbedding stamps SEC<chunkid-id>
 **Purpose:** EC writer stamps in same txn
 **Input:** WriteChunkEmbedding(chunkID=99, vec)
 **Expected:** RecordSerial([]byte("EC"), chunkEmbedKey(99)[2:]) returns

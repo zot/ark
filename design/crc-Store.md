@@ -1,18 +1,27 @@
 # Store
-**Requirements:** R6, R15, R103, R105, R106, R119, R121-126, R367, R503-505, R511, R866-868, R871-873, R883-889, R911-913, R927, R928, R932-936, R1099-1103, R1108-1110, R1142-1144, R1275, R1276, R1280-1295, R1309-1314, R1467, R1468, R1532-1538, R1543-1549, R1570-1572, R1599, R1602, R1603, R1605, R1606, R1618-1620, R1720-1725, R1833, R1835-1845, R1873-1889, R1902, R1946, R1947, R1952, R1956, R1958, R1959, R1962, R1963, R1970-1975, R1988-1991, R2010, R2019, R2094, R2095, R2097, R2100, R2114, R2120, R2151-2157, R2159-2161, R2174-2193, R2226, R2227, R2229, R2231, R2344-2351, R2479, R2481, R2648-2653, R2659, R2663-2666, R2669, R2673-2675, R2678-2682, R2765, R2766, R2874-2879, R2881-2887, R2975, R2979, R2980, R2983, R3058-3060, R3065-3067, R3069-3073, R3083, R3214, R3221, R3223, R3252-3254, R3263, R3266, R3276, R3355-3358, R3589, R3660, R3749-3757, R3761-3763, R3801, R3802, R3807
+**Requirements:** R6, R15, R103, R105, R106, R119, R121-126, R367, R503-505, R511, R866-868, R871-873, R883-889, R911-913, R927, R928, R932-936, R1099-1103, R1108-1110, R1142-1144, R1275, R1276, R1280-1295, R1309-1314, R1467, R1468, R1532-1538, R1543-1549, R1570-1572, R1599, R1602, R1603, R1605, R1606, R1618-1620, R1720-1725, R1833, R1835-1845, R1873-1889, R1902, R1946, R1947, R1952, R1956, R1958, R1959, R1962, R1963, R1970-1975, R1988-1991, R2010, R2019, R2094, R2095, R2097, R2100, R2114, R2120, R2151-2157, R2159-2161, R2174-2193, R2226, R2227, R2229, R2231, R2344-2351, R2479, R2481, R2648-2653, R2659, R2663-2666, R2669, R2673-2675, R2678-2682, R2765, R2766, R2874-2879, R2881-2887, R2975, R2979, R2980, R2983, R3058-3060, R3065-3067, R3069-3073, R3083, R3214, R3221, R3223, R3252-3254, R3263, R3266, R3276, R3355-3358, R3589, R3660, R3749-3757, R3761-3763, R3801, R3802, R3807, R3840-3844
 
 Ark's own `ark` bucket inside microfts2's bbolt database. Manages missing
 files, unresolved files, ark-level settings, and tag tracking.
 
 ## Knows
 - bolt: *bbolt.DB — microfts2's shared bbolt handle (R2975)
-- the `ark` bucket is obtained per txn via `tx.Bucket("ark")` — there is no
-  persistent DBI handle (R2975); `scanPrefix` walks a prefix range delete-safe
+- the `ark` bucket is obtained per txn via `arkBucket(txn)` — there is no
+  persistent DBI handle (R2975); in a writable txn it sets the handle's
+  FillPercent to 0.9 before returning it, so pages split by right-edge
+  appends stay 90% full (R3844);
+- key ids: every chunkid and fileid in a key is written with
+  `microfts2.AppendKeyID` and read with `microfts2.KeyID` (the
+  order-preserving varint, so new ids append at the tree's right edge);
+  tvids, page numbers and every id in a value stay LEB128 (R3840). Keys
+  that put a tagname before an id (`D`, `ED`, `HC`) take a `\x00` between
+  them; readers split at the first `\x00` and a per-tag scan seeks
+  prefix + tag + `\x00` (R3841); `scanPrefix` walks a prefix range delete-safe
   (collect-then-delete) so mutation callers stay correct under bbolt (R2980)
 
 ## Does
 - deleteTagDefsInTxn(txn, fileIDs set): one walk of the D and ED prefixes deleting every record whose trailing fileid is in the set; UpdateTagDefs and RemoveTagDefs use it with one member, a batch removal with all of its files. removePageContentsInTxn(txn, fileID): the PC prefix delete inside a caller's transaction. (R3801, R3802)
-- N records (WriteFileEncoding, ReadFileEncoding, DeleteFileEncoding, DeleteFileEncodingInTxn): `N` + fileid:8 → JSON {encoding, writable}, absent for UTF-8; DeleteFileEncoding reads first so a UTF-8 file costs no write (R3660).
+- N records (WriteFileEncoding, ReadFileEncoding, DeleteFileEncoding, DeleteFileEncodingInTxn): `N` + fileid (ordered varint, R3842) → JSON {encoding, writable}, absent for UTF-8; DeleteFileEncoding reads first so a UTF-8 file costs no write (R3660).
 - Open(db *bbolt.DB): store the handle and create the `ark` bucket if absent (R2975)
 - AddUnresolved(path, dir): store unresolved file record (U prefix). Thin
   wrapper on AddUnresolvedRecord, kept for callers with nothing else to say
@@ -327,26 +336,26 @@ is no longer in the DB. See schedule-record-only.md.)
 
 ### Tag-Definition Embedding Records (R2151-R2161)
 - WriteTagDefEmbedding(tag string, fileid uint64, vec []float32): write
-  ED[tag][fileid:8] record. Key: `ED` + tag bytes + 8-byte big-endian
-  fileid. Value: float32 vector. Same txn stamps SED<tag><fileid:8>
-  via stampWrite. (R2151, R2153, R2159, R2181)
+  ED record. Key: `ED` + tag bytes + `\x00` + fileid as an ordered
+  varint (R3841). Value: float32 vector. Same txn stamps `SED` + that
+  key via stampWrite. (R2153, R2159, R3841, R3843)
 - ReadTagDefEmbedding(tag string, fileid uint64) ([]float32, error):
   read one ED record. Returns (nil, nil) when absent. (R2159)
 - MissingTagDefEmbeddings() []TagDefRef: scan D prefix, return (tag,
   fileid) pairs that have a D record but no corresponding ED record.
   Used by the post-reconcile batch-embed pass. (R2157)
 - DeleteTagDefEmbeddingsForFileInTxn(txn *bbolt.Tx, fileid uint64): scan
-  D prefix matching the trailing 8-byte fileid, delete the parallel ED
+  D prefix matching the fileid after each key's `\x00`, delete the parallel ED
   records and their matching SED side-index entries inside the same
   txn. Used by UpdateTagDefs/RemoveTagDefs before D records are
   deleted. (R2154, R2155, R2186)
 
 ### Hot-Correlation Records (R2226-R2231)
 - WriteHotCorrelation(tag string, chunkID uint64, score float64) error:
-  write HC[tag][chunkID:8] record. Key: `HC` + tag bytes + 8-byte
-  big-endian chunkID. Value: 8-byte big-endian float64 score. Same
-  txn stamps SHC<tag><chunkID:8> via stampWrite — the substrate
-  stamp is the entry's alibi. (R2226, R2227, R2229)
+  write HC record. Key: `HC` + tag bytes + `\x00` + chunkID as an
+  ordered varint (R3841). Value: 8-byte big-endian float64 score. Same
+  txn stamps `SHC` + that key via stampWrite — the substrate
+  stamp is the entry's alibi. (R2227, R2229, R3841, R3843)
 - ReadHotCorrelations(tag string) ([]HotCorrelation, error): scan
   HC prefix for one tag, return slice of {ChunkID, Score}. Order is
   undefined — caller sorts. (R2226)
@@ -364,7 +373,7 @@ is no longer in the DB. See schedule-record-only.md.)
 ### Chunk Embedding Records (R1833-R1845)
 - WriteChunkEmbedding(chunkID uint64, vec []float32): write EC[chunkID]
   record. Key: `EC` + varint(chunkID). Value: the int8 encoding
-  (vec_int8.go, R3749, R3755). Same txn stamps SEC<chunkID-varint> via
+  (vec_int8.go, R3749, R3755). Same txn stamps SEC<chunkid-id> via
   stampWrite. (R1836, R2182)
 - WriteChunkEmbeddingBatch(chunks []ChunkVec): batch write. ChunkVec is
   {ChunkID uint64, Vec []float32}. Single allocSerial at the top of

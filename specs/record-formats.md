@@ -28,32 +28,46 @@ change them, we need to update the CLI code so it's up-to-date.
 | Prefix | Record class                    | Key shape                                                          | Value                                                                              |
 |--------|---------------------------------|--------------------------------------------------------------------|------------------------------------------------------------------------------------|
 | `B`    | Bible book index                | `B` + source + `\x00` + book + `\x00` + chapter                    | file path (string)                                                                 |
-| `D`    | Tag definition                  | `D` + tagname + fileid:8                                           | description bytes                                                                  |
+| `D`    | Tag definition                  | `D` + tagname + `\x00` + fileid id                                | description bytes                                                                  |
 | `E:`   | Error condition                 | `E:` + name                                                        | JSON                                                                               |
-| `EC`   | Chunk embedding                 | `EC` + chunkID varint                                              | int8 vector (777 bytes)                                                            |
-| `ED`   | Tag-def embedding               | `ED` + tagname + fileid:8                                          | float32 vector (3072 bytes)                                                        |
-| `EF`   | File centroid                   | `EF` + fileID varint                                               | float32 sum (3072 bytes) + uint32 count                                            |
+| `EC`   | Chunk embedding                 | `EC` + chunkid id                                                  | int8 vector (777 bytes)                                                            |
+| `ED`   | Tag-def embedding               | `ED` + tagname + `\x00` + fileid id                               | float32 vector (3072 bytes)                                                        |
+| `EF`   | File centroid                   | `EF` + fileid id                                                   | float32 sum (3072 bytes) + uint32 count                                            |
 | `EV`   | Tag-value embedding             | `EV` + tvid varint                                                 | float32 vector (3072 bytes)                                                        |
-| `F`    | Chunk-tag                       | `F` + chunkid varint + tagname                                     | uint32 count + optional tvids                                                      |
-| `HC`   | Hot correlations                | `HC` + tagname + chunkid:8                                         | float64 score (8 bytes)                                                            |
+| `F`    | Chunk-tag                       | `F` + chunkid id + tagname                                         | uint32 count + optional tvids                                                      |
+| `HC`   | Hot correlations                | `HC` + tagname + `\x00` + chunkid id                              | float64 score (8 bytes)                                                            |
 | `I`    | Info / settings                 | `I` + name                                                         | string or JSON or counter (8 bytes)                                                |
 | `L`    | Directory symlink               | `L` + path                                                         | empty                                                                              |
-| `N`    | File encoding                   | `N` + fileid:8                                                     | JSON (encoding, writable)                                                          |
-| `PC`   | Page content                    | `PC` + fileID varint + page varint                                 | zlib-compressed blob                                                               |
-| `RC`   | Recall Candidate                | `RC` + source_tvid varint + target_chunkid varint (0 = unattached) | varint tally (materialized from `@ext-candidate` `@count`)                         |
+| `N`    | File encoding                   | `N` + fileid id                                                    | JSON (encoding, writable)                                                          |
+| `PC`   | Page content                    | `PC` + fileid id + page varint                                     | zlib-compressed blob                                                               |
+| `RC`   | Recall Candidate                | `RC` + source_tvid varint + target_chunkid id (0 = unattached)     | varint tally (materialized from `@ext-candidate` `@count`)                         |
 | `RD`   | Recall discussed-tag            | `RD` + session-bytes + `\x00` + tagname + `\x00` + value           | 8-byte big-endian unix nanos                                                       |
-| `RF`   | Recall Freshness (dormant, #36) | `RF` + chunkid varint                                              | varint uint64 (max S-over-ED at last derivation) — no writer after #36             |
-| `RJ`   | Recall Judgment                 | `RJ` + source_tvid varint + target_chunkid varint                  | signed-varint score (from `@ext-judgment` `@count`) + 8-byte big-endian unix nanos |
-| `RM`   | Recall surface-cooldown         | `RM` + session-bytes + `\x00` + chunkid varint                     | 8-byte big-endian unix nanos (last surfaced)                                       |
+| `RF`   | Recall Freshness (dormant, #36) | `RF` + chunkid id                                                  | varint uint64 (max S-over-ED at last derivation) — no writer after #36             |
+| `RJ`   | Recall Judgment                 | `RJ` + source_tvid varint + target_chunkid id                      | signed-varint score (from `@ext-judgment` `@count`) + 8-byte big-endian unix nanos |
+| `RM`   | Recall surface-cooldown         | `RM` + session-bytes + `\x00` + chunkid id                         | 8-byte big-endian unix nanos (last surfaced)                                       |
 | `S`    | Freshness stamp                 | `S` + original-prefix + original-key                               | varint uint64 (txn serial)                                                         |
 | `T`    | Tag total                       | `T` + tagname                                                      | uint32 count + optional vector                                                     |
 | `U`    | Unresolved file                 | `U` + path                                                         | JSON                                                                               |
 | `V`    | Tag value                       | `V` + tag + `\x00` + value + `\x00` + tvid varint                  | packed chunkid varints (multi-set)                                                 |
-| `X`    | @ext routing                    | `X` + tvid_ext varint + target_chunkid varint                      | packed routed_tvid varints                                                         |
+| `X`    | @ext routing                    | `X` + tvid_ext varint + target_chunkid id                          | packed routed_tvid varints                                                         |
 
 Encoding conventions used throughout:
-- **fileid:8** — 8-byte big-endian `uint64`.
-- **varint** — unsigned LEB128 (`encoding/binary.Uvarint`).
+- **id** — a chunkid or fileid in a key: microfts2's order-preserving
+  varint (`microfts2.AppendKeyID` / `microfts2.KeyID`, SQLite4's varint),
+  so byte order is numeric order and new records append at the tree's
+  right edge. Every chunkid and fileid in a key is an id (since #221,
+  2026-11-05; before that most were LEB128 and `D`, `ED`, `HC`, `N` held
+  a fixed 8-byte big-endian id).
+- **varint** — unsigned LEB128 (`encoding/binary.Uvarint`): tvids and
+  page numbers in keys, and every number in a value.
+- **Tagname then id** — `D`, `ED` and `HC` put a `\x00` between the
+  tagname and the id. The id reads only forward (its first byte gives
+  its length) and its one-byte form overlaps ASCII, so the NUL is what
+  ends the tag; tagnames never contain one. A scan for one tag seeks
+  prefix + tagname + `\x00`, which a longer tag starting the same way
+  cannot match.
+- **Fill** — every write sets the `ark` bucket's `FillPercent` to 0.9, so
+  a page split by right-edge appends stays 90% full.
 - **Vector size** — 768 dimensions. As float32 (`ED`, `EF`, `EV`, `T`)
   that is 3072 bytes; as int8 (`EC`) it is 777 bytes with its header.
   Tied to the `nomic-embed-text-v1.5` model dimensionality; future model
@@ -86,7 +100,7 @@ Encoding conventions used throughout:
 
 ### F — Per-(chunk, tag) records (with optional tvid trailer)
 
-- **Key:** `F` + chunkid (varint) + tagname.
+- **Key:** `F` + chunkid id + tagname.
 - **Value:** `[count: uint32 big-endian (4 bytes)] [optional packed tvid varints]`.
 - **Semantic:** one record per (chunkid, tag) pair. Count = number
   of occurrences of the tag in that chunk's content. The tvid
@@ -137,7 +151,7 @@ Encoding conventions used throughout:
 
 ### X — @ext routing
 
-- **Key:** `X` + tvid_ext varint + target_chunkid varint, where
+- **Key:** `X` + tvid_ext varint + target_chunkid id, where
   tvid_ext is the tvid of the source's `@ext` tag and
   target_chunkid is one of the chunks the @ext routing applied to.
 - **Value:** packed routed_tvid varints — the tvids of the routed
@@ -180,7 +194,7 @@ Encoding conventions used throughout:
 
 ### D — Tag definitions
 
-- **Key:** `D` + tagname + 8-byte big-endian fileid.
+- **Key:** `D` + tagname + `\x00` + fileid id.
 - **Value:** description bytes (raw string).
 - **Semantic:** one record per (tag, file) pair where the file
   defines the tag. A file defining multiple tags produces multiple
@@ -209,7 +223,7 @@ Encoding conventions used throughout:
 
 ### EC — Chunk content embeddings
 
-- **Key:** `EC` + chunkID varint.
+- **Key:** `EC` + chunkid id.
 - **Value:** the int8 encoding (777 bytes for nomic-768): byte 0 the tag
   `0xA8`, bytes 1-4 the scale (float32 LE), bytes 5-8 the inverse norm of the
   int8 values (float32 LE), then one int8 per dimension. A value written
@@ -231,7 +245,7 @@ Encoding conventions used throughout:
 
 ### ED — Tag-definition embeddings
 
-- **Key:** `ED` + tagname + 8-byte big-endian fileid. Mirrors D
+- **Key:** `ED` + tagname + `\x00` + fileid id. Mirrors D
   exactly — same one-record-per-(tag, file) shape.
 - **Value:** float32 vector (3072 bytes for nomic-768).
 - **Semantic:** one embedding per tag-definition (tag, file) pair.
@@ -253,7 +267,7 @@ Encoding conventions used throughout:
 
 ### EF — File centroids
 
-- **Key:** `EF` + fileID varint.
+- **Key:** `EF` + fileid id.
 - **Value:** float32 running sum (3072 bytes) + uint32 count.
 - **Semantic:** centroid = sum / count. Used for about-mode search
   filtering (brute-force cosine scan against file centroids).
@@ -270,8 +284,8 @@ Encoding conventions used throughout:
 ### S — Per-record txn serial stamp
 
 - **Key:** `S` + original-prefix-bytes + original-key. Examples:
-  `ST<tagname>`, `SEV<tvid-varint>`, `SEC<chunkID-varint>`,
-  `SED<tagname><fileid:8>`, `SHC<tagname><chunkid:8>` (any
+  `ST<tagname>`, `SEV<tvid-varint>`, `SEC<chunkid-id>`,
+  `SED<tagname>\x00<fileid-id>`, `SHC<tagname>\x00<chunkid-id>` (any
   stamped prefix gets a parallel `S<prefix>` entry).
 - **Value:** varint-encoded uint64 — the txn serial allocated to
   the transaction that wrote the stamped record. Multiple
@@ -307,8 +321,8 @@ Full design: `specs/vector-freshness.md`.
 
 ### HC — Hot correlations top-K cache
 
-- **Key:** `HC` + tagname (raw bytes) + chunkid:8 (big-endian).
-  Same variable-length tagname prefix as T / D / ED records.
+- **Key:** `HC` + tagname (raw bytes) + `\x00` + chunkid id.
+  Same tagname-then-id shape as D / ED records.
 - **Value:** float64 score (8 bytes, IEEE 754). No version
   metadata embedded — freshness lives in the S substrate.
 - **Semantic:** per-tag top-K best-scoring chunks. One record
@@ -316,7 +330,7 @@ Full design: `specs/vector-freshness.md`.
   the sweep, not by storage. At current corpus
   (~105 tags × top-K=20), the cache holds ~2100 entries.
 - **Freshness:** HC writes are stamped via the S substrate
-  (`SHC<tagname><chunkid:8>`). A read considers an HC entry
+  (`SHC<tagname>\x00<chunkid-id>`). A read considers an HC entry
   fresh iff:
   - `RecordSerial(HC, key) ≥ RecordSerial(EC, chunkid)`, and
   - `RecordSerial(HC, key) ≥ max RecordSerial(ED, tagname || fileid)`
@@ -506,7 +520,7 @@ refresh` (see `indexing.md`), so nothing writes or reads the class. Existing
 
 ### N — File encodings
 
-- **Key:** `N` + fileid:8.
+- **Key:** `N` + fileid id.
 - **Value:** JSON `{"encoding": "utf-16le" | "utf-16be", "writable": bool}`.
 - **Semantic:** the encoding of an indexed file that is not UTF-8, read
   from its byte-order mark ([file-encoding.md](file-encoding.md)). A UTF-8
@@ -524,7 +538,7 @@ refresh` (see `indexing.md`), so nothing writes or reads the class. Existing
 
 ## Page Content Records (PC)
 
-- **Key:** `PC` + fileID varint + page varint.
+- **Key:** `PC` + fileid id + page varint.
 - **Value:** zlib-compressed chunk-text blob.
 - **Semantic:** per-page rendered text for paginated documents
   (currently PDFs). One record per (file, page). Authored by the
@@ -542,7 +556,7 @@ agent-layer design). Currently:
 
 ### RC — Recall Candidate (derived attach proposal)
 
-- **Key:** `"RC"` + source_tvid varint + target_chunkid varint —
+- **Key:** `"RC"` + source_tvid varint + target_chunkid id —
   a tag-derived family key, sibling of the X record. `source_tvid`
   is the tvid of the `@ext-candidate` tag whose TARGET named the chunk.
   **`target_chunkid` 0 is the unattached sentinel**, never a real chunk:
@@ -601,7 +615,7 @@ reader. The record class and its Store methods (`WriteDerivedFreshness` /
 `ReadDerivedFreshness`) are retained pending a full teardown (banked O-gap);
 `ark connections clean -all` still wipes any residual RF records.
 
-- **Key:** `"RF"` + chunkid varint.
+- **Key:** `"RF"` + chunkid id.
 - **Value:** varint-encoded `uint64` — historically the `max RecordSerial(ED, *)`
   observed when this chunk was last derivation-processed.
 - **Semantic (historical):** "this chunk has been processed against the ED
@@ -612,7 +626,7 @@ reader. The record class and its Store methods (`WriteDerivedFreshness` /
 
 ### RJ — Recall Judgment (signed per-edge relevance)
 
-- **Key:** `"RJ"` + source_tvid varint + target_chunkid varint. Mirrors
+- **Key:** `"RJ"` + source_tvid varint + target_chunkid id. Mirrors
   RC exactly — a tag-derived family key; `source_tvid` is the
   `@ext-judgment` tag whose TARGET named the chunk, and the tagname is
   recovered from it (not stored).
@@ -646,10 +660,10 @@ reader. The record class and its Store methods (`WriteDerivedFreshness` /
 
 ### RM — Recall surface-cooldown (per-(session, chunk))
 
-- **Key:** `"RM"` + session-bytes + `\x00` + chunkid varint. RD-family
+- **Key:** `"RM"` + session-bytes + `\x00` + chunkid id. RD-family
   sibling keyed by chunk instead of tag-value; session-bytes is the
   Claude Code session UUID (variable-length, no `\x00`), `\x00`-
-  separated from the trailing chunkid varint.
+  separated from the trailing chunkid id.
 - **Value:** 8 bytes — big-endian `uint64` unix nanoseconds, the most
   recent time this chunk was surfaced to this session.
 - **Semantic:** the secretary's surface-cooldown substrate. Presence

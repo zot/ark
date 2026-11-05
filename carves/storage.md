@@ -58,7 +58,7 @@ time, as `db-split`; renamed `storage` the same day when the profiling pass
       Item 17.
 - [x] ~~**Item 18 — page fill.**~~ **LANDED (2026-11-05 — `#220`.)** microfts2's bucket is
       27% full: about 344 MB of empty page space, 43% of the file. See Item 18.
-- [ ] **Item 19 — ordered id keys.** **OPEN (not queued.)** Keys holding a
+- [x] ~~**Item 19 — ordered id keys.**~~ **LANDED (2026-11-05 — `#221`.)** Keys holding a
       chunkid or fileid use an order-preserving varint, so new records append
       instead of splitting pages. Split from Item 18. See Item 18's "ongoing
       cause" and "encoding" paragraphs.
@@ -1096,6 +1096,47 @@ Bill's index: 1,770 dead chunks purged, fts 27.9% full, copied in 3 s from
 790.2 MB to 398.8 MB; 439 MB ten minutes later. The ordered id keys, the
 other half of this item's remedy, became Item 19 when this part landed.
 
+**Item 19, measured by #221 (2026-11-05)** (probe
+`~/storage-probe-20261105/keyorder/`, outside the repo). bbolt fills a split
+page to the bucket's `FillPercent` (`node.go` `splitTwo`), one setting per
+bucket, and a page left behind by right-edge appends keeps that fill forever,
+so ordered keys need a high fill, while T postings, rewritten in place, want a
+lower one. Four layouts built from the consistent 09:35 copy, then #220's
+workload replayed as the exact record writes microfts2 made (a recording copy
+of microfts2; the replay on today's layout reproduced #220's results byte for
+byte), plus a 777-byte EC per new chunk (26,418):
+
+| layout | before | after | growth |
+|---|---|---|---|
+| V0: today's keys, fill 0.9 | 418.2 MB | 526.8 MB | +108.6 MB |
+| V1a: ordered keys, one bucket, 0.8 | 429.2 MB | 524.4 MB | +95.3 MB |
+| V1b: ordered keys, one bucket, 0.9 | 418.6 MB | 513.3 MB | +94.7 MB |
+| V2: ordered keys, a nested bucket per class | 426.3 MB | 521.9 MB | +95.7 MB |
+
+Ordered keys keep appended pages at their fill (ark `EC` 78.4% against 72.8%
+with today's keys; ark live pages +27 MB against +42 MB); nested buckets gain
+nothing over one bucket at 0.9; all four end with about 70 MB of free pages
+from the workload's copy-on-write, which later writes reuse; and with today's
+scattered keys the fill used for writes makes no difference (+86.4 MB at 0.9
+against #220's +86.2 MB at bbolt's default, without EC). The SQLite4 varint
+checked on 10,974,628 values across every length boundary: byte order equals
+numeric order, round trips exact. Keys converted in the probe: fts C, F, D;
+ark EC, SEC (the EC stamp), EF, F chunk-tag, PC (its fileid), RM. Not converted:
+keys with fixed 8-byte ids (HC, ED, N) and keys holding no id.
+
+**Item 19 landed as #221 (2026-11-05).** Every chunkid and fileid in a key,
+in both buckets, is SQLite4's order-preserving varint (microfts2's exported
+`AppendKeyID` / `KeyID`), the tagname-first keys (`D`, `ED`, `HC`) take a NUL
+before the id, and both buckets are written at fill 0.9. The behavior is in
+microfts2's `specs/storage.md` and `specs/api.md` (format "7", R791-R798) and
+ark's `specs/record-formats.md` (R3840-R3844); the migrations are microfts2's
+`complete/007-ordered-id-keys.md` and ark's
+[complete/022](../specs/migrations/complete/022-ordered-id-keys.md). The
+conversion on Bill's index took 53 s; the next start packed it from 611.7 MB
+to 396.4 MB (500.4 MB before the conversion). The growth over a real day's
+writes, which is what Item 19 is for, is not measured yet: the next
+`compact_fill` records and file sizes will say.
+
 ## Decisions
 
 - DECIDED (Bill, 2026-11-02): the split is its own carve, apart from
@@ -1129,6 +1170,29 @@ other half of this item's remedy, became Item 19 when this part landed.
   15% to 5%, since the operation costs seconds, not a minute; packing passes
   are adaptive, repeating while a pass lowers the highest live page by at
   least 1% of the file, at most 3.
+
+- DECIDED (Bill, 2026-11-05): ids are encoded uniformly in storage: the keys
+  that hold a fixed 8-byte big-endian id today (`HC`, `ED`, `N`'s fileid:8)
+  move to the same order-preserving varint as every other id key, so there is
+  one id encoding in keys. Values keep LEB128 (the earlier decision).
+
+- DECIDED (Bill, 2026-11-05): keys that put a tagname before an id (`D`,
+  `ED`, `HC`, and their `S` stamps) take a NUL between the tagname and the
+  order-preserving varint, since that varint reads only forward and its
+  one-byte form overlaps ASCII; today's code reads the fixed 8-byte id from
+  the key's end. As in `V`, `RD` and `RM`. A prefix scan on tagname + NUL is
+  then exact.
+
+- DECIDED (Bill, 2026-11-05): "every key holding a chunkid or fileid" is the
+  whole set, wider than the probe's notes: microfts2 `C`, `F`, `D`; ark `EC`,
+  `EF`, `F`, `PC` (fileid), `RC`, `RJ`, `RF`, `RM`, `X` (chunkid part), `D`,
+  `ED`, `HC`, `N`, and every `S` stamp over one of them. tvid and page parts
+  stay LEB128.
+
+- DECIDED (Bill, 2026-11-05): Item 19 is V1b: ordered id keys (SQLite4's
+  varint) in one bucket each, both buckets written at FillPercent 0.9, not a
+  nested bucket per class. About 13% less growth over the same writes
+  (+94.7 against +108.6 MB), which means less for compaction to copy.
 
 - DECIDED (Bill, 2026-11-05): Item 18's safety net is a fill-triggered dense
   copy: when a bucket's leaf fill is below about 60%, startup compaction copies

@@ -31,7 +31,7 @@ no model call, no agent in the loop.
 
 ED — embedding of a tag's definition text.
 
-- **Key:** `ED` + tagname + 8-byte big-endian fileid. Mirrors D
+- **Key:** `ED` + tagname + `\x00` + fileid as an ordered varint (record-formats.md, "id"). Mirrors D
   exactly — same one-record-per-(tag, file) shape.
 - **Value:** float32 vector (3072 bytes for nomic-768).
 
