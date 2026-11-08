@@ -14,10 +14,11 @@ removal is not done.
 
 ## Status
 
-- [ ] **Item 1 — the dead sidecars: Gen-2 spectral and Find Connections turbo.**
-      **OPEN (#26.)** Superseded by the bloodhound and the luhmann secretary
-      pool; the machinery is still wired in, and the bloodhound does not yet
-      cover the tag-search panel's expansion role. Item 2 folded in 2026-11-08.
+- [ ] **Item 1 — move the dead sidecars onto the secretary pool.** **OPEN
+      (#26.)** Gen-2 spectral and Find Connections turbo become pool work: a
+      migration, not a teardown (Bill, 2026-11-08). Waits on a generic pool
+      (each class names its secretaries' skill) and on the bloodhound covering
+      the tag-search panel's expansion role. Item 2 folded in 2026-11-08.
 - [x] ~~**Item 2 — the `ark-connections` sidecar.**~~ **FOLDED into Item 1 (Bill,
       2026-11-08.)** See Item 2.
 - [ ] **Item 3 — trajectory validation debt.** **OPEN (not queued.)**
@@ -52,6 +53,39 @@ retire to the bloodhound. **It is not a pure deletion.** O140 was DEFERRED by
 Bill on 2026-07-03 as its own slice because the bloodhound does not yet replace
 the tag-search panel's expansion role in code. That gap closes first, or the
 removal takes a working (if unused) path away with nothing in its place.
+
+DECIDED (Bill, 2026-11-08): **a migration onto the Luhmann secretary pool, not a
+teardown.** Both sidecars are LLM work in a loop, which is what the pool exists
+to host. The sidecars' own queues, CLI verbs and agents go; their entry points
+stay and are re-pointed at the pool.
+
+- **Spectral expansion fits the existing `bloodhound` class.** Expanding a tag
+  query into related searches and curating the results is a hunt, so the
+  tag-search panel issues one rather than a new class being made.
+- **Find Connections turbo is different work** (themes and shared tags over
+  pinned chunks, a doc shape no class has), so it becomes its own class, or is
+  dropped if normal mode plus recall already covers what the curation view
+  needs. Count whether turbo is used before choosing. Normal mode, the local
+  substrate, is untouched either way.
+- **Availability changes meaning.** Pool work needs the Luhmann seat held, and
+  ark never starts Luhmann on its own, so "available" becomes "the seat is
+  held", not "a `claude` exists". The `locateClaude()` check graphic-user
+  Item 16 gave the librarian goes with the rest; ClaudeLocator stays.
+
+The rule this follows is `specs/secretary-pools.md`'s: a second kind of work
+does not become a customer of an existing pool, it becomes a class, with its own
+roster, limits and autoscale.
+
+DECIDED (Bill, 2026-11-08): **the pool goes generic.** At some point ark starts
+a secretary and tells it which skill to read to do its work, and secretaries
+are grouped by task type, so a warm one is reused for the same kind of work
+without one secretary carrying too many different skills. The class is that
+grouping already; what is new is a class naming its skill. Today both classes
+spawn the same `ark-recall-agent` template with the same one-line prompt and
+differ only in what the watcher routes to their tubes (the `/luhmann` skill's
+stand-up directive says so), so a turbo class could not be stood up without
+this. How a class names its skill, and who hands it to the secretary, stays
+blurry until that class is built.
 
 <a id="2"></a>
 ## Item 2
