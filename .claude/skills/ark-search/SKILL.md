@@ -208,6 +208,10 @@ Read the results before writing anything; they often change the approach.
   for indexed files from other projects.
 - **Tags are line-start-only and single-line** — indented or wrapped `@tag:`
   won't index as you expect.
+- **Backquote a tag you mention, in anything ark indexes** — a clue, a note, a
+  chat turn. A bare `@name:` after a space is read as a real tag and plants a
+  phantom value in the vocabulary; `` `@name:` `` (or double quotes) is a mention
+  and makes no records.
 
 ## The authoritative reference
 

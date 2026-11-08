@@ -202,6 +202,12 @@ waiting.
   the pool's clock: the secretary was already freed when its find
   reached the watcher, so a slow refine costs only the caller's own
   wait, never a held slot.
+  **Backquote any tag you mention** while curating, in findings, reasons
+  and your own working text alike: `` `@pattern:` ``, not a bare
+  @-name-colon. This session's transcript is indexed, so a bare `@name:`
+  is read as a real tag and plants a phantom value in the vocabulary
+  (measured 2026-11-08: "grep the files for literal @pattern: values"
+  in this seat's own reasoning became a `@pattern:` value).
 
 - **Stand-up directive** — a pool needs another secretary. **The directive
   names its class** (`bloodhound` or `recall`) and dictates the exact

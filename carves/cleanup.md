@@ -14,16 +14,23 @@ removal is not done.
 
 ## Status
 
-- [ ] **Item 1 — move the dead sidecars onto the secretary pool.** **OPEN
-      (#26.)** Gen-2 spectral and Find Connections turbo become pool work: a
-      migration, not a teardown (Bill, 2026-11-08). Waits on a generic pool
-      (each class names its secretaries' skill) and on the bloodhound covering
-      the tag-search panel's expansion role. Item 2 folded in 2026-11-08.
+- [ ] **Item 1 — retire the dead sidecars' LLM steps.** **OPEN (#26.)** A
+      migration, not a teardown (Bill, 2026-11-08): spectral's role becomes a
+      Go-only related-tags lookup plus bloodhound hunts, and Find Connections
+      turbo becomes pool work or is dropped. Turbo waits on a generic pool
+      (each class names its secretaries' skill). Item 2 folded in 2026-11-08.
 - [x] ~~**Item 2 — the `ark-connections` sidecar.**~~ **FOLDED into Item 1 (Bill,
       2026-11-08.)** See Item 2.
 - [ ] **Item 3 — trajectory validation debt.** **OPEN (not queued.)**
       `minispec validate trajectory` fails on problems that predate
       2026-09-24.
+- [ ] **Item 4 — a hunt's clue can never plant a tag.** **OPEN (not queued.)**
+      `/mini-spec`. ark writes the clue into the task doc as a mention, so a
+      bare `@name:` in it makes no records. See Item 4.
+- [ ] **Item 5 — chat transcripts yield no tags.** **OPEN (not queued.)**
+      `/mini-spec`. Every tag in a chat is a mention, `@ext` included; a chunker
+      can declare that its content yields no tags; a migration clears the
+      records old chats already made. See Item 5.
 
 Not a defect, recorded so nobody repairs it: ark's vendored `mini-spec` and
 `minimap` skills are deliberate copies. See [below](#vendored).
@@ -59,17 +66,34 @@ teardown.** Both sidecars are LLM work in a loop, which is what the pool exists
 to host. The sidecars' own queues, CLI verbs and agents go; their entry points
 stay and are re-pointed at the pool.
 
-- **Spectral expansion fits the existing `bloodhound` class.** Expanding a tag
-  query into related searches and curating the results is a hunt, so the
-  tag-search panel issues one rather than a new class being made.
+- **Spectral expansion's role splits in two** (Bill, 2026-11-08, after
+  measuring). The tag-search panel gets a fast **Go-only related-tags lookup**:
+  the vocabulary match over tag values (`FuzzyMatchTags`) plus `Recall`, the
+  same four-substrate search the bloodhound's seed runs, with no LLM. The deep
+  ask becomes a hunt on the existing `bloodhound` class, which can also deposit
+  the tag the corpus lacks. Only spectral's two Haiku steps retire.
+
+  Why, measured 2026-11-08 (one run each, warm server, wall-clock including CLI
+  startup, and spectral's Haiku steps emulated by hand rather than run): on a
+  coined name, an agent pulling one work item, `Recall` found `lotto-tube` in
+  1.6 s, the vocabulary match fed corpus-blind synonyms found nothing relevant,
+  and a hunt found `personal-patterns/lotto-tube.md` in 124 s. On an ordinary
+  synonym, religion, the vocabulary match found all four theology `@topic:`
+  values in under a second, `Recall` one in 0.7 s, and a hunt three values
+  from that same one in 82 s. Each Go stage covers the other's miss, both at
+  panel speed; a hunt answers the question behind the query (it said no chunk
+  carries `@pattern: lotto-tube`), which in a corpus this sparse in tags (40
+  `@pattern:` values, 28 `@topic:`) is the answer that matters, but at a
+  hundred times the latency.
 - **Find Connections turbo is different work** (themes and shared tags over
   pinned chunks, a doc shape no class has), so it becomes its own class, or is
   dropped if normal mode plus recall already covers what the curation view
   needs. Count whether turbo is used before choosing. Normal mode, the local
   substrate, is untouched either way.
-- **Availability changes meaning.** Pool work needs the Luhmann seat held, and
-  ark never starts Luhmann on its own, so "available" becomes "the seat is
-  held", not "a `claude` exists". The `locateClaude()` check graphic-user
+- **Availability changes meaning.** The Go-only lookup needs no LLM, so it is
+  always available. Pool work needs the Luhmann seat held, and ark never starts
+  Luhmann on its own, so a hunt's "available" becomes "the seat is held", not
+  "a `claude` exists". The `locateClaude()` check graphic-user
   Item 16 gave the librarian goes with the rest; ClaudeLocator stays.
 
 The rule this follows is `specs/secretary-pools.md`'s: a second kind of work
@@ -142,3 +166,70 @@ leftover, none of them from recent work:
 - **Old done headers** with no identifier slot, which the tool asks to migrate
   to the `- **YYYY-MM-DD — <ids>: <title>.**` shape.
 
+<a id="4"></a>
+## Item 4
+
+Found 2026-11-08 while comparing spectral search with the bloodhound: a hunt's
+text leaks into the tag vocabulary. ark indexes the bloodhound's `tmp://` task
+doc, and the mention rule (R1317 to R1321) treats a bare `@name:` after a space
+as a real tag, so two clues that said "Which @pattern: tag values…" and
+"Which @topic: tag values…" each planted a phantom value. The rule is right; the
+clues should have backquoted the tags. Those two lived in `tmp://` and were gone
+when their task docs were.
+
+DECIDED (Bill, 2026-11-08): both fixes. **Teaching** landed the same day: the
+bloodhound, ark-search and luhmann skills and the `ark-recall-agent` definition
+now say to backquote a mentioned tag. **This item** is the other half, so a clue
+writer has nothing to remember: when ark writes the clue into the task doc, it
+writes it as a mention, a fenced block or an equivalent. Check first that the
+secretary still reads the clue cleanly, and that the seed's per-paragraph split
+still sees each paragraph (it reads the clue itself, not the rendered doc, as
+far as the spec says; confirm in code).
+
+Not covered here, and settled as Item 5: the third phantom from that session
+came from neither a clue nor a task doc. It was Luhmann's own
+reasoning ("grep the files for literal @pattern: values, maybe lotto-tube or
+sublooper…"), in a chat transcript that ark indexes, so it persists across
+restarts. Teaching reaches prose, but model reasoning only weakly, so the
+dependable fix would be in how the chat-transcript strategy yields tags.
+
+<a id="5"></a>
+## Item 5
+
+DECIDED (Bill, 2026-11-08): **no tag in a chat transcript is real.** Every
+`@name:` in a `chat-jsonl` file is a mention, `@ext` and its family included. A
+chat is conversation about the corpus, not part of it. An `@ext` that routes a
+tag onto a chat chunk lives in an ordinary external file, not chat-chunked, and
+points into the chat, which is the shape `@ext` routing already has. Tag
+definitions follow the same rule.
+
+Why, measured 2026-11-08 (`ark tag files` for each of the 285 tag names, lines
+counted by whether the path ends in `.jsonl`): chats held 1,637 of 27,577
+listed lines, but 193 of the tag names appear in chats and 113 appear only
+there. The chat-heavy tags are mostly skill text replayed into transcripts:
+`@decision: use LMDB for index…` 190 times, `@pattern: closure-actor` 190,
+`@connection: recall agent context isolation…` 191 (all three the ark skill's
+examples, which sit in fenced blocks in the skill but are copied into every
+session that loads it), and a scheduling example (`name = standup, duration =
+"15m"`) 158 times, source not traced. Those are the most common values of the
+very tags recall's tag axis and the forge read. The 113 chat-only names were not
+inspected one by one.
+
+DECIDED (Bill, 2026-11-08): **a chunker can declare that its content yields no
+tags**, and `chat-jsonl`'s does. Whether a format's text holds real tags is a
+fact about the format, so it belongs on the chunker rather than in a
+strategy-name check in the extractor. One optional capability, set by the
+chunker; a per-strategy override in ark.toml waits until someone wants one.
+
+Both extraction paths must honor it. Tags come from two places: the per-chunk
+indexed callback, which reads each chunk's content (the chunker's output), and
+the file-level pass (`fileLevelTags`), which reads the raw file bytes outside
+the chunker, for occurrences in content-deduplicated chunks and for tag
+definitions. pdf is not a second instance: its extracted chunk text carries
+real tags and only its raw bytes are skipped, at the file-level pass alone,
+which stays as it is.
+
+DECIDED (Bill, 2026-11-08): **a one-time index migration** re-derives tag
+records for every `chat-jsonl` file at the next start, so the records old chats
+already made (the phantoms above among them) disappear without a full rebuild.
+Chats are append-only, so without it the rule would reach only new text.

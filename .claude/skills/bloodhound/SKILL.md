@@ -353,3 +353,9 @@ bloodhound, stop relaunching `listen` (that subscription is what recognizes a
 watermark, so dropping it is what makes the service go quiet) and stop respawning
 any secretary you started. To add **ambient recall** on top, run `/recall` — one
 flag on the same `listen`, and no secretary required.
+
+**Backquote a tag you mention in a clue** — `` `@pattern:` ``, not a bare
+@-name-colon. ark indexes what a hunt writes, and a bare `@name:` there is read
+as a real tag: it lands in the tag vocabulary as a phantom value and skews every
+later tag search. Backquotes or double quotes mark it as a mention, and a mention
+makes no records.

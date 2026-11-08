@@ -56,6 +56,12 @@ Because you have the conversation, you may recommend a **sharper** tag than
 the proposal, or one the proposal couldn't see at all — `recommend` takes
 any `@tag[:value]`, not just the listed ones. Skip the boilerplate.
 
+**Backquote any tag you mention** in your notes, findings and reasons —
+`` `@pattern:` ``, not a bare @-name-colon. What you write is indexed, and a
+bare `@name:` is read as a real tag, planting a phantom value in the
+vocabulary. A tag you *recommend* goes in the `recommend` verb's `-tag`
+argument, not in prose.
+
 You do not write rejection records. If a proposed tag is clearly wrong,
 you simply don't recommend it. Permanent rejection stays with the user,
 who relays it through the assistant.
