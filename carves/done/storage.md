@@ -18,8 +18,8 @@ time, as `db-split`; renamed `storage` the same day when the profiling pass
 
 ## Status
 
-- [ ] **Item 1 — the vector store in its own file.** **OPEN (not queued.)** See
-      Item 1.
+- [x] ~~**Item 1 — the vector store in its own file.**~~ **DROPPED (Bill, 2026-11-05.)**
+      Unnecessary. See Item 1.
 - [x] ~~**Item 2 — incremental compaction.**~~ **LANDED (2026-11-04 — `#216`.)** Startup
       compaction packs and truncates in place; the full copy is the fallback.
       Behavior in `specs/serve-compact.md`. Regrowth after a copy stays open.
@@ -27,8 +27,8 @@ time, as `db-split`; renamed `storage` the same day when the profiling pass
 - [x] ~~**Item 3 — the storage profile.**~~ **LANDED (2026-11-04 — `#215`.)** Measure where the
       bytes go per bucket and what each lever would save and cost, before
       choosing any. See Item 3.
-- [ ] **Item 4 — the storage engine.** **OPEN (not queued.)** Whether bbolt is
-      still the right engine; SQLite is the candidate Bill raised. See Item 4.
+- [x] ~~**Item 4 — the storage engine.**~~ **DROPPED (Bill, 2026-11-05.)** bbolt
+      stays; the index is in good shape after this carve's work. See Item 4.
 - [x] ~~**Item 5 — a lossless ark.toml writer.**~~ **LANDED (2026-11-04 — `#217`.)** Config saves
       keep every comment and every byte they do not change; the prerequisite
       for Item 17. See Item 5.
@@ -97,8 +97,8 @@ These are reasons, not measurements; nothing here has been timed.
 
 What it costs: `EC` is keyed by chunk id, which microfts2's `C` records own, so
 references cross files; a second open, close and lock; the write actor
-([architecture.md](../specs/architecture.md)) owning two transactions; and
-updates to [record-formats.md](../specs/record-formats.md), `ark status -db`,
+([architecture.md](../../specs/architecture.md)) owning two transactions; and
+updates to [record-formats.md](../../specs/record-formats.md), `ark status -db`,
 and `ark rebuild`.
 
 ## Parts
@@ -348,7 +348,7 @@ grow the file rather than reuse pages:
 
 - **Pinned pages.** bbolt cannot reuse a page freed by a write while any read
   transaction older than that write is open. The operation snapshots
-  ([architecture.md](../specs/architecture.md)) are read transactions; a
+  ([architecture.md](../../specs/architecture.md)) are read transactions; a
   long-lived one makes every write in the meantime allocate at the end of the
   file. bbolt's `Stats().OpenTxN` and the freelist's pending count would say,
   and neither is exposed by ark today.
@@ -836,7 +836,7 @@ moved carves (`carves/trajectory-tool.md`, `carves/traceability.md` in
 mini-spec) and a leftover staging copy, still indexed as missing, as any
 missing file is until dismissed. The chunk filter read text only through
 the chunk's first file, the missing one, so R1401 kept it. Both defects are
-now in [chunk-filters.md](../specs/chunk-filters.md) (R3799, R3800). Item 12's handler
+now in [chunk-filters.md](../../specs/chunk-filters.md) (R3799, R3800). Item 12's handler
 test, which sent a `session` for this reason, now sends none, the way the UI
 does.
 
@@ -1131,7 +1131,7 @@ before the id, and both buckets are written at fill 0.9. The behavior is in
 microfts2's `specs/storage.md` and `specs/api.md` (format "7", R791-R798) and
 ark's `specs/record-formats.md` (R3840-R3844); the migrations are microfts2's
 `complete/007-ordered-id-keys.md` and ark's
-[complete/022](../specs/migrations/complete/022-ordered-id-keys.md). The
+[complete/022](../../specs/migrations/complete/022-ordered-id-keys.md). The
 conversion on Bill's index took 53 s; the next start packed it from 611.7 MB
 to 396.4 MB (500.4 MB before the conversion). The growth over a real day's
 writes, which is what Item 19 is for, is not measured yet: the next
@@ -1229,8 +1229,13 @@ writes, which is what Item 19 is for, is not measured yet: the next
   (matched by `dir`) whose values differ, leaving every other byte alone, so
   no caller changes. Edit operations per caller were the alternative.
 
+- DECIDED (Bill, 2026-11-05): Item 1 is dropped as unnecessary; the vectors
+  stay in `index.db`.
+- DECIDED (Bill, 2026-11-05): Item 4 is dropped; bbolt stays ark's engine. The
+  carve is finished.
+
 ## Open questions
 
-@undecided: which buckets beyond the four vector classes move with Item 1; settled in Item 1's design.
+~~@undecided: which buckets beyond the four vector classes move with Item 1; settled in Item 1's design.~~ Moot 2026-11-05: Item 1 dropped.
 ~~@undecided: whether Item 2 is still worth doing once vectors can be rebuilt by deleting their file; settled after Item 1 lands.~~ Superseded 2026-11-04: Item 2 now comes before Item 1 (see Decisions).
-@undecided: bbolt or SQLite (or another engine); settled after Item 3's measurements say whether the growth is the engine's or our usage's.
+~~@undecided: bbolt or SQLite (or another engine); settled after Item 3's measurements say whether the growth is the engine's or our usage's.~~ Settled 2026-11-05: Item 4 dropped, bbolt stays.

@@ -13,7 +13,6 @@ import (
 	"math"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"sort"
@@ -95,12 +94,14 @@ type TagMatch struct {
 }
 
 // NewLibrarian creates a Librarian. The constructor succeeds whether
-// or not `claude` is on PATH; the `available` flag records claude's
-// presence so Available() can report it. Recall, embed, substrate,
-// and tag-embedding paths do not require claude.
-// R1248, R1250, R1274, R2642
+// or not a Claude Code CLI is found; the `available` flag records its
+// presence so Available() can report it. The search is ClaudeLocator's,
+// the one Luhmann's launch uses, so a desktop-app-only Windows machine
+// counts as having one. Recall, embed, substrate, and tag-embedding
+// paths do not require claude.
+// CRC: crc-Librarian.md | R1248, R1250, R1274, R2642
 func NewLibrarian(db *DB, dbPath string) *Librarian {
-	_, err := exec.LookPath("claude")
+	_, err := locateClaude()
 	cfg := db.Config()
 	l := &Librarian{
 		available:              err == nil,
@@ -135,7 +136,7 @@ func (l *Librarian) SetCtxSize(n int) { l.ctxSize = n }
 func (l *Librarian) SetParallel(n int) { l.parallel = n }
 
 // Available returns whether spectral search is possible (i.e., whether
-// `claude` was on PATH at construction). Recall, embed, and substrate
+// a Claude Code CLI was found at construction). Recall, embed, and substrate
 // callers do not need to gate on this.
 // R1249, R2642
 func (l *Librarian) Available() bool {

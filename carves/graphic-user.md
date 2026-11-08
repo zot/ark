@@ -24,8 +24,8 @@ Opened by Bill, 2026-11-03.
       open fork; see Item 6.
 - [ ] **Item 7 — Luhmann on the main page.** **OPEN (not queued.)**
       `/ui-fast`. See Item 7.
-- [ ] **Item 8 — the Luhmann view updates on launch and stop.** **OPEN (not
-      queued.)** `/ui-fast`. A bug. See Item 8.
+- [ ] **Item 8 — the Luhmann view updates on launch and stop, and gets a stop
+      control.** **OPEN (not queued.)** `/ui-fast`. A bug. See Item 8.
 - [ ] **Item 9 — a `bloodhound` search choice while Luhmann runs.** **OPEN
       (not queued.)** `/ui-fast`. See Item 9.
 - [x] ~~**Item 10 — ship ark's defaults, not a home directory.**~~ **LANDED (2026-11-03 — `#203`.)** `/mini-spec`. See Item 10.
@@ -39,8 +39,9 @@ Opened by Bill, 2026-11-03.
       queued.)** `/ui-fast`. Traced; the repair is left. See Item 14.
 - [ ] **Item 15 — Luhmann's setup page: find or install the CLI, then sign in.**
       **OPEN (not queued.)** `/mini-spec`. See Item 15.
-- [ ] **Item 16 — reuse the Claude desktop app's copy of the CLI.** **OPEN (not
-      queued.)** `/mini-spec`. Windows first. See Item 16.
+- [x] ~~**Item 16 — reuse the Claude desktop app's copy of the CLI.**~~ **LANDED
+      (2026-11-08.)** ark finds the CLI at every launch, desktop copy first; the
+      librarian uses the same search. macOS desktop layout open (O257). See Item 16.
 - [ ] **Item 17 — send Frictionless its Windows fixes.** **OPEN (not queued.)**
       A `requests/` message to the frictionless project. See Item 17.
 - [ ] **Item 18 — trace the view-list error on every page load.** **OPEN (not
@@ -205,10 +206,14 @@ it without leaving the page.
   (ark never starts a paid Claude session on its own), and a button is exactly
   that.
 
-- **Item 8.** Keep the launch button in the Luhmann view as well. That view's
-  body does not update when Luhmann launches or stops: the change shows only
-  after clicking away and back. Fix it here, since Item 7 adds a second place
-  that changes the same state, and both views must follow it.
+- **Item 8.** Keep the launch button in the Luhmann view as well, and give it
+  a stop control beside it (Bill, 2026-11-07): today the view has neither stop
+  nor end, and points the user at `ark luhmann stop`. That view's body does not
+  update when Luhmann launches or stops: the change shows only after clicking
+  away and back. Fix it here, since Item 7 adds a second place that changes the
+  same state, and both views must follow it. Seen again on `windows-gpu`
+  2026-11-07: after a launch, the header text with the session id stayed stale
+  until Bill clicked away and returned.
 
 - **Item 9.** When Luhmann is running, put a `bloodhound` choice at the top of
   the search selector. When the user starts Luhmann from the UI, select it.
@@ -301,16 +306,71 @@ Items 10 to 14 came out of Item 2's first run; Bill's calls on each,
   CLI. It lives at `claude-code\<version>\<hash>\claude.exe` under the app's data,
   which for the Store install is redirected to
   `%LOCALAPPDATA%\Packages\Claude_<publisher>\LocalCache\Roaming\Claude\`. No
-  config property names it; the layout is a rule of thumb. Record the last known
+  config property names it; the layout is a rule of thumb. ~~Record the last known
   CLI path in ark.toml. At startup, look for a newer
   `claude-code\<version>\<hash>\claude.exe` and switch to it; otherwise use the
-  recorded path. Only a folder carrying the app's `.verified` marker counts (the
+  recorded path.~~ **Superseded 2026-11-07 (below): search at every launch,
+  record nothing.** Only a folder carrying the app's `.verified` marker counts (the
   app writes it once a download completes, and waits on it itself), and
   versions compare numerically. Measured the same day: the Store install
   disables the CLI's own updating (`[CCD-autoupdate] Disabled: MSIX install` in
   the app's `main.log`), so the copy moves only when the desktop app updates, and
-  it still needs Item 15's sign-in. Open: where this sits relative to a `claude`
-  on the PATH, and the macOS layout.
+  it still needs Item 15's sign-in. Open on 11-03: where this sits relative to a `claude`
+  on the PATH (settled 11-07, below), and the macOS layout (still open, O257).
+
+  DECIDED (Bill, 2026-11-07): this is part of the Windows release. ark finds
+  the desktop app's CLI by itself; a user never looks up or types its path.
+  Until it lands, the `[luhmann] command` override (R3330) is the stopgap, and
+  `windows-gpu` was set up with it the same day for the first Luhmann run: the 2.1.308 copy,
+  signed in with its own `auth login`, since it still reported signed out
+  (`"loggedIn": false`) beside a signed-in desktop app.
+
+  DECIDED (Bill, 2026-11-07): search for the CLI at **every** launch; never
+  record the discovered path in ark.toml. This replaces the 11-03 "record the
+  last known path" rule. With no `[luhmann] command` in ark.toml, Luhmann must
+  work plug-and-play; the override stays, for people who know what they're
+  doing, and when set it wins.
+
+  Why, measured on `windows-gpu` the same day: the 11-03 layout did not survive
+  one update. During a managed Luhmann session Claude Code showed "Update
+  installed", and at 12:03 VM time the package folder's
+  `Roaming\Claude\` was emptied down to a marker file,
+  `.user-data-left.claude_pzs8sxrjxfjjc`, taking the 2.1.308 copy (and the
+  override's target) with it, while the native install at
+  `~\.local\bin\claude.exe` was rewritten to 2.1.319
+  (`~\.local\share\claude\versions\2.1.319`; it predates this, at 2.1.281
+  on 2026-09-24). Its timestamp read 4:03 PM against a 12:09 PM clock, so it is
+  taken to be the same minute shown in UTC; that is inferred, not checked. The real `%APPDATA%\Claude` does not exist, and no
+  `claude.exe` remained under the package or `%APPDATA%`. Not settled: whether
+  the in-session update or Bill's Cowork run right after it moved the data, and
+  where the desktop app now keeps its CLI (Cowork worked after the update). So
+  the 11-03 "MSIX install disables the CLI's own updating" finding no longer
+  describes this machine, and discovery must try several places (the native
+  `~\.local\bin`, the desktop app's copy wherever it now lives, the PATH)
+  rather than one rule of thumb. Locating the desktop app's current copy was
+  the first step of this item (found the same day, next paragraph).
+
+  Found the same day: the app moved its whole data folder, not just the CLI,
+  to `%LOCALAPPDATA%\Claude-Data\claude_pzs8sxrjxfjjc\`, with the layout
+  inside unchanged (`claude-code\2.1.308\c17a819afb40\` holding `claude.exe`
+  and `.verified`). The marker names the move.
+
+  DECIDED (Bill, 2026-11-07): the desktop app's copy is searched **first**, then
+  `claude` on the PATH, then the native `~/.local/bin/claude`. This settles the
+  "where this sits relative to a `claude` on the PATH" question above. Specified
+  in `specs/managed-pty.md` (The child command) as R3845 to R3848; the macOS
+  desktop layout stays open, and macOS searches only the PATH and the native
+  copy until it is known.
+
+  LANDED 2026-11-08: the locator (`claude_locate.go`), proven on `windows-gpu`
+  with no override, where the launch ran the desktop app's 2.1.308 from
+  `Claude-Data`. DECIDED (Bill, 2026-11-08): gap O256 folds in, so the rest of
+  ark agrees with Luhmann about whether a CLI exists. The librarian's spectral
+  availability check now runs the same search instead of `exec.LookPath`
+  (R1248, R1250; still slated for O140's teardown, so nothing more was invested
+  in it), and `ark embed text` and `ark embed bench` stop checking for claude at
+  all, since embedding needs only the model (R3849; they had refused to run
+  without `claude` on the PATH, against R2642).
 
 - **Item 17.** Two Windows defects in Frictionless's own code, found by Item 2's
   first run and Item 1; both go upstream as one `requests/` message (Bill,

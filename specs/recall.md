@@ -27,13 +27,16 @@ no agent of its own.
 Language: Go (Librarian projection + CLI subcommand). Environment:
 ark server with the embedding model loaded on demand.
 
-The substrate does not require Anthropic's `claude` CLI on PATH —
+The substrate does not require Anthropic's `claude` CLI —
 vector-EC + trigram-EC are local-only. `NewLibrarian` succeeds
-whether or not `claude` is on PATH; the `Available()` method
-reports the claude-dependent capability (spectral expansion)
-rather than gating the Librarian's existence. Operations that
-don't need claude (recall, embed, substrate passes, tag
-embedding) work regardless of claude availability.
+whether or not a CLI is found (by Luhmann's search,
+[managed-pty.md](managed-pty.md), "The child command"); the
+`Available()` method reports the claude-dependent capability
+(spectral expansion) rather than gating the Librarian's existence.
+Operations that don't need claude (recall, embed, substrate passes,
+tag embedding) work regardless of claude availability, and
+`ark embed text` and `ark embed bench` never check for it: they
+need only the embedding model.
 
 This substrate is one of three internal pieces of the full recall
 feature (substrate → AI synthesis → dedup filter). It also serves

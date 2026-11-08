@@ -113,7 +113,7 @@ Browser        Server           Librarian(actor)      claude
   |<--JSON--------|                  |                    |
 ```
 
-## Unavailable (claude not on PATH)
+## Unavailable (no Claude Code CLI found)
 
 ```
 Browser        Server           Librarian

@@ -79,11 +79,29 @@
 **Expected:** The "near" chunk receives a non-zero Jaccard score; the "far" chunk's trigram-EC score is exactly 0. The shared intersection used for the coverage check matches the one used in the Jaccard numerator (single computation).
 **Refs:** crc-Librarian.md, R2644
 
-## Test: NewLibrarian succeeds without claude on PATH
-**Purpose:** Verify Librarian construction is independent of claude availability; recall and substrate operations function without it.
-**Input:** Test environment with no `claude` binary on PATH. Construct a Librarian and call Recall against an indexed corpus.
-**Expected:** NewLibrarian returns a non-nil Librarian whose `Available()` reports false. Recall returns results (warning may be set if no embedding model is configured). No exec.LookPath-related error is raised.
-**Refs:** crc-Librarian.md, R2642
+## Test: NewLibrarian succeeds without claude, and finds it off the PATH
+**Purpose:** Verify Librarian construction is independent of claude availability; recall and substrate operations function without it. Availability comes from ClaudeLocator's search, not the PATH alone (R1248).
+**Input:** PATH empty and HOME an empty temp dir, so no search can find a CLI. Construct a Librarian and call Recall against an indexed corpus. Then, PATH still empty, HOME holding only a native `.local/bin/claude`; construct again.
+**Expected:** The first Librarian is non-nil, `Available()` false, and Recall returns results (warning may be set if no embedding model is configured). The second reports `Available()` true.
+**Refs:** crc-Librarian.md, R1248, R2642
+**Code:** recall_test.go
+**Alarm:** 1
+**Fire alarm:** decide `available` with `exec.LookPath("claude")` again; the native-only Librarian reports false.
+**Inject:** librarian.go:NewLibrarian
+@alarm-hash: a961b340cb939dfc
+**Pulled:** 2026-11-08 — rang: deciding available with exec.LookPath("claude") again made TestRecall_NewLibrarianWithoutClaude report Available() false with a native claude off the PATH. Restore byte-identical.
+
+## Test: embed text and embed bench run with no claude anywhere
+**Purpose:** R3849 — the embed commands need only the model.
+**Input:** A fresh ark dir (`ark.Init`), no embedding model file, PATH empty, HOME an empty temp dir. Run `ark embed text hello` and `ark embed bench tags`, each in a child copy of the test binary (both end in `fatal`).
+**Expected:** Each exits 1 naming the missing `[embedding] model`, and its output never mentions claude.
+**Refs:** crc-CLI.md, R3849
+**Code:** cmd/ark/embed_cli_test.go
+**Alarm:** 2
+**Fire alarm:** restore the `if !lib.Available()` gate in either action; that run fails with "claude not on PATH".
+**Inject:** cmd/ark/embed_cli.go:embedTextAction, cmd/ark/embed_cli.go:embedBenchAction
+@alarm-hash: 028ecacea105e8c2
+**Pulled:** 2026-11-08 — rang, both injections: restoring the claude gate in embedTextAction made the embed text run fail with "claude not on PATH"; restoring it in embedBenchAction did the same for embed bench. Restores byte-identical.
 
 ## Test: Self-chunk exclusion covers path:range inputs
 **Purpose:** Verify a path:range input is excluded from its own recall results after normalization, not just direct chunkID inputs.

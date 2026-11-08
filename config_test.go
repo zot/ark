@@ -1,8 +1,9 @@
 package ark
 
-// CRC: crc-Config.md | Test: test-Config.md, test-LinkTable.md
+// CRC: crc-Config.md | Test: test-Config.md, test-LinkTable.md, test-ClaudeLocator.md
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -516,7 +517,7 @@ func TestLuhmannEffectiveChildArgv(t *testing.T) {
 
 	t.Run("bare default", func(t *testing.T) {
 		// Neither parameter nor config: the compiled-in default (R3329).
-		got, err := LuhmannConfig{}.EffectiveChildArgv("")
+		got, err := LuhmannConfig{}.EffectiveChildArgv("", stubClaude)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -527,7 +528,7 @@ func TestLuhmannEffectiveChildArgv(t *testing.T) {
 	})
 
 	t.Run("config supplies the model", func(t *testing.T) {
-		got, err := withModel("sonnet").EffectiveChildArgv("")
+		got, err := withModel("sonnet").EffectiveChildArgv("", stubClaude)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -537,7 +538,7 @@ func TestLuhmannEffectiveChildArgv(t *testing.T) {
 	})
 
 	t.Run("parameter beats config", func(t *testing.T) {
-		got, err := withModel("sonnet").EffectiveChildArgv("haiku")
+		got, err := withModel("sonnet").EffectiveChildArgv("haiku", stubClaude)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -550,7 +551,7 @@ func TestLuhmannEffectiveChildArgv(t *testing.T) {
 		// The point of a parameter: a one-off launch leaves the standing
 		// default alone, which is what makes a UI chooser safe (R3329).
 		lc := withModel("sonnet")
-		if _, err := lc.EffectiveChildArgv("haiku"); err != nil {
+		if _, err := lc.EffectiveChildArgv("haiku", stubClaude); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
 		if lc.Model != "sonnet" {
@@ -560,7 +561,7 @@ func TestLuhmannEffectiveChildArgv(t *testing.T) {
 
 	t.Run("command override wins and bypasses the model chain", func(t *testing.T) {
 		lc := LuhmannConfig{Model: "sonnet", Command: []string{"node", "spinner.js"}}
-		got, err := lc.EffectiveChildArgv("")
+		got, err := lc.EffectiveChildArgv("", stubClaude)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -572,7 +573,7 @@ func TestLuhmannEffectiveChildArgv(t *testing.T) {
 	t.Run("override result is a copy", func(t *testing.T) {
 		// A caller must not be able to reach back into loaded config.
 		lc := LuhmannConfig{Command: []string{"node", "spinner.js"}}
-		got, err := lc.EffectiveChildArgv("")
+		got, err := lc.EffectiveChildArgv("", stubClaude)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -586,7 +587,7 @@ func TestLuhmannEffectiveChildArgv(t *testing.T) {
 		// Neither can be honored, so it fails loudly instead of silently
 		// discarding one (R3331).
 		lc := LuhmannConfig{Command: []string{"node", "spinner.js"}}
-		got, err := lc.EffectiveChildArgv("haiku")
+		got, err := lc.EffectiveChildArgv("haiku", stubClaude)
 		if err == nil {
 			t.Fatalf("got %v, want an error: a model and a command override cannot both apply", got)
 		}
@@ -597,12 +598,58 @@ func TestLuhmannEffectiveChildArgv(t *testing.T) {
 
 	t.Run("empty command slice is not an override", func(t *testing.T) {
 		// command = [] in ark.toml must fall through, not produce an empty argv.
-		got, err := LuhmannConfig{Command: []string{}}.EffectiveChildArgv("")
+		got, err := LuhmannConfig{Command: []string{}}.EffectiveChildArgv("", stubClaude)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
 		if want := []string{"claude", "--model", "opus"}; !equalStrings(got, want) {
 			t.Errorf("got %v, want %v", got, want)
+		}
+	})
+}
+
+// stubClaude stands in for the executable search: these tests are about the
+// resolution rule, not about where claude is installed.
+func stubClaude() (string, error) { return "claude", nil }
+
+// TestLuhmannChildArgvLocates covers the executable search's place in the
+// resolution: run only without an override, its result is argv[0], and its
+// error fails the resolution (R3330, R3845, R3848).
+// Test: test-ClaudeLocator.md
+func TestLuhmannChildArgvLocates(t *testing.T) {
+	calls := 0
+	counting := func() (string, error) { calls++; return "/found/claude", nil }
+
+	t.Run("an override is never searched", func(t *testing.T) {
+		calls = 0
+		lc := LuhmannConfig{Command: []string{"node", "spinner.js"}}
+		if _, err := lc.EffectiveChildArgv("", counting); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if calls != 0 {
+			t.Errorf("locator ran %d times with a command override; the override names its own executable (R3330)", calls)
+		}
+	})
+
+	t.Run("the located executable is argv[0]", func(t *testing.T) {
+		calls = 0
+		got, err := LuhmannConfig{}.EffectiveChildArgv("", counting)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if want := []string{"/found/claude", "--model", "opus"}; !equalStrings(got, want) {
+			t.Errorf("got %v, want %v", got, want)
+		}
+		if calls != 1 {
+			t.Errorf("locator ran %d times, want once per resolution (R3845)", calls)
+		}
+	})
+
+	t.Run("a search failure fails the resolution", func(t *testing.T) {
+		failing := func() (string, error) { return "", errors.New("no claude here") }
+		got, err := LuhmannConfig{}.EffectiveChildArgv("", failing)
+		if err == nil || !strings.Contains(err.Error(), "no claude here") {
+			t.Errorf("got %v, %v; want the locator's error (R3848)", got, err)
 		}
 	})
 }

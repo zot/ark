@@ -102,7 +102,6 @@ type Config struct {
 // ark makes deliberately, and a reader asking "what does this cost" should find
 // the answer in one place instead of inside an exec call.
 const (
-	luhmannChildBinary  = "claude"
 	luhmannModelFlag    = "--model"
 	luhmannDefaultModel = "opus"
 )
@@ -194,8 +193,14 @@ type LuhmannClass struct {
 // nowhere to apply. Asking for both is an error rather than a silent preference
 // (R3331): honoring one and discarding the other reports nothing at all, which
 // is the failure mode that costs the most to find.
-// CRC: crc-Config.md | R3329, R3330, R3331
-func (lc LuhmannConfig) EffectiveChildArgv(model string) ([]string, error) {
+//
+// Without an override the executable comes from locate, called here and only
+// here, so an override never pays for a search and the search is never written
+// back to config: it runs at every launch because the CLI updates itself and an
+// update can move it (R3845). A locate error fails the resolution, and so the
+// launch, before anything is forked (R3848).
+// CRC: crc-Config.md | R3329, R3330, R3331, R3845, R3848
+func (lc LuhmannConfig) EffectiveChildArgv(model string, locate func() (string, error)) ([]string, error) {
 	if len(lc.Command) > 0 {
 		if model != "" {
 			return nil, fmt.Errorf("model %q conflicts with the [luhmann] command override %v: the override supplies its own arguments, so only one of the two can be honored", model, lc.Command)
@@ -209,7 +214,11 @@ func (lc LuhmannConfig) EffectiveChildArgv(model string) ([]string, error) {
 	if model == "" {
 		model = luhmannDefaultModel
 	}
-	return []string{luhmannChildBinary, luhmannModelFlag, model}, nil
+	exe, err := locate()
+	if err != nil {
+		return nil, err
+	}
+	return []string{exe, luhmannModelFlag, model}, nil
 }
 
 // defaultContextLimit keeps a Haiku 5.5 secretary's prompt, cache reads

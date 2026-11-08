@@ -148,10 +148,14 @@ A new keystroke cancels any in-flight expansion request.
 
 ## Availability
 
-Spectral search requires `claude` on PATH. The server checks at
-startup and reports availability via a capability flag (e.g.,
-`GET /status` includes `spectral: true`). If `claude` is not
-found, the toggle is hidden in the UI.
+Spectral search requires the Claude Code CLI. The server checks at
+startup with the same search Luhmann uses to find it
+([managed-pty.md](managed-pty.md), "The child command": the desktop
+app's copy, then `claude` on the PATH, then the native copy), so a
+Windows machine whose only CLI is the desktop app's counts as having
+one. It reports availability via a capability flag (e.g.,
+`GET /status` includes `spectral: true`). If no CLI is found, the
+toggle is hidden in the UI.
 
 ## Searching Directory
 

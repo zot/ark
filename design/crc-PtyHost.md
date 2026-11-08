@@ -1,5 +1,5 @@
 # PtyHost
-**Requirements:** R3114-3122, R3124-3128, R3136, R3139, R3323, R3324, R3326, R3327, R3329, R3330, R3333-3343, R3447, R3448, R3450, R3644
+**Requirements:** R3114-3122, R3124-3128, R3136, R3139, R3323, R3324, R3326, R3327, R3329, R3330, R3333-3343, R3447, R3448, R3450, R3644, R3845
 
 The server-side owner of one hosted Claude Code pty session. Holds the pty
 master and the `claude` child, multiplexes the child's byte stream out to a set
@@ -15,7 +15,7 @@ through its channel, so no lock is held across pty I/O.
 - readBuf: the single read buffer, one allocation for the life of the session (R3333). Never a field the actor reads — it travels: read goroutine → actor closure → successor goroutine, owned by exactly one of them at any instant.
 - sessionID: the hosted session's Claude Code id, learned from the seat claim at launch (R3126).
 - bootstrap: the first-input string sent at launch (default `load /luhmann`, R3122).
-- (no model state) — the child's argv is **asked for, not composed here**: launch takes an optional model parameter and hands it to the env, which resolves parameter → `[luhmann] model` → compiled-in default and returns the whole argv (R3329, R3330). The host stays ignorant of config, so it remains testable with a fake env, and there is one place the resolution rule can be wrong. A resolution error — an explicit model against a `command` override (R3331) — fails the launch **before the fork**, so no child is started and nothing needs unwinding.
+- (no model state) — the child's argv is **asked for, not composed here**: launch takes an optional model parameter and hands it to the env, which resolves parameter → `[luhmann] model` → compiled-in default and returns the whole argv, its executable found at this launch by ClaudeLocator unless `command` overrides it (R3329, R3330, R3845). The host stays ignorant of config, so it remains testable with a fake env, and there is one place the resolution rule can be wrong. A resolution error — an explicit model against a `command` override (R3331) — fails the launch **before the fork**, so no child is started and nothing needs unwinding.
 - (no trust state) — the "trust this folder" accepter is **per-launch**, owned by that launch's read chain, not a field here (R3327).
 
 ## Does

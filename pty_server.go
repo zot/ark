@@ -73,11 +73,12 @@ func luhmannCwd() string { return filepath.Join(arkHomeDir(), "luhmann") }
 func (srv *Server) LuhmannDir() string { return luhmannCwd() }
 
 // LuhmannChildArgv resolves the pty child's command line, delegating to the
-// config so the rule lives in exactly one place (R3329, R3330, R3331). PtyEnv —
+// config so the rule lives in exactly one place (R3329, R3330, R3331), and
+// handing it the real search for `claude`, run at this launch (R3845). PtyEnv —
 // this indirection is what keeps the host free of any config dependency.
-// CRC: crc-Server.md | R3329
+// CRC: crc-Server.md | R3329, R3845
 func (srv *Server) LuhmannChildArgv(model string) ([]string, error) {
-	return srv.db.Config().Luhmann.EffectiveChildArgv(model)
+	return srv.db.Config().Luhmann.EffectiveChildArgv(model, locateClaude)
 }
 
 // PoolRosterCount is the pool-secretary roster size for status (R3124). PtyEnv.

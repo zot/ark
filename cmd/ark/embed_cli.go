@@ -93,7 +93,7 @@ func embedInstallAction(_ context.Context, c *ucli.Command) error {
 	return nil
 }
 
-// CRC: crc-CLITree.md, crc-CLI.md | R1791, R1795, R1796, R1797
+// CRC: crc-CLITree.md, crc-CLI.md | R1791, R1795, R1796, R1797, R3849
 func embedTextAction(_ context.Context, c *ucli.Command) error {
 	rest := c.Args().Slice()
 	if len(rest) < 1 {
@@ -102,9 +102,6 @@ func embedTextAction(_ context.Context, c *ucli.Command) error {
 	text := strings.Join(rest, " ")
 	withExclusiveDB(func(db *ark.DB) {
 		lib := ark.NewLibrarian(db, arkDir)
-		if !lib.Available() {
-			fatal(fmt.Errorf("claude not on PATH"))
-		}
 		if !lib.EmbeddingAvailable() {
 			fatal(fmt.Errorf("[embedding] model not configured in ark.toml or model file not found"))
 		}
@@ -122,7 +119,7 @@ func embedTextAction(_ context.Context, c *ucli.Command) error {
 	return nil
 }
 
-// CRC: crc-CLITree.md, crc-CLI.md | R1792, R1793, R1798, R1799, R1800, R1801
+// CRC: crc-CLITree.md, crc-CLI.md | R1792, R1793, R1798, R1799, R1800, R1801, R3849
 func embedBenchAction(_ context.Context, c *ucli.Command) error {
 	if c.Args().Len() < 1 {
 		fatal(fmt.Errorf("ark embed bench: mode is required (tags or chunks)"))
@@ -135,9 +132,6 @@ func embedBenchAction(_ context.Context, c *ucli.Command) error {
 	parallel := c.Int("parallel")
 	withExclusiveDB(func(db *ark.DB) {
 		lib := ark.NewLibrarian(db, arkDir)
-		if !lib.Available() {
-			fatal(fmt.Errorf("claude not on PATH"))
-		}
 		if !lib.EmbeddingAvailable() {
 			fatal(fmt.Errorf("[embedding] model not configured in ark.toml or model file not found"))
 		}

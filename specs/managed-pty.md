@@ -285,9 +285,36 @@ ark pins a model rather than letting `claude` choose one, because the
 orchestrator is a long-lived paid session and the choice is a spend decision. The
 compiled-in default is conservative for the same reason.
 
+**ark finds the `claude` executable itself, at every launch.** A user never looks
+up or types its path, and ark never writes the path it found into ark.toml: the
+Claude CLI updates itself, and an update can move it, so a recorded path goes
+stale at the next update (measured 2026-11-07 on Windows, where one update
+emptied the folder a recorded path named). The first of these that exists wins:
+
+1. **The Claude desktop app's copy** (Windows). The desktop app keeps its own
+   CLI at `claude-code\<version>\<hash>\claude.exe` inside its data folder,
+   which is `%LOCALAPPDATA%\Claude-Data\claude_*` or, before the app moved it,
+   `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Claude`. Only a folder
+   holding the app's `.verified` marker counts, since the app writes it once a
+   download completes, and the highest version wins, compared numerically. It
+   comes first because it is the copy a Windows user already has: they
+   installed the desktop app, not a CLI.
+2. **`claude` on the PATH.**
+3. **The native installer's copy**, `~/.local/bin/claude` (`claude.exe` on
+   Windows). The installer puts it there whether or not that folder is on the
+   PATH, and `ark serve` started from the desktop often does not have it there.
+
+When none is found the launch fails with an error that names every place it
+looked and says how to point ark at a copy by hand (the `command` override
+below). The macOS desktop app's layout is not yet known, so on macOS only the
+PATH and the native copy are searched.
+
 **`[luhmann] command` replaces the whole argv.** When set it is run verbatim and
-the model chain does not apply, since an override supplies its own flags. Its
-purpose is to put a throwaway stand-in in the pty when the thing being exercised
+neither the search above nor the model chain applies, since an override names its
+own executable and supplies its own flags. It is for people who know what they
+are doing; with no override, Luhmann works with nothing configured. It has two
+uses. One is running a particular `claude` the search would not pick. The
+other is to put a throwaway stand-in in the pty when the thing being exercised
 is the pty machinery rather than the orchestrator — the reader, the fan-out, the
 client multiplexing. A stand-in never claims the Luhmann seat, so the launch
 fails at the confirmation gate once the seat timeout expires and the child is

@@ -14,11 +14,12 @@ removal is not done.
 
 ## Status
 
-- [ ] **Item 1 — the Gen-2 spectral sidecar.** **OPEN (#26.)** Superseded by
-      the bloodhound; the machinery is still wired in, and the bloodhound does
-      not yet cover the tag-search panel's expansion role.
-- [ ] **Item 2 — the `ark-connections` sidecar.** **OPEN (not queued.)** Replaced by the
-      luhmann secretary pool; no queue item covers it yet.
+- [ ] **Item 1 — the dead sidecars: Gen-2 spectral and Find Connections turbo.**
+      **OPEN (#26.)** Superseded by the bloodhound and the luhmann secretary
+      pool; the machinery is still wired in, and the bloodhound does not yet
+      cover the tag-search panel's expansion role. Item 2 folded in 2026-11-08.
+- [x] ~~**Item 2 — the `ark-connections` sidecar.**~~ **FOLDED into Item 1 (Bill,
+      2026-11-08.)** See Item 2.
 - [ ] **Item 3 — trajectory validation debt.** **OPEN (not queued.)**
       `minispec validate trajectory` fails on problems that predate
       2026-09-24.
@@ -60,6 +61,16 @@ is obsolete, replaced by the luhmann secretary pool. #26 as written does not
 cover it. On pickup, decide whether it widens #26 into a single dead-sidecars
 item or gets a sibling. Like `ark-expansion`, its agent is not in the Makefile's
 bundled agent list.
+
+DECIDED (Bill, 2026-11-08): it widens #26 and O140 into one dead-sidecars item,
+Item 1. What goes is turbo mode only: the Librarian's connections queue, the
+`ark connections sidecar-*` verbs and their endpoints, the `mcp.findConnections`
+bridge, and the agent with its guard (O140 lists each, with the requirements
+that retire). Normal mode, the local substrate behind recall and the
+bloodhound, shares the `FindConnections` entry point and stays. Came up while
+asking what the Librarian is for: the Go type is mostly local machinery
+(embedding, the recall substrate, fuzzy tag matching) that nothing replaces;
+only its two agent queues are what Luhmann supersedes.
 
 <a id="vendored"></a>
 ## Vendored mini-spec

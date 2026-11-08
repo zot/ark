@@ -226,6 +226,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 ### CRC Cards
 - [ ] crc-DB.md → `db.go`, `locator.go`, `compact.go`, `util.go`, `memory.go`, `indexstate.go`
 - [x] crc-Config.md → `config.go`, `ptyhost.go`
+- [x] crc-ClaudeLocator.md → `claude_locate.go`
 - [x] crc-ConfigFile.md → `configfile.go`
 - [x] crc-Matcher.md → `match.go`
 - [ ] crc-TagMatcher.md → `tagmatch.go`
@@ -440,6 +441,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] test-Recurrence.md → `scheduler_test.go`
 - [x] test-ScheduleErrors.md → `schedule_errors_test.go`, `errorfiles_test.go`, `cmd/ark/status_errors_test.go`, `reschedule_test.go`
 - [x] test-Config.md → `config_test.go`
+- [x] test-ClaudeLocator.md → `claude_locate_test.go`, `config_test.go`
 - [x] test-ConfigSave.md → `configfile_test.go`
 - [x] test-ExtMirror.md → `ext_mirror_test.go`
 - [x] test-ContentView.md → `contentview_test.go`
@@ -468,7 +470,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] test-TmpSubscription.md → `pubsub_test.go`, `tmp_subscription_test.go`
 - [x] test-FindConnections.md → `connections_test.go`
 - [x] test-FindConnectionsSubstrate.md → `connections_substrate_test.go`
-- [x] test-Recall.md → `recall_test.go`
+- [x] test-Recall.md → `recall_test.go`, `cmd/ark/embed_cli_test.go`
 - [x] test-RecallScope.md → `recall_scope_test.go`
 - [x] test-PubSub.md → `pubsub_test.go`
 - [x] test-TagValuePaths.md → `tagvalue_paths_test.go`
@@ -1014,7 +1016,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - T238: R1268 retired (2026-07-03 spectral co-process removal: --system-prompt-file was a co-process flag)
 - T239: R1269 retired (2026-07-03 spectral co-process removal: --tools disabling was a co-process flag)
 - [x] O139: specs/spectral-search.md still describes the dead Gen-1 claude --print co-process (§The Librarian, §Endpoints, §Searching Directory, §Availability); supersede-at-source spec-prose fix DEFERRED per Bill 2026-07-03 (leave the spec intact until the Gen-2 sidecar is removed). The retired reqs (T227-T239) already forward, and the code is the sidecar, so the trap is low-risk. Reconcile when the sidecar is torn out.
-- [ ] O140: Full spectral->bloodhound: remove the live Gen-2 expansion sidecar (Librarian ExpandRequest queue, /search/curate + /search/expand endpoints, cmd/ark/main.go:1632-1759 CLI family, ark-expansion agent, search-expansion skill), retire R1246/R1270-R1273/R1378-R1383/R1248-R1252 to the bloodhound, and fold+retire spectral-search.md. DEFERRED per Bill 2026-07-03 as its own slice (a real feature removal; bloodhound does not yet replace the tag-search-panel expansion role in code).
+- [ ] O140: Full spectral->bloodhound: remove the live Gen-2 expansion sidecar (Librarian ExpandRequest queue, /search/curate + /search/expand endpoints, cmd/ark/main.go:1632-1759 CLI family, ark-expansion agent, search-expansion skill), retire R1246/R1270-R1273/R1378-R1383/R1248-R1252 to the bloodhound, and fold+retire spectral-search.md. **Widened 2026-11-08 (Bill)** to the other dead sidecar, Find Connections turbo mode (the 1G `ark-connections` agent, replaced by the luhmann secretary pool): the Librarian's connections queue (QueueConnectionsRequest/DrainPendingConnections/WaitForConnectionsRequest, ConnectionsAvailable), the `ark connections sidecar-*` verbs and `GET /connections/wait`, `/connections/fetch`, `POST /connections/result`, `/connections/error`, the `mcp.findConnections` Lua bridge, the `ark-connections` agent and `connections-guard.sh`, and the turbo branch of FindConnections' dispatch; R2313-R2339, the turbo half of R2567, and R2615's removed-flag hints retire with it. Not a pure deletion either: normal mode (the substrate, R2567 normal, `/connections/find`, `/connections/list`, the `tmp://connections` doc) shares the entry point and stays, and whether the curation view still offers turbo is unchecked (count at pickup). DEFERRED per Bill 2026-07-03 as its own slice (a real feature removal; bloodhound does not yet replace the tag-search-panel expansion role in code). Since 2026-11-08 the availability check (R1248/R1250) is `locateClaude()`, ClaudeLocator's search, not `exec.LookPath`; the teardown removes that call with the rest, and ClaudeLocator stays (Luhmann uses it).
 - [ ] O141: CLI-bloodhound result docs (tmp://BLOODHOUND-CLI-RESULT/<id>) linger until server restart — no clean signal for when the waiting CLI has read the result, so BloodhoundCLIAddDone removes the request doc but not the result doc. tmp:// is per-process (wiped on restart) and each doc is small, so this is minor; add a TTL/reaper if it ever matters. (bloodhound-CLI S4, R3027)
 - [ ] O142: sweepRequests reap is pending-only (R3041): a request whose secretary crashes mid-hunt leaves its cliPool.requests entry + request doc until a server bounce — DeregisterPoolSecretary drops the secretary+inflight but not the request record, and the reap never scans in-flight/orphaned requests. Bounded (crash-only, rare) and cleared on bounce; mid-flight-hunt recovery is out of scope per R3034. Deliberate, not an oversight.
 - [ ] O143: Multi-idea seed (R3043): the clue-split, K-scaling, and payload helpers (clueOf/seedInputs/seedK/resolveClue/buildSearchPayload) are unit-tested, and Recall's per-input union is its own existing coverage — but the end-to-end composition (paragraph A → chunk X, paragraph B → chunk Y, both in the unioned seed) is not tested against a live corpus. Disproportionate: needs a tuned fixture where distinct paragraphs match distinct chunks. Covered by its parts.
@@ -1376,3 +1378,5 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - T327: R2226 retired by R3841 (2026-11-05 ordered-id-keys: tagname + NUL + ordered id)
 - T328: R2181 retired by R3843 (2026-11-05 ordered-id-keys: tagname + NUL + ordered id)
 - [ ] O255: A tmp:// write after microfts2's Close dereferences a nil overlay: `Close` sets `db.overlay = nil` and `ensureOverlay` runs once (`overlayOnce`), so every later `UpdateTmpFile`/`AddTmpFile` panics at `overlay.updateFile`'s `o.mu.Lock()` instead of returning an error. Seen under `go test -v` (3 recovered `write actor: panic` lines, HEAD and #221 alike, 2026-11-05): a `writeConnectionsDoc` write (`connections.go:520`) left on the write actor by an earlier test runs after its DB closed. Not known: which test leaks it, and whether `ark serve`'s `DB.Close` can reach it at shutdown (does it stop the librarian before draining the write actor?)
+- [x] O256: (Resolved 2026-11-08, folded into graphic-user Item 16: NewLibrarian asks locateClaude, R1248/R1250 reworded; `ark embed text`/`bench` no longer check for claude at all, R3849.) librarian.go NewLibrarian decided whether claude is available with exec.LookPath("claude") only, so on a Windows machine whose only CLI is the desktop app's copy (or a native ~/.local/bin one off the PATH) it reports claude unavailable while Luhmann launches fine through ClaudeLocator (R3845-R3848). Found 2026-11-07 while landing graphic-user Item 16; left out of that item's scope. Repair: have the librarian ask locateClaude.
+- [ ] O257: ClaudeLocator searches the desktop app's copy on Windows only: the macOS desktop app's layout is not yet known, so macOS searches the PATH and ~/.local/bin/claude (R3846). Repair needs a measurement on a Mac with the desktop app installed.

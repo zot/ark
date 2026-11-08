@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -422,17 +423,40 @@ func TestRecall_TaglessFilter(t *testing.T) {
 
 // TestRecall_NewLibrarianWithoutClaude verifies the constructor returns
 // a usable Librarian even when claude is not on PATH; non-claude paths
-// (recall via trigram) still function.
-// Refs: R2642
+// (recall via trigram) still function, and that a CLI the locator finds
+// off the PATH counts as available.
+// Refs: R1248, R2642
 func TestRecall_NewLibrarianWithoutClaude(t *testing.T) {
 	idx, dir := testIndexer(t)
 	db := newTestDB(idx, dir)
 	db.config = &Config{} // newTestDB leaves config nil; NewLibrarian needs it.
 
-	// Hide claude by emptying PATH for the duration of NewLibrarian.
+	// Hide claude from every place ClaudeLocator searches (R1248): the PATH,
+	// and a home with no native or desktop copy, for the duration of
+	// NewLibrarian.
 	origPath := os.Getenv("PATH")
+	home := t.TempDir()
 	t.Setenv("PATH", "")
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("LOCALAPPDATA", filepath.Join(home, "lad"))
 	lib := NewLibrarian(db, dir)
+
+	// A native copy off the PATH still counts: availability is the
+	// locator's search, not exec.LookPath (R1248).
+	native := filepath.Join(home, ".local", "bin", "claude")
+	if runtime.GOOS == "windows" {
+		native += ".exe"
+	}
+	if err := os.MkdirAll(filepath.Dir(native), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(native, nil, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if !NewLibrarian(db, dir).Available() {
+		t.Errorf("Available() false with a native claude at %s off the PATH; want the locator's search (R1248)", native)
+	}
 	t.Setenv("PATH", origPath)
 
 	if lib == nil {

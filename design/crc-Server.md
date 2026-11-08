@@ -739,7 +739,7 @@ Optionally starts the embedded ui-engine alongside.
     header. (R1165-R1167)
   All three validate path is within a source dir (R1154-R1156). Registered on
   the UI server HTTP port only (R1151-R1153).
-- StartLibrarian(): check for claude on PATH (exec.LookPath),
+- StartLibrarian(): check for a Claude Code CLI (ClaudeLocator's search),
   create the Librarian. Called during Serve(); when available, the
   server registers the Librarian's **sidecar** spectral endpoints
   (`/search/curate*` queue + `/search/expand/*` match, owned by
