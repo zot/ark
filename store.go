@@ -2563,22 +2563,42 @@ func recordPrefixOf(k []byte) string {
 // stats grouped by full prefix string.
 // CRC: crc-Store.md | R2479, R2481
 func (s *Store) RecordCounts() (map[string]RecordStats, error) {
-	counts := make(map[string]RecordStats)
+	var counts map[string]RecordStats
 	err := s.bolt.View(func(txn *bbolt.Tx) error {
-		c := arkBucket(txn).Cursor()
-		for k, v := c.First(); k != nil; k, v = c.Next() {
-			if len(k) > 0 {
-				p := recordPrefixOf(k)
-				st := counts[p]
-				st.Count++
-				st.KeyBytes += int64(len(k))
-				st.ValueBytes += int64(len(v))
-				counts[p] = st
-			}
-		}
+		counts = recordCountsInTxn(txn)
 		return nil
 	})
 	return counts, err
+}
+
+// recordCountsInTxn is RecordCounts' scan inside a caller's transaction, so
+// DB.ClearTaglessTags can count before and after its work in one write
+// transaction. CRC: crc-Store.md | R2479, R2481, R3859
+func recordCountsInTxn(txn *bbolt.Tx) map[string]RecordStats {
+	counts := make(map[string]RecordStats)
+	c := arkBucket(txn).Cursor()
+	for k, v := c.First(); k != nil; k, v = c.Next() {
+		if len(k) > 0 {
+			p := recordPrefixOf(k)
+			st := counts[p]
+			st.Count++
+			st.KeyBytes += int64(len(k))
+			st.ValueBytes += int64(len(v))
+			counts[p] = st
+		}
+	}
+	return counts
+}
+
+// hcSweepCounter names the I counter holding the hot-correlation sweep's
+// bookmark, the highest S serial it has absorbed.
+const hcSweepCounter = "hcsweep"
+
+// resetHCSweepInTxn writes the hot-correlation sweep's bookmark as zero
+// inside a caller's write transaction, so the next sweep recomputes HC from
+// scratch. CRC: crc-Store.md | R3857
+func resetHCSweepInTxn(txn *bbolt.Tx) error {
+	return bPut(txn, makeIKey(hcSweepCounter), []byte("0"))
 }
 
 // --- Tag Value ID allocation ---

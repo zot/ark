@@ -37,18 +37,23 @@ interfaces; microfts2 type-asserts for them at index and retrieval time.
 
 ## Interface matrix
 
-| Chunker         | reg. name    | Chunks | AppendChunks | GetChunk | FileChunks | IsWritable | Version | owner spec                         |
-|-----------------|--------------|:------:|:------------:|:--------:|:----------:|:----------:|:-------:|------------------------------------|
-| MarkdownChunker | `markdown`   | ✓      | ✓            | ✓        | ✓          | true       | 0       | chunker-strategies.md, indexing.md |
-| LineChunker     | (full line)  | ✓      | ✓            | ✓        | ✓          | true       | 0       | chunker-strategies.md              |
-| bracketChunker  | `bracket-*`  | ✓      | ✓            | ✓        | ✓          | true       | 0       | chunker-strategies.md              |
-| indentChunker   | `indent-*`   | ✓      | ✓            | ✓        | ✓          | true       | 0       | chunker-strategies.md              |
-| FuncChunker     | `lines`      | ✓      | ✗            | ✗        | ✗          | (def true) | 0       | chunker-strategies.md              |
-| JSONLChunker    | `chat-jsonl` | ✓      | ✓            | ✗        | ✗          | (def true) | 2       | chat-transcript.md                 |
-| PDFChunker      | `pdf`        | ✓      | ✗            | ✓        | ✓          | **false**  | 0       | pdf-chunker.md                     |
-| bibleChunker    | `bible`      | ✓      | ✗            | ✗        | ✗          | **false**  | 0       | bible-chunker.md                   |
+| Chunker         | reg. name    | Chunks | AppendChunks | GetChunk | FileChunks | IsWritable | Version | Tags       | owner spec                         |
+|-----------------|--------------|:------:|:------------:|:--------:|:----------:|:----------:|:-------:|------------|------------------------------------|
+| MarkdownChunker | `markdown`   | ✓      | ✓            | ✓        | ✓          | true       | 0       | yes        | chunker-strategies.md, indexing.md |
+| LineChunker     | (full line)  | ✓      | ✓            | ✓        | ✓          | true       | 0       | yes        | chunker-strategies.md              |
+| bracketChunker  | `bracket-*`  | ✓      | ✓            | ✓        | ✓          | true       | 0       | yes        | chunker-strategies.md              |
+| indentChunker   | `indent-*`   | ✓      | ✓            | ✓        | ✓          | true       | 0       | yes        | chunker-strategies.md              |
+| FuncChunker     | `lines`      | ✓      | ✗            | ✗        | ✗          | (def true) | 0       | yes        | chunker-strategies.md              |
+| JSONLChunker    | `chat-jsonl` | ✓      | ✓            | ✗        | ✗          | (def true) | 2       | **none**   | chat-transcript.md                 |
+| PDFChunker      | `pdf`        | ✓      | ✗            | ✓        | ✓          | **false**  | 0       | chunk text | pdf-chunker.md                     |
+| bibleChunker    | `bible`      | ✓      | ✗            | ✗        | ✗          | **false**  | 0       | yes        | bible-chunker.md                   |
 
 Notes:
+- **Tags** says where a chunker's files yield tags. `yes`: chunk text and the
+  raw file both (the file-level pass). `chunk text`: the extracted text only;
+  the raw bytes are skipped. `none`: the chunker declares that its content yields
+  no tags, so every `@name:` in it is a mention (tag-embeddings.md, heuristic 5).
+  This is ark's own capability, not one of microfts2's interfaces.
 - **Version** 0 means the chunker does not implement `VersionedChunker`. Only
   `chat-jsonl` declares one, at 2 since its voice tags (indexing.md).
 - The four microfts2 *text* chunkers (Markdown, Line, bracket, indent) are

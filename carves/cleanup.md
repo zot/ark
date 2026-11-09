@@ -10,7 +10,8 @@ the system look larger and less settled than it is.
 This carve collects those leftovers so they can be retired deliberately, rather
 than rediscovered one at a time by someone who takes them for live features. It
 is expected to grow: an item lands here when a supersession is decided but the
-removal is not done.
+removal is not done. It also holds danglers, small defects found along the way
+that belong to no other carve, so they are not lost before someone takes them up.
 
 ## Status
 
@@ -27,10 +28,23 @@ removal is not done.
 - [ ] **Item 4 — a hunt's clue can never plant a tag.** **OPEN (not queued.)**
       `/mini-spec`. ark writes the clue into the task doc as a mention, so a
       bare `@name:` in it makes no records. See Item 4.
-- [ ] **Item 5 — chat transcripts yield no tags.** **OPEN (not queued.)**
+- [x] ~~**Item 5 — chat transcripts yield no tags.**~~ **LANDED (2026-11-09 — `#223`.)**
       `/mini-spec`. Every tag in a chat is a mention, `@ext` included; a chunker
       can declare that its content yields no tags; a migration clears the
       records old chats already made. See Item 5.
+- [ ] **Item 6 — crash output reaches ark.log.** **OPEN (#224.)**
+      `/mini-spec`. A runtime fatal error goes to stderr only (gap O258). See
+      Item 6.
+- [ ] **Item 7 — the 2026-11-09 heap-corruption crash.** **OPEN (not
+      queued.)** Cause unknown; what is ruled out is in gap O259. See Item 7.
+- [ ] **Item 8 — the config swap races the watcher.** **OPEN (not queued.)**
+      `/mini-spec`. Gap O260. See Item 8.
+- [ ] **Item 9 — DB.Close races the embedding pass.** **OPEN (not queued.)**
+      `/mini-spec`. Gap O261. See Item 9.
+- [ ] **Item 10 — display-time tag extraction ignores tagless chunkers.**
+      **OPEN (not queued.)** `/mini-spec`. Gap O262, with O110. See Item 10.
+- [ ] **Item 11 — tmp:// documents extract tags with no strategy.** **OPEN
+      (not queued.)** `/mini-spec`. Gap O263. See Item 11.
 
 Not a defect, recorded so nobody repairs it: ark's vendored `mini-spec` and
 `minimap` skills are deliberate copies. See [below](#vendored).
@@ -229,7 +243,98 @@ definitions. pdf is not a second instance: its extracted chunk text carries
 real tags and only its raw bytes are skipped, at the file-level pass alone,
 which stays as it is.
 
-DECIDED (Bill, 2026-11-08): **a one-time index migration** re-derives tag
-records for every `chat-jsonl` file at the next start, so the records old chats
-already made (the phantoms above among them) disappear without a full rebuild.
-Chats are append-only, so without it the rule would reach only new text.
+DECIDED (Bill, 2026-11-08): **a one-time migration** clears the tag records old
+chats already made (the phantoms above among them) without a full rebuild.
+Chats are append-only, so without it the rule would reach only new text. Of the
+two ways to do it, a chunker-version bump (re-chunk every chat) was rejected
+because it would re-embed every chat chunk; the choice was a tag-only clear that
+leaves chunks and embeddings alone. It is a public operation
+(tag-embeddings.md, heuristic 5; R3855 to R3859) driven once, offline, by a
+private program. Ran 2026-11-09 on Bill's index: 3,012 chat files and 112,292
+chunks; it removed 1,439 `F` records, 526 `V` and 112 `T`, and found no `D`,
+`ED`, `X`, `RC` or `RJ` to remove. Chats never made tag definitions (the
+file-level pass needs `@tag:` at line start, and a raw JSONL line starts with
+`{`), and only a mirror tree may author `@ext`. A second run found nothing.
+
+Left over, filed as Item 10: search-result tag summaries and the curation
+workshop extract tags from chunk text at display time without asking the
+chunker, so a chat chunk there still shows its mentions as tags.
+
+<a id="6"></a>
+## Item 6
+
+Gap O258. Found 2026-11-09: the server died of a Go runtime fatal error, and
+the trace reached only Bill's shell redirect, not `~/.ark/logs/ark.log`. The
+runtime writes a fatal error (heap corruption, concurrent map writes, a crash
+in a goroutine with no recover) straight to file descriptor 2, past the `log`
+package, so a server started without a redirect dies with no record of why.
+`debug.SetCrashOutput` (Go 1.23+) on the log file at server start copies that
+output there too. Queued as #224, before Item 7, since every later crash needs
+it to be diagnosable.
+
+<a id="7"></a>
+## Item 7
+
+Gap O259. On 2026-11-09, about four seconds after a start, the server died with
+`fatal error: found pointer to free object`: the garbage collector met a
+pointer into memory it had already freed. Running at that moment: the
+embedding model loading through yzma (llama.cpp over purego and libffi) and two
+parallel file scans, one parsing a PDF. Bill had not seen it before. It came on
+the first binary carrying #223, but #223's code was in no running goroutine and
+its migration ran in a separate process that had exited.
+
+Ruled out the same day, each by measurement: llama.cpp build 9592's model and
+context parameter structs are exactly the sizes yzma v1.16.1 mirrors (72 and
+160 bytes), so the C side does not write past them; purego keeps an `ffi.Call`'s
+arguments alive for the call; and a `-race` build, which also turns on
+`checkptr`, ran three start/stop cycles that loaded the model and embedded
+chunks with no `checkptr` report and no crash. The races it did find (Items 8
+and 9, and one in ui-engine's Lua tracker, which is ui-engine's to fix) are all
+single-pointer and cannot tear a value.
+
+Next: run the production binary under `GODEBUG=clobberfree=1`, which overwrites
+freed objects so a later use fails at the code that touches them rather than in
+the sweeper. Item 6 first, so the trace lands in the log.
+
+<a id="8"></a>
+## Item 8
+
+Gap O260. `installConfig` replaces `db.config` on the reconcile path while the
+watcher's `IsIndexable` reads `db.config.Sources` off the actor. The race
+detector reported it on every start, 2026-11-09. One pointer, so nothing tears,
+but the read is unsynchronised. Repair it through the actor discipline
+(`specs/architecture.md`), not with a mutex.
+
+<a id="9"></a>
+## Item 9
+
+Gap O261. On shutdown `DB.Close` closes the index while background work still
+reads it: the race detector caught the embedding pass reaching microfts2's
+`CheckFile` (through the chunk cache and the PDF chunker) after the close had
+begun, 2026-11-09. Close should stop or wait for the embedding pass and file
+scans before it closes the store.
+
+<a id="10"></a>
+## Item 10
+
+Gaps O262 and O110. Found 2026-11-09, in #223's gaps pass: indexing honors a
+tagless chunker (Item 5), but two display paths extract tags from chunk text on
+their own. `ExtractResultTags` builds the tag summaries for search results
+(every `--tags` output and the server's tag JSON), and Lua's
+`mcp.extractTagValues` serves the curation workshop. Neither asks the chunk's
+chunker, so a chat chunk in a result still shows its mentions as tags, though
+the index holds no record of them. `ExtractResultTags` also reads every chunk
+as markdown (O110). Both want the same thing, the chunk's own strategy: a
+result's `Strategy` field names the scoring strategy, not the chunker, so the
+repair looks up the file's chunker and asks it.
+
+<a id="11"></a>
+## Item 11
+
+Gap O263. Found 2026-11-09 while wiring #223's tagless flag into the tmp://
+paths: `AddTmpFile`, `UpdateTmpFile` and `AppendTmpFile` in `db.go` build their
+chunk accumulator with no strategy, so a tmp:// document's tags are read
+without the markdown-only mention rules (fences, indentation) even when it is
+chunked as markdown. It predates #223. The repair is to pass the strategy those
+functions already receive.
+

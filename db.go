@@ -1405,7 +1405,7 @@ func (db *DB) FTS() *microfts2.DB {
 // path → every present tag fires, R2285).
 // CRC: crc-DB.md | Seq: seq-tmp-tag-overlay.md | Seq: seq-ext-routing.md | Seq: seq-tmp-subscription.md | R663, R665, R666, R667, R668, R1948, R2012, R2016, R2281, R2285
 func (db *DB) AddTmpFile(path, strategy string, content []byte) (uint64, error) {
-	acc := &chunkAccumulator{}
+	acc := &chunkAccumulator{tagless: db.strategyTagless(strategy)} // R3850
 	fid, err := db.fts.AddTmpFile(path, strategy, content, microfts2.WithIndexedChunkCallback(acc.indexedCallback))
 	if err != nil {
 		return 0, err
@@ -1439,7 +1439,7 @@ func (db *DB) AddTmpFile(path, strategy string, content []byte) (uint64, error) 
 // (tag, value) pairs that changed since the prior write (R2284).
 // CRC: crc-DB.md | Seq: seq-tmp-tag-overlay.md | Seq: seq-ext-routing.md | Seq: seq-tmp-subscription.md | R666, R1948, R2012, R2016, R2023, R2281, R2284
 func (db *DB) UpdateTmpFile(path, strategy string, content []byte) error {
-	acc := &chunkAccumulator{}
+	acc := &chunkAccumulator{tagless: db.strategyTagless(strategy)} // R3850
 	if err := db.fts.UpdateTmpFile(path, strategy, content, microfts2.WithIndexedChunkCallback(acc.indexedCallback)); err != nil {
 		return err
 	}
@@ -1477,7 +1477,7 @@ func (db *DB) UpdateTmpFile(path, strategy string, content []byte) error {
 // from prior content stay quiet (R2286).
 // CRC: crc-DB.md | Seq: seq-tmp-tag-overlay.md | Seq: seq-ext-routing.md | Seq: seq-tmp-subscription.md | R1948, R2012, R2016, R2281, R2286
 func (db *DB) AppendTmpFile(path, strategy string, content []byte) (uint64, error) {
-	acc := &chunkAccumulator{}
+	acc := &chunkAccumulator{tagless: db.strategyTagless(strategy)} // R3850
 	fid, err := db.fts.AppendTmpFile(path, strategy, content, microfts2.WithIndexedChunkCallback(acc.indexedCallback))
 	if err != nil {
 		return 0, err
@@ -6158,6 +6158,28 @@ var _ microfts2.VersionedChunker = JSONLChunker{}
 
 // ChunkerVersion implements microfts2.VersionedChunker. R3609
 func (JSONLChunker) ChunkerVersion() uint32 { return chatChunkerVersion }
+
+// Tagless declares that a chat transcript's content yields no tags: every
+// `@name:` in a chat is a mention, the @ext family and tag definitions
+// included. A chat is conversation about the corpus and repeats whatever
+// passed through the session, so its tag lines are never real.
+// CRC: crc-DB.md | R3853
+func (JSONLChunker) Tagless() {}
+
+var _ taglessChunker = JSONLChunker{}
+
+// taglessChunker is implemented by a chunker whose content yields no tags.
+// It is ark's interface, not microfts2's: microfts2 indexes text and knows
+// nothing of tags. CRC: crc-DB.md | R3850
+type taglessChunker interface{ Tagless() }
+
+// strategyTagless reports whether the chunker registered under strategy
+// declares its content tagless. chunkerByName is written only while the DB
+// opens, so this read needs no actor. CRC: crc-DB.md | R3850
+func (db *DB) strategyTagless(strategy string) bool {
+	_, ok := db.chunkerByName[strategy].(taglessChunker)
+	return ok
+}
 
 // Chunks delegates to JSONLChunkFunc.
 func (JSONLChunker) Chunks(path string, content []byte, yield func(microfts2.Chunk) bool) error {

@@ -39,7 +39,17 @@ var tagRegex = regexp.MustCompile(`@([a-zA-Z][\w.-]*):`)
 // CRC: crc-Indexer.md | R1890, R1892
 type chunkAccumulator struct {
 	strategy  string // chunker strategy, for tag re-extraction (R2913)
+	tagless   bool   // the strategy's chunker yields no tags (R3850)
 	chunkTags []ChunkTagValues
+}
+
+// newChunkAccumulator is the one way the indexing paths build an
+// accumulator, so none can forget the tagless check. The check keys on the
+// strategy of the file being indexed, the source of any @ext routing, never
+// on a target: an @ext in an ordinary file still routes onto a chat chunk.
+// CRC: crc-Indexer.md | R3850, R3852, R3854
+func (idx *Indexer) newChunkAccumulator(strategy string) chunkAccumulator {
+	return chunkAccumulator{strategy: strategy, tagless: idx.db != nil && idx.db.strategyTagless(strategy)}
 }
 
 // indexedCallback fires only for newly-inserted chunkids. microfts2 indexes
@@ -58,11 +68,15 @@ type chunkAccumulator struct {
 // callback shape work for both persistent and tmp:// indexing without
 // branching. (R1949)
 // CRC: crc-Indexer.md | R1891, R1904, R1949, R2913, R121
+//
+// A tagless accumulator records each chunk with no values, before
+// ExtractTagValues and its mention heuristics ever run (R3850, R3852).
 func (a *chunkAccumulator) indexedCallback(ic microfts2.IndexedChunk) {
-	a.chunkTags = append(a.chunkTags, ChunkTagValues{
-		ChunkID: ic.CRecord.ChunkID,
-		Values:  ExtractTagValues(ic.Chunk.Content, a.strategy),
-	})
+	ctv := ChunkTagValues{ChunkID: ic.CRecord.ChunkID}
+	if !a.tagless {
+		ctv.Values = ExtractTagValues(ic.Chunk.Content, a.strategy)
+	}
+	a.chunkTags = append(a.chunkTags, ctv)
 }
 
 // fileLevelTags extracts file-level tag-value instances and tag
@@ -82,9 +96,9 @@ func (a *chunkAccumulator) indexedCallback(ic microfts2.IndexedChunk) {
 // line keeps both. The derivation is content-gated, which is what makes the
 // append path contribute nothing without either path knowing about the other
 // (R3275) — see seq-patterns-derive.md.
-// CRC: crc-Indexer.md | Seq: seq-patterns-derive.md#1.1 | R757, R2913, R3274, R3275
+// CRC: crc-Indexer.md | Seq: seq-patterns-derive.md#1.1 | R757, R2913, R3274, R3275, R3851
 func (idx *Indexer) fileLevelTags(path string, content []byte, strategy string) ([]TagValue, map[string]string) {
-	if strategy == "pdf" {
+	if strategy == "pdf" || (idx.db != nil && idx.db.strategyTagless(strategy)) { // R3851
 		return nil, nil
 	}
 	vals, defs := ExtractTagValues(content, strategy), ExtractTagDefs(content)
@@ -247,7 +261,7 @@ func (idx *Indexer) DrainSchedule() []scheduleItem {
 // fresh (R36).
 // CRC: crc-Indexer.md | R36, R37, R38, R1113, R1123, R1891, R2913
 func (idx *Indexer) AddFile(path, strategy string) (uint64, error) {
-	acc := chunkAccumulator{strategy: strategy}
+	acc := idx.newChunkAccumulator(strategy)
 	// CRC: crc-Indexer.md | R209 — an unregistered strategy name is rejected
 	// here by microfts2, surfacing as a scan-time error.
 	fileid, content, err := idx.fts.AddFileWithContent(path, strategy,
@@ -405,6 +419,20 @@ func (idx *Indexer) cleanupOrphans(txn *bbolt.Tx, tt *TvidTxn, orphanedChunkIDs 
 // reindex/remove cleanup (cleanupOrphans) and the per-fire WithRemovedChunkCallback
 // on the prepared-store path. (R1899, R2008, R2009, R2022, R2024, R3064)
 func (idx *Indexer) cleanupOrphanChunk(txn *bbolt.Tx, tt *TvidTxn, chunkID uint64) error {
+	if err := idx.store.DeleteChunkEmbeddingInTxn(txn, chunkID); err != nil {
+		return err
+	}
+	return idx.clearChunkTagsInTxn(txn, tt, chunkID)
+}
+
+// clearChunkTagsInTxn is the tag half of cleanupOrphanChunk: it removes one
+// chunk's F/V/T contributions and strikes its @ext-family derived records,
+// leaving the chunk and its embedding alone. The family tvids must be read
+// before RemoveTagValuesInTxn wipes F[chunk][ext*], and CleanupSource must
+// run before the surrounding TvidTxn commits. DB.ClearTaglessTags calls it
+// on its own, since the chunks it clears stay.
+// CRC: crc-Indexer.md | R1899, R2008, R2009, R3064, R3855
+func (idx *Indexer) clearChunkTagsInTxn(txn *bbolt.Tx, tt *TvidTxn, chunkID uint64) error {
 	var extTvids []uint64
 	if idx.extmap != nil {
 		ts, err := idx.store.ReadExtFamilyTvidsForChunk(txn, chunkID)
@@ -412,9 +440,6 @@ func (idx *Indexer) cleanupOrphanChunk(txn *bbolt.Tx, tt *TvidTxn, chunkID uint6
 			return err
 		}
 		extTvids = ts
-	}
-	if err := idx.store.DeleteChunkEmbeddingInTxn(txn, chunkID); err != nil {
-		return err
 	}
 	if err := idx.store.RemoveTagValuesInTxn(txn, tt, chunkID); err != nil {
 		return err
@@ -1027,7 +1052,7 @@ func (idx *Indexer) executeRefresh(prep *refreshPrep) error {
 		return nil
 	}
 	if prep.isAppend {
-		acc := chunkAccumulator{strategy: prep.strategy}
+		acc := idx.newChunkAccumulator(prep.strategy)
 		err := idx.fts.AppendChunks(prep.oldID, prep.newBytes, prep.strategy,
 			microfts2.WithBaseLine(prep.baseLine),
 			microfts2.WithContentHash(prep.fullHash),
@@ -1107,7 +1132,7 @@ func (idx *Indexer) executeFullRefresh(prep *refreshPrep) error {
 	// R3266: say REINDEXED in the same vocabulary the append and unchanged
 	// branches use, so one grep separates the three outcomes.
 	Logv(1, "index: %s REINDEXED in full (fileID=%d)", prep.path, prep.oldID)
-	acc := chunkAccumulator{strategy: prep.strategy}
+	acc := idx.newChunkAccumulator(prep.strategy)
 	var fileid uint64
 	if err := idx.store.WithTvidTxn(func(tt *TvidTxn) error {
 		var err error
@@ -1398,7 +1423,7 @@ func (idx *Indexer) storeScan(prep *scanPrep) error {
 		Logv(1, "index: %s UNCHANGED (skipped — same length and hash)", prep.path)
 		return nil
 	}
-	acc := chunkAccumulator{strategy: prep.strategy}
+	acc := idx.newChunkAccumulator(prep.strategy)
 	if prep.oldID == 0 {
 		fileid, err := idx.fts.StorePrepared(prep.prepared,
 			microfts2.WithIndexedChunkCallback(acc.indexedCallback))
@@ -1444,7 +1469,7 @@ func (idx *Indexer) storeScan(prep *scanPrep) error {
 // full reindex on the slot. R3426, R3427
 // CRC: crc-FileScanActor.md | Seq: seq-file-scan-actor.md#1.9.4 | R3426, R3427
 func (idx *Indexer) storeAppendScan(prep *scanPrep) error {
-	acc := chunkAccumulator{strategy: prep.strategy}
+	acc := idx.newChunkAccumulator(prep.strategy)
 	var cleanupErr error
 	if err := idx.store.WithTvidTxn(func(tt *TvidTxn) error {
 		return idx.fts.AppendPrepared(prep.oldID, prep.appendPrep,
@@ -1571,7 +1596,7 @@ func (idx *Indexer) AppendFile(path string, fileid uint64, strategy string) erro
 	// indexed callback (newly-inserted chunks only, re-extracted from each
 	// chunk's original content); file-level tags + defs are re-extracted
 	// from the appended bytes.
-	acc := chunkAccumulator{strategy: strategy}
+	acc := idx.newChunkAccumulator(strategy)
 	err = idx.fts.AppendChunks(fileid, newBytes, strategy,
 		microfts2.WithBaseLine(baseLine),
 		microfts2.WithContentHash(fmt.Sprintf("%x", fullHash)),

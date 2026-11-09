@@ -186,12 +186,40 @@ odd = inside fence.
 Lines starting with 4+ spaces or a tab (in markdown context)
 are code blocks. Tags on these lines are mentions.
 
+### 5. A chunker whose content yields no tags (all paths)
+
+Some formats are conversation *about* the corpus rather than part of
+it. Their chunker declares that its content yields no tags, and then
+every `@name:` in that content is a mention, with no exception: the
+`@ext` family and tag definitions included. Both places ark reads tags
+honor it, the per-chunk extraction over each chunk's text and the
+file-level pass over the raw file. Today one chunker declares it,
+`chat-jsonl` ([indexing.md](indexing.md), "Tags in chat transcripts").
+A tag meant for a chat's chunk lives in an ordinary file, as an `@ext`
+routing that points into the chat.
+
+An index built before a chunker declared itself tagless still holds tag
+records from that chunker's files, and nothing rewrites them on its own:
+the files have not changed, so they are not re-indexed. ark can clear
+them. One operation removes every tag record derived from a file indexed
+under a tagless chunker (its chunks' tag values and their share of the
+value index and tag totals, the `@ext`-family records sourced from its
+chunks, and the file's tag definitions with their embeddings), and resets
+the hot-correlation sweep so the next sweep recomputes from scratch. It
+leaves the files' chunks and chunk embeddings alone, and every other
+file's tags. An embedding for a tag value it removes stays behind, as it
+does today for every removed value. It works in one write transaction and
+reads back before committing, refusing if any of those records remain; a
+dry run does the same work, reports what it would remove per record
+class, and rolls back.
+
 ### Interaction with strategies
 
-Heuristics 1 and 2 apply to all indexing strategies (markdown,
-lines, chat-jsonl, bracket, indent). Heuristics 3 and 4 apply
-only to the markdown strategy — indentation and fences have no
-special meaning in code files or chat logs.
+Heuristic 5 comes first: a tagless chunker's content yields nothing,
+whatever the other four would say. For every other strategy,
+heuristics 1 and 2 apply (markdown, lines, bracket, indent), and
+heuristics 3 and 4 apply only to the markdown strategy, since
+indentation and fences have no special meaning in code files.
 
 ## Build
 

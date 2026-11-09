@@ -90,6 +90,19 @@ reads stale and the ordinary refresh re-chunks it (see Refresh). It is at
 the voice tags above the same day. Files chunked before the stamp existed read
 as version 0.
 
+**Tags in chat transcripts.** No tag in a chat transcript is real. The chunker
+declares that its content yields no tags ([tag-embeddings.md](tag-embeddings.md),
+"Use vs Mention Filtering", heuristic 5), so every `@name:` in a chat is a
+mention, `@ext` and its family included, and so is every tag definition. A chat
+is conversation about the corpus, and a transcript repeats whatever text passed
+through the session: measured 2026-11-08, the ark skill's three example tags had
+been copied into about 190 transcripts each, and were the most common values of
+`@decision:`, `@pattern:` and `@connection:` in the whole index. To tag a chat's
+chunk, write an `@ext` routing in an ordinary file that points into the chat.
+An index built before this rule (2026-11-08) still carries chat tag
+records until they are cleared (tag-embeddings.md, heuristic 5, describes
+the operation).
+
 ### Paragraph-based markdown chunker
 
 `markdown` — a func strategy in microfts2 that splits markdown files

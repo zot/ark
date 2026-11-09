@@ -2279,7 +2279,7 @@ Bigrams removed from microfts2 (2026-03-22). Typo tolerance now via SearchFuzzy.
 - **R1322:** Heuristic 3 (markdown strategy only): tags inside fenced code blocks (``` or ~~~) are mentions. Track fence state across lines within the chunk.
 - **R1323:** Heuristic 4 (markdown strategy only): lines starting with 4+ spaces or a tab are indented code blocks; tags on these lines are mentions
 - **R1324:** (inferred) Heuristics are applied in order; if any matches, the tag is skipped
-- **R1325:** (inferred) Heuristics 1 and 2 apply to all indexing strategies; heuristics 3 and 4 apply only to the markdown strategy
+- **R1325:** (inferred) Heuristics 1 and 2 apply to every strategy whose chunker yields tags; heuristics 3 and 4 apply only to the markdown strategy; a tagless chunker's content yields no tags at all (R3850), whatever heuristics 1 to 4 would say
 
 ## Feature: Markdown Viewer/Editor Component
 **Source:** specs/viewer.md
@@ -5691,3 +5691,21 @@ reason.
 - **R3842:** An `N` key is `N` followed by the fileid as an ordered varint
 - **R3843:** An `S` stamp's key is `S` followed by its record's key in the record's current form (so `SEC`, `SED`, `SHC` carry ordered ids and, for `SED` and `SHC`, the `\x00`)
 - **R3844:** Every write to the `ark` bucket sets `FillPercent` to 0.9 on the bucket handle it writes through
+
+## Feature: tagless chunkers
+**Source:** specs/tag-embeddings.md
+
+- **R3850:** A chunker may declare that its content yields no tags. For a file indexed under such a chunker, per-chunk tag extraction yields no tag values: every `@name:` in a chunk's text is a mention, the `@ext` family (`@ext`, `@ext-candidate`, `@ext-judgment`) included.
+- **R3851:** For a file indexed under a tagless chunker, the file-level pass over the raw file yields no tag values and no tag definitions.
+- **R3852:** The tagless declaration is checked before the mention heuristics 1 to 4 (R1320-R1323) and overrides them.
+- **R3855:** An operation removes every tag record derived from a file indexed under a tagless chunker: the `F` records of its chunks and those chunks' contributions to `V` and `T` (a `V` record left with no chunks is deleted), the `@ext`-family records (`X`, `RC`, `RJ`) whose source is one of its chunks, and the file's `D` and `ED` records.
+- **R3856:** The operation leaves those files' chunks, their `EC` embeddings and file centroids, and every tag record of a file not indexed under a tagless chunker, unchanged; an `EV` embedding whose value it removes is left in place.
+- **R3857:** The operation resets the hot-correlation sweep mark (`hcsweep`) to zero, so the next sweep recomputes `HC` from scratch.
+- **R3858:** The operation runs in one write transaction and, before committing, reads back and refuses if any `F` record still names a chunk of a tagless file or any `D` record a tagless file; any failure aborts the transaction.
+- **R3859:** A dry run performs the same work inside a transaction it rolls back, and reports what it would remove per record class.
+
+## Feature: chat transcripts carry no tags
+**Source:** specs/indexing.md
+
+- **R3853:** The `chat-jsonl` chunker declares that its content yields no tags (R3850), so a chat transcript makes no `F`, `V`, `T`, `D`, `ED`, `X`, `RC` or `RJ` record of its own.
+- **R3854:** An `@ext` routing written in a file that is not chat-chunked, whose target is a chunk of a chat transcript, is unaffected: it routes its tags onto that chunk as before.

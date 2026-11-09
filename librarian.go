@@ -1591,7 +1591,7 @@ func (l *Librarian) SweepHotCorrelations() (*HCSweepResult, error) {
 
 	progress := newSweepProgress(l.db)
 
-	bookmark, err := l.db.store.IGetCounter("hcsweep")
+	bookmark, err := l.db.store.IGetCounter(hcSweepCounter)
 	if err != nil {
 		return nil, fmt.Errorf("read hcsweep bookmark: %w", err)
 	}
@@ -1768,7 +1768,7 @@ func (l *Librarian) SweepHotCorrelations() (*HCSweepResult, error) {
 	}
 
 	// Phase 5: bookmark.
-	if err := l.db.store.ISetCounter("hcsweep", maxSeen); err != nil {
+	if err := l.db.store.ISetCounter(hcSweepCounter, maxSeen); err != nil {
 		progress.fail(err)
 		return nil, fmt.Errorf("write hcsweep bookmark: %w", err)
 	}
