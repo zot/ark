@@ -128,3 +128,10 @@ long-running server needs persistent logs.
   truncate it (keep the last 1MB). No rotation, no external
   dependencies.
 - Log format is Go's default: date time message
+- A Go runtime fatal error (heap corruption, concurrent map writes,
+  an unrecovered panic) is written by the runtime straight to
+  stderr, bypassing the logger. The server also copies that crash
+  output into `ark.log` (`debug.SetCrashOutput`), so a server
+  started without a stderr redirect still leaves the reason it
+  died. A kill from outside (SIGKILL, an OOM killer) produces no
+  crash output and is out of reach of this.

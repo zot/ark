@@ -232,6 +232,12 @@ func setupLogging(dbPath string) {
 		return
 	}
 	log.SetOutput(io.MultiWriter(os.Stderr, f))
+	// R3860: the runtime writes a fatal error or unrecovered panic straight
+	// to fd 2, bypassing the logger, so copy it into ark.log as well. The
+	// runtime dups the descriptor, and stderr still gets its copy.
+	if err := debug.SetCrashOutput(f, debug.CrashOptions{}); err != nil {
+		log.Printf("warning: crash output will reach stderr only: %v", err)
+	}
 }
 
 // Serve starts the ark server: binds socket, opens DB, reconciles, serves.

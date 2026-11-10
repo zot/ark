@@ -398,6 +398,7 @@
 - **R212:** Uses `io.MultiWriter` for both stderr and the log file
 - **R213:** On startup, if the log file exceeds 10MB, truncate to last 1MB
 - **R214:** CLI commands that cold-start do not log to file — server only
+- **R3860:** The server copies Go runtime crash output (fatal errors, unrecovered panics) into `ark.log` as well as stderr, via `debug.SetCrashOutput` on the log file at startup
 
 ## Feature: Search Filtering
 **Source:** specs/search-filtering.md

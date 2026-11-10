@@ -32,7 +32,7 @@ that belong to no other carve, so they are not lost before someone takes them up
       `/mini-spec`. Every tag in a chat is a mention, `@ext` included; a chunker
       can declare that its content yields no tags; a migration clears the
       records old chats already made. See Item 5.
-- [ ] **Item 6 — crash output reaches ark.log.** **OPEN (#224.)**
+- [x] ~~**Item 6 — crash output reaches ark.log.**~~ **LANDED (2026-11-10 — `#224`.)**
       `/mini-spec`. A runtime fatal error goes to stderr only (gap O258). See
       Item 6.
 - [ ] **Item 7 — the 2026-11-09 heap-corruption crash.** **OPEN (not
