@@ -191,9 +191,15 @@ are code blocks. Tags on these lines are mentions.
 Some formats are conversation *about* the corpus rather than part of
 it. Their chunker declares that its content yields no tags, and then
 every `@name:` in that content is a mention, with no exception: the
-`@ext` family and tag definitions included. Both places ark reads tags
-honor it, the per-chunk extraction over each chunk's text and the
-file-level pass over the raw file. Today one chunker declares it,
+`@ext` family and tag definitions included. Every place ark reads tags
+honors it, and reads a chunk by its own chunker's rules: the per-chunk
+extraction over each chunk's text and the file-level pass over the raw
+file at indexing, and at display the tag summaries of search results
+(`ark search --tags` and the server's tag JSON), which read each result
+with its file's chunker rather than as markdown. The Lua
+`mcp.extractTagValues(text, strategy)` honors the declaration of the
+strategy it is given, and `mcp.chunkInfo` reports a chunk's strategy so
+a caller holding a chunk can pass the right one. Today one chunker declares it,
 `chat-jsonl` ([indexing.md](indexing.md), "Tags in chat transcripts").
 A tag meant for a chat's chunk lives in an ordinary file, as an `@ext`
 routing that points into the chat.

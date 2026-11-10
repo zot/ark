@@ -129,3 +129,56 @@ func TestAddTmpFileExtractsTags(t *testing.T) {
 		t.Error("TmpTagStore should be empty after RemoveTmpFile")
 	}
 }
+
+// TestTmpFileMentionRulesFollowStrategy pins O263: every tmp:// write path
+// extracts tags with the document's strategy, so markdown's mention rules
+// apply and a fenced @x: is not a tag. Any chunker may stand in under the
+// name "markdown"; ExtractTagValues reads only the name.
+// CRC: crc-DB.md | Test: test-TmpStrategy.md | R2913
+func TestTmpFileMentionRulesFollowStrategy(t *testing.T) {
+	dir := t.TempDir()
+	fts, err := microfts2.Create(IndexPath(dir), microfts2.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer fts.Close()
+	whole := func(_ string, content []byte, yield func(microfts2.Chunk) bool) error {
+		yield(microfts2.Chunk{Range: []byte("1-1"), Locator: microfts2.EncodeByteRangeLocator(0, len(content)), Content: content})
+		return nil
+	}
+	if err := fts.AddChunker("markdown", microfts2.FuncChunker{Fn: whole}); err != nil {
+		t.Fatal(err)
+	}
+	store := testStore(t)
+	tmp := NewTmpTagStore(store.TvidMap())
+	store.SetTmpTagStore(tmp)
+	db := &DB{fts: fts, store: store, tmpPaths: map[string]uint64{}}
+	db.svc = newChanSvc(chanSvcSlots)
+	db.svc.start()
+	defer db.svc.stop()
+
+	content := []byte("```\n@fenced: no\n```\n@real: yes\n")
+	check := func(how string, fid uint64) {
+		t.Helper()
+		got := tmp.FileTagValues(fid, []string{"fenced", "real"})
+		if got["real"] != "yes" || got["fenced"] != "" {
+			t.Errorf("%s: want only real=yes, got %v", how, got)
+		}
+	}
+	fid, err := Sync(db, func(d *DB) (uint64, error) { return d.AddTmpFile("tmp://add", "markdown", content) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	check("AddTmpFile", fid)
+	if err := SyncVoid(db, func(d *DB) error {
+		return d.UpdateTmpFile("tmp://add", "markdown", append([]byte("x\n"), content...))
+	}); err != nil {
+		t.Fatal(err)
+	}
+	check("UpdateTmpFile", fid)
+	fid, err = Sync(db, func(d *DB) (uint64, error) { return d.AppendTmpFile("tmp://append", "markdown", content) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	check("AppendTmpFile", fid)
+}

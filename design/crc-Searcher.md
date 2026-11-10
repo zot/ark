@@ -1,5 +1,5 @@
 # Searcher
-**Requirements:** R46-60, R108-116, R183-186, R188-190, R192, R193, R215-228, R372-375, R403-409, R512-516, R572, R574-578, R585-589, R593-604, R652, R653, R672, R673, R683, R684, R697-700, R738, R744-747, R750, R939, R940, R950, R1094-1097, R1139-1141, R1230, R1395-1401, R1470, R1471, R1703-1708, R1783-1785, R1787, R1867-1872, R1915-1918, R1921, R1922, R1932-1935, R1939, R2128, R2433, R2434, R2453-2456, R2951, R2959, R3163, R3192, R3193, R3195, R3197, R3359, R3362, R3377, R3400-3402, R3571, R3573, R3584, R3587, R3590, R3620, R3641, R3788, R3789, R3791, R3792, R3799, R3800
+**Requirements:** R46-60, R108-116, R183-186, R188-190, R192, R193, R215-228, R372-375, R403-409, R512-516, R572, R574-578, R585-589, R593-604, R652, R653, R672, R673, R683, R684, R697-700, R738, R744-747, R750, R939, R940, R950, R1094-1097, R1139-1141, R1230, R1395-1401, R1470, R1471, R1703-1708, R1783-1785, R1787, R1867-1872, R1915-1918, R1921, R1922, R1932-1935, R1939, R2128, R2433, R2434, R2453-2456, R2951, R2959, R3163, R3192, R3193, R3195, R3197, R3359, R3362, R3377, R3400-3402, R3571, R3573, R3584, R3587, R3590, R3620, R3641, R3788, R3789, R3791, R3792, R3799, R3800, R3861, R3862
 
 Queries one or both engines and merges or intersects results.
 Optionally retrieves chunk text or full file content.
@@ -87,7 +87,12 @@ Optionally retrieves chunk text or full file content.
   path). Calls ChunkText per result. The chunker handles
   format-specific extraction (e.g. chat-jsonl text extraction).
   A result whose ChunkText is unavailable is dropped, not kept with empty
-  text (R3573); the PDF attrs fill skips a missing chunk (R3571).
+  text (R3573); the PDF attrs fill skips a missing chunk (R3571). Records
+  the file's chunker strategy on the result (`Chunker`, never serialized)
+  from the file record it already reads (R3861).
+- ExtractResultTags(results, tagless): tag vocabulary of a filled result set.
+  Reads each chunk with its own `Chunker` (markdown when unset) and skips a
+  chunk whose chunker is tagless, so a chat chunk shows no tags (R3862).
 - FillFiles(results): deduplicate results by fileid, read full file
   content for each unique file. Best chunk score becomes file score.
 - SearchLikeFile(path, opts): read file content, use as FTS query

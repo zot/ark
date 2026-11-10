@@ -2023,7 +2023,7 @@ func cmdSearch(args []string) {
 
 		// CRC: crc-CLI.md | R189 — -tags switches output to extracted @tag vocabulary
 		if *tags {
-			tagResults := ark.ExtractResultTags(results)
+			tagResults := ark.ExtractResultTags(results, d.StrategyTagless)
 			if *tagsJSON {
 				emitTagsJSONL(tagResults)
 			} else {

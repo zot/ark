@@ -92,7 +92,7 @@ func (db *DB) taglessTargets() (map[uint64]bool, []uint64, error) {
 			return nil, nil, fmt.Errorf("file %d: %w", fid, err)
 		}
 		dest := tagged
-		if db.strategyTagless(frec.Strategy) {
+		if db.StrategyTagless(frec.Strategy) {
 			fileIDs[fid] = true
 			dest = tagless
 		}

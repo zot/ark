@@ -29,6 +29,7 @@ local info, err = mcp.chunkInfo(chunkID)
 --     byteEnd       = 1576,
 --     writable      = true,
 --     commentSyntax = "",
+--     strategy      = "markdown",
 -- }
 ```
 
@@ -40,6 +41,9 @@ Field semantics:
 - `range` — the chunker-specific range identifier
   (`Chunk.Range`). Workshop's `absolute` locator emits this
   verbatim into the `@ext` TARGET.
+- `strategy` — the file's chunker strategy. Pass it to
+  `mcp.extractTagValues` so the chunk's tags are read by its own
+  chunker's rules ([tag-embeddings.md](tag-embeddings.md), heuristic 5).
 - `byteStart`, `byteEnd` — half-open byte range in the file.
   Passes through to `mcp.replaceRegion` when editing the chunk's
   text inline.
@@ -189,6 +193,9 @@ local values = mcp.extractTagValues(text, strategy)
 --     { name = "status", value = "draft" },
 -- }
 ```
+
+A strategy whose chunker declares that its content yields no tags
+(`chat-jsonl`) yields an empty array, whatever the text holds.
 
 Semantics:
 

@@ -2281,6 +2281,10 @@ Bigrams removed from microfts2 (2026-03-22). Typo tolerance now via SearchFuzzy.
 - **R1323:** Heuristic 4 (markdown strategy only): lines starting with 4+ spaces or a tab are indented code blocks; tags on these lines are mentions
 - **R1324:** (inferred) Heuristics are applied in order; if any matches, the tag is skipped
 - **R1325:** (inferred) Heuristics 1 and 2 apply to every strategy whose chunker yields tags; heuristics 3 and 4 apply only to the markdown strategy; a tagless chunker's content yields no tags at all (R3850), whatever heuristics 1 to 4 would say
+- **R3861:** A search result carries its file's chunker strategy, set by FillChunks from the file record it already reads; it is not part of any JSON output
+- **R3862:** The tag summaries of search results read each result's chunk with its file's chunker strategy (mention heuristics 3 and 4 only for markdown), not as markdown regardless, and yield nothing for a chunk whose chunker is tagless (heuristic 5)
+- **R3863:** Lua `mcp.extractTagValues(text, strategy)` yields no values when the given strategy's chunker is tagless
+- **R3864:** Lua `mcp.chunkInfo(chunkID)` reports the chunk's chunker strategy as `strategy`
 
 ## Feature: Markdown Viewer/Editor Component
 **Source:** specs/viewer.md

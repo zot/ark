@@ -1405,7 +1405,7 @@ func (db *DB) FTS() *microfts2.DB {
 // path → every present tag fires, R2285).
 // CRC: crc-DB.md | Seq: seq-tmp-tag-overlay.md | Seq: seq-ext-routing.md | Seq: seq-tmp-subscription.md | R663, R665, R666, R667, R668, R1948, R2012, R2016, R2281, R2285
 func (db *DB) AddTmpFile(path, strategy string, content []byte) (uint64, error) {
-	acc := &chunkAccumulator{tagless: db.strategyTagless(strategy)} // R3850
+	acc := newChunkAccumulator(db, strategy) // R2913, R3850
 	fid, err := db.fts.AddTmpFile(path, strategy, content, microfts2.WithIndexedChunkCallback(acc.indexedCallback))
 	if err != nil {
 		return 0, err
@@ -1439,7 +1439,7 @@ func (db *DB) AddTmpFile(path, strategy string, content []byte) (uint64, error) 
 // (tag, value) pairs that changed since the prior write (R2284).
 // CRC: crc-DB.md | Seq: seq-tmp-tag-overlay.md | Seq: seq-ext-routing.md | Seq: seq-tmp-subscription.md | R666, R1948, R2012, R2016, R2023, R2281, R2284
 func (db *DB) UpdateTmpFile(path, strategy string, content []byte) error {
-	acc := &chunkAccumulator{tagless: db.strategyTagless(strategy)} // R3850
+	acc := newChunkAccumulator(db, strategy) // R2913, R3850
 	if err := db.fts.UpdateTmpFile(path, strategy, content, microfts2.WithIndexedChunkCallback(acc.indexedCallback)); err != nil {
 		return err
 	}
@@ -1477,7 +1477,7 @@ func (db *DB) UpdateTmpFile(path, strategy string, content []byte) error {
 // from prior content stay quiet (R2286).
 // CRC: crc-DB.md | Seq: seq-tmp-tag-overlay.md | Seq: seq-ext-routing.md | Seq: seq-tmp-subscription.md | R1948, R2012, R2016, R2281, R2286
 func (db *DB) AppendTmpFile(path, strategy string, content []byte) (uint64, error) {
-	acc := &chunkAccumulator{tagless: db.strategyTagless(strategy)} // R3850
+	acc := newChunkAccumulator(db, strategy) // R2913, R3850
 	fid, err := db.fts.AppendTmpFile(path, strategy, content, microfts2.WithIndexedChunkCallback(acc.indexedCallback))
 	if err != nil {
 		return 0, err
@@ -3445,6 +3445,7 @@ type ChunkInfo struct {
 	ByteEnd       uint64
 	Writable      bool   // false for read-only chunkers or hardcoded read-only zones
 	CommentSyntax string // line-comment delimiter for inline tag insertion ("" if n/a)
+	Strategy      string // the file's chunker strategy (R3864)
 }
 
 // ChunkInfo assembles the per-chunk metadata bundle the workshop UI
@@ -3509,6 +3510,7 @@ func (db *DB) ChunkInfo(chunkID uint64) (ChunkInfo, error) {
 		ByteEnd:       byteEnd,
 		Writable:      writable,
 		CommentSyntax: commentSyntax,
+		Strategy:      info.Strategy, // R3864
 	}, nil
 }
 
@@ -6173,10 +6175,10 @@ var _ taglessChunker = JSONLChunker{}
 // nothing of tags. CRC: crc-DB.md | R3850
 type taglessChunker interface{ Tagless() }
 
-// strategyTagless reports whether the chunker registered under strategy
+// StrategyTagless reports whether the chunker registered under strategy
 // declares its content tagless. chunkerByName is written only while the DB
 // opens, so this read needs no actor. CRC: crc-DB.md | R3850
-func (db *DB) strategyTagless(strategy string) bool {
+func (db *DB) StrategyTagless(strategy string) bool {
 	_, ok := db.chunkerByName[strategy].(taglessChunker)
 	return ok
 }

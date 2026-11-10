@@ -43,13 +43,18 @@ type chunkAccumulator struct {
 	chunkTags []ChunkTagValues
 }
 
-// newChunkAccumulator is the one way the indexing paths build an
-// accumulator, so none can forget the tagless check. The check keys on the
-// strategy of the file being indexed, the source of any @ext routing, never
-// on a target: an @ext in an ordinary file still routes onto a chat chunk.
-// CRC: crc-Indexer.md | R3850, R3852, R3854
+// newChunkAccumulator is the one way the indexing paths, persistent and
+// tmp://, build an accumulator, so none can forget the tagless check or the
+// strategy the mention rules read (O263). The check keys on the strategy of
+// the file being indexed, the source of any @ext routing, never on a target:
+// an @ext in an ordinary file still routes onto a chat chunk.
+// CRC: crc-Indexer.md | R2913, R3850, R3852, R3854
+func newChunkAccumulator(db *DB, strategy string) chunkAccumulator {
+	return chunkAccumulator{strategy: strategy, tagless: db != nil && db.StrategyTagless(strategy)}
+}
+
 func (idx *Indexer) newChunkAccumulator(strategy string) chunkAccumulator {
-	return chunkAccumulator{strategy: strategy, tagless: idx.db != nil && idx.db.strategyTagless(strategy)}
+	return newChunkAccumulator(idx.db, strategy)
 }
 
 // indexedCallback fires only for newly-inserted chunkids. microfts2 indexes
@@ -98,7 +103,7 @@ func (a *chunkAccumulator) indexedCallback(ic microfts2.IndexedChunk) {
 // (R3275) — see seq-patterns-derive.md.
 // CRC: crc-Indexer.md | Seq: seq-patterns-derive.md#1.1 | R757, R2913, R3274, R3275, R3851
 func (idx *Indexer) fileLevelTags(path string, content []byte, strategy string) ([]TagValue, map[string]string) {
-	if strategy == "pdf" || (idx.db != nil && idx.db.strategyTagless(strategy)) { // R3851
+	if strategy == "pdf" || (idx.db != nil && idx.db.StrategyTagless(strategy)) { // R3851
 		return nil, nil
 	}
 	vals, defs := ExtractTagValues(content, strategy), ExtractTagDefs(content)

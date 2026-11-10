@@ -209,6 +209,7 @@ type SearchResultEntry struct {
 	Text     string           // populated by FillChunks or FillFiles
 	Attrs    []microfts2.Pair // populated by FillChunks for pdf strategy (R1705)
 	Strategy string           // which scoring strategy produced this result (multi-search only)
+	Chunker  string           `json:"-"` // the file's chunker strategy, set by FillChunks (R3861)
 }
 
 // ChunkResult is the JSONL output for --chunks.
@@ -2004,12 +2005,15 @@ func (s *Searcher) FillChunksUsing(results []SearchResultEntry, cache *microfts2
 			continue
 		}
 		r.Text = string(content)
-		// R1705: for PDF chunks, also populate Attrs so RenderPreview can
-		// emit <pdf-chunk> elements with tag_rects-derived overlays. We
-		// gate on strategy to avoid the extra cost for non-PDF files.
-		if info, err := s.fts.FileInfoByID(r.FileID); err == nil && info.Strategy == "pdf" {
-			if chunks, err := cache.GetChunks(r.Path, r.Range, 0, 0); err == nil && len(chunks) == 1 && !chunks[0].Missing { // R3571
-				r.Attrs = chunks[0].Attrs
+		if info, err := s.fts.FileInfoByID(r.FileID); err == nil {
+			r.Chunker = info.Strategy // R3861
+			// R1705: for PDF chunks, also populate Attrs so RenderPreview can
+			// emit <pdf-chunk> elements with tag_rects-derived overlays. We
+			// gate on strategy to avoid the extra cost for non-PDF files.
+			if info.Strategy == "pdf" {
+				if chunks, err := cache.GetChunks(r.Path, r.Range, 0, 0); err == nil && len(chunks) == 1 && !chunks[0].Missing { // R3571
+					r.Attrs = chunks[0].Attrs
+				}
 			}
 		}
 		kept = append(kept, *r)
@@ -2182,22 +2186,32 @@ type TagResult struct {
 }
 
 // ExtractResultTags scans result chunk texts for @tag: value patterns,
-// skipping mentions inside markdown fenced/indented code blocks. Each
+// reading each chunk by its own chunker's mention rules (markdown when the
+// result has no Chunker) and skipping a chunk whose chunker is tagless, as
+// tagless reports (R3862). Each
 // chunk contributes at most one location per (tag, value) pair — repeated
 // inline occurrences within the same chunk don't inflate counts. Results
 // must have Text populated (via FillChunks).
 // CRC: crc-Searcher.md | R190, R193, R2433, R2434 — output is tag vocabulary
 // from the (normally-run) result set; extraction uses ExtractTagValues, the
 // same extractor indexing uses.
-func ExtractResultTags(results []SearchResultEntry) []TagResult {
+// CRC: crc-Searcher.md | R3862
+func ExtractResultTags(results []SearchResultEntry, tagless func(string) bool) []TagResult {
 	type groupKey struct{ tag, value string }
 	groups := make(map[string]map[string][]TagLocation)
 	bestScores := make(map[string]float64)
 	files := make(map[string]map[string]struct{})
 
 	for _, r := range results {
+		strategy := r.Chunker
+		if strategy == "" {
+			strategy = "markdown"
+		}
+		if tagless != nil && tagless(strategy) {
+			continue
+		}
 		seen := make(map[groupKey]bool)
-		for _, tv := range ExtractTagValues([]byte(r.Text), "markdown") {
+		for _, tv := range ExtractTagValues([]byte(r.Text), strategy) {
 			key := groupKey{tag: tv.Tag, value: tv.Value}
 			if seen[key] {
 				continue

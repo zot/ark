@@ -41,10 +41,9 @@ that belong to no other carve, so they are not lost before someone takes them up
       `/mini-spec`. Gap O260. See Item 8.
 - [ ] **Item 9 — DB.Close races the embedding pass.** **OPEN (not queued.)**
       `/mini-spec`. Gap O261. See Item 9.
-- [ ] **Item 10 — display-time tag extraction ignores tagless chunkers.**
+- [x] ~~**Item 10 — display-time tag extraction ignores tagless chunkers.**~~ **LANDED (2026-11-10 — `#226`.)**
       **OPEN (not queued.)** `/mini-spec`. Gap O262, with O110. See Item 10.
-- [ ] **Item 11 — tmp:// documents extract tags with no strategy.** **OPEN
-      (not queued.)** `/mini-spec`. Gap O263. See Item 11.
+- [x] ~~**Item 11 — tmp:// documents extract tags with no strategy.**~~ **LANDED (2026-11-10 — `#225`.)** `/mini-spec`. Gap O263. See Item 11.
 
 Not a defect, recorded so nobody repairs it: ark's vendored `mini-spec` and
 `minimap` skills are deliberate copies. See [below](#vendored).
@@ -296,6 +295,10 @@ Next: run the production binary under `GODEBUG=clobberfree=1`, which overwrites
 freed objects so a later use fails at the code that touches them rather than in
 the sweeper. Item 6 first, so the trace lands in the log.
 
+Running since 2026-11-10 09:21: the server was restarted on a binary carrying
+#224 with `GODEBUG=clobberfree=1` in its environment. Watch `ark.log` for a
+`fatal error`; a run that never crashes is evidence too, if a weak one.
+
 <a id="8"></a>
 ## Item 8
 
@@ -327,6 +330,10 @@ the index holds no record of them. `ExtractResultTags` also reads every chunk
 as markdown (O110). Both want the same thing, the chunk's own strategy: a
 result's `Strategy` field names the scoring strategy, not the chunker, so the
 repair looks up the file's chunker and asks it.
+
+Landed 2026-11-10 as #226 for search results, with the Go side of the workshop
+(`mcp.chunkInfo` reports `strategy`, `mcp.extractTagValues` honors tagless). The
+Lua call that still passes `"markdown"` is gap O264, a `/ui-fast` item.
 
 <a id="11"></a>
 ## Item 11

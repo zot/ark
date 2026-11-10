@@ -1591,7 +1591,7 @@ func (srv *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if req.Tags {
-			writeJSON(w, ExtractResultTags(results))
+			writeJSON(w, ExtractResultTags(results, srv.db.StrategyTagless))
 		} else {
 			writeJSON(w, results)
 		}
@@ -1649,7 +1649,7 @@ func (srv *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if req.Tags {
-			writeJSON(w, ExtractResultTags(results))
+			writeJSON(w, ExtractResultTags(results, srv.db.StrategyTagless))
 		} else {
 			writeJSON(w, results)
 		}
@@ -1722,7 +1722,7 @@ func (srv *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if req.Tags {
-		writeJSON(w, ExtractResultTags(results))
+		writeJSON(w, ExtractResultTags(results, srv.db.StrategyTagless))
 	} else {
 		writeJSON(w, results)
 	}
@@ -7101,6 +7101,7 @@ func (srv *Server) registerLuaFunctions() {
 			L.SetField(row, "byteEnd", lua.LNumber(info.ByteEnd))
 			L.SetField(row, "writable", lua.LBool(info.Writable))
 			L.SetField(row, "commentSyntax", lua.LString(info.CommentSyntax))
+			L.SetField(row, "strategy", lua.LString(info.Strategy)) // R3864
 			L.Push(row)
 			return 1
 		}))
@@ -7152,8 +7153,12 @@ func (srv *Server) registerLuaFunctions() {
 		L.SetField(tbl, "extractTagValues", L.NewFunction(func(L *lua.LState) int {
 			text := L.CheckString(1)
 			strategy := L.OptString(2, "markdown")
-			values := ExtractTagValues([]byte(text), strategy)
 			result := L.NewTable()
+			if srv.db.StrategyTagless(strategy) { // R3863: a tagless chunker's text yields nothing
+				L.Push(result)
+				return 1
+			}
+			values := ExtractTagValues([]byte(text), strategy)
 			for i, tv := range values {
 				row := L.NewTable()
 				L.SetField(row, "name", lua.LString(tv.Tag))
