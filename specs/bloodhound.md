@@ -111,8 +111,8 @@ sequence) and writes a task doc onto the **curate tube** so the secretary's
   subscribes to, so the doc rides the existing tube. The namespace files the
   doc; the **tag** drives delivery — the two are orthogonal, so no new
   subscription is needed.
-- Body, in order: the `## Search task <cookie>` first line with the raw payload
-  pasted verbatim; a **`## Recall seed`** block (below); then the **search crank
+- Body, in order: the `## Search task <cookie>` first line with the payload
+  pasted as a mention (below); a **`## Recall seed`** block (below); then the **search crank
   handle** (SHERLOCK.md "Build-step 2"). The crank handle is self-contained — it
   carries the CLI craft (scope→targets, match-the-matcher, the chat two-pass, the
   tune loop, the `want` emit-branches) so the weak agent executes without
@@ -124,6 +124,25 @@ sequence) and writes a task doc onto the **curate tube** so the secretary's
 
 The activation-gate backstop applies as it does for curation: if the consumer
 dropped, the task is not written — and the seed search is not run.
+
+### A clue plants no tag
+
+ark indexes its own `tmp://` documents, and the mention rule treats a bare
+`@name:` at a line's start or after a space as a real tag. A clue that asks
+"Which @pattern: tag values…" would plant a phantom `pattern` value wherever ark
+writes it down (found 2026-11-08: two clues did exactly that). So wherever ark
+writes a hunt's clue into a document it indexes (the request doc a hunt travels
+in, the task doc, a finding's `## Finding:` header), each `@` that would start a
+tag is written backslash-escaped, `\@pattern:`. An `@` with something other than
+whitespace before it is never a tag, and markdown renders `\@` as a plain `@`, so
+a reader sees the clue as written. A fenced block would not do: the fence rule
+toggles on any line starting with three backticks or tildes, so a clue carrying
+its own code fences would undo it, and a heading cannot hold one.
+
+The request doc is how a hunt reaches the watcher, so reading it back undoes the
+escape exactly: the seed and the task start from the clue as the caller wrote
+it. Teaching the clue writers to backquote a tag still matters for everything
+else they write; this makes the clue itself safe without anyone remembering.
 
 ### The Recall seed (hypergraph-aware start)
 
@@ -370,7 +389,7 @@ consumer.
 ```
 @ark-bloodhound-result: <S>
 
-## Finding: <originating clue, echoed verbatim>
+## Finding: <originating clue, echoed with tag-starting @ escaped>
 
 <answer text, when the want is answer/verdict>
 

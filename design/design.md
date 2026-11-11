@@ -494,6 +494,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] test-LuhmannSend.md → `luhmann_send_test.go`
 - [x] test-LuhmannEvents.md → `luhmann_events_test.go`
 - [x] test-BloodhoundCLIFixer.md → `bloodhound_cli_test.go`
+- [x] test-ClueMention.md → `clue_mention_test.go`
 - [x] test-BloodhoundWatermarkPool.md → `bloodhound_watermark_pool_test.go`
 - [x] test-BloodhoundCLI.md → `cmd/ark/bloodhound_cli_test.go`
 - [x] test-FilterStack.md → `cmd/ark/main_test.go`

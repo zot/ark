@@ -957,7 +957,7 @@ func bloodhoundTaskPath(session string, bid uint64) string {
 // CRC: crc-RecallAgentBuilder.md | R2946, R3281, R3282
 func bloodhoundFindingHeader(session, clue string) string {
 	return fmt.Sprintf("@ark-bloodhound-result: %s\n\n## Finding: %s\n",
-		session, strings.TrimSpace(strings.ReplaceAll(clue, "\n", " ")))
+		session, escapeClueTags(strings.TrimSpace(strings.ReplaceAll(clue, "\n", " ")))) // R3879
 }
 
 func bloodhoundFindingPath(session string, bid uint64) string {
@@ -1011,7 +1011,7 @@ Your ONLY tools on this hunt are ~/.ark/ark commands — nothing else. Search wi
 func buildSearchTask(session, cookie, seed string, req bloodhoundReq) string {
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "@ark-secretary-work: %s\n\n", session)
-	fmt.Fprintf(&sb, "## Search task %s\n\n%s\n\n", cookie, req.payload)
+	fmt.Fprintf(&sb, "## Search task %s\n\n%s\n\n", cookie, escapeClueTags(req.payload)) // R3879
 	if req.notags {
 		sb.WriteString("**no-tags: this hunt returns findings only — SKIP step 8 (propose connecting tags).**\n\n")
 	}

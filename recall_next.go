@@ -647,7 +647,7 @@ func (b *RecallAgentBuilder) BloodhoundCLIOpen(payload string) (string, error) {
 	// Head tag carries a colon + the id as value — ark only extracts `@word:`
 	// tags, so a colon-less head tag would never publish and the watcher would
 	// never wake. The fixer subscribes bare, so any value matches.
-	body := "@" + bloodhoundCLIRequestTag + ": " + id + "\n\n" + strings.TrimRight(payload, "\n") + "\n"
+	body := "@" + bloodhoundCLIRequestTag + ": " + id + "\n\n" + escapeClueTags(strings.TrimRight(payload, "\n")) + "\n" // R3879
 	path := bloodhoundCLIPrefix + id
 	if err := SyncVoid(b.db, func(db *DB) error {
 		_, e := db.AddTmpFile(path, "markdown", []byte(body))

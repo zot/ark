@@ -25,7 +25,7 @@ that belong to no other carve, so they are not lost before someone takes them up
 - [ ] **Item 3 — trajectory validation debt.** **OPEN (not queued.)**
       `minispec validate trajectory` fails on problems that predate
       2026-09-24.
-- [ ] **Item 4 — a hunt's clue can never plant a tag.** **OPEN (not queued.)**
+- [x] ~~**Item 4 — a hunt's clue can never plant a tag.**~~ **LANDED (2026-11-11 — `#230`.)**
       `/mini-spec`. ark writes the clue into the task doc as a mention, so a
       bare `@name:` in it makes no records. See Item 4.
 - [x] ~~**Item 5 — chat transcripts yield no tags.**~~ **LANDED (2026-11-09 — `#223`.)**

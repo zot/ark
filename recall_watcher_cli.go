@@ -430,7 +430,7 @@ func (w *RecallWatcher) enqueueWatermarkHunt(sessionID string, bid uint64, req b
 	for _, g := range req.excludeFiles {
 		fmt.Fprintf(&b, "exclude-files: %s\n", g)
 	}
-	fmt.Fprintf(&b, "%s\n", strings.TrimRight(req.payload, "\n"))
+	fmt.Fprintf(&b, "%s\n", escapeClueTags(strings.TrimRight(req.payload, "\n"))) // R3879
 	if err := SyncVoid(w.db, func(db *DB) error {
 		_, e := db.AddTmpFile(path, "markdown", []byte(b.String()))
 		return e
@@ -852,6 +852,54 @@ func scopeOf(payload string) (filter, exclude []string) {
 	return filter, exclude
 }
 
+// escapeClueTags writes a hunt's clue so it can plant no tag in a document ark
+// indexes: each `@` at a line's start or after whitespace, together with any
+// backslashes already in front of it, gains one more backslash. An `@` preceded
+// by anything but whitespace is never a tag (R1320), and markdown renders `\@`
+// as `@`. Counting the backslashes already there is what lets
+// unescapeClueTags undo it exactly, whatever the clue holds.
+// CRC: crc-RecallWatcher.md | R3879
+func escapeClueTags(s string) string {
+	return rewriteClueAts(s, 1)
+}
+
+// unescapeClueTags is escapeClueTags' inverse: at each such position it
+// removes the one backslash escapeClueTags added. R3880
+// CRC: crc-RecallWatcher.md | R3880
+func unescapeClueTags(s string) string {
+	return rewriteClueAts(s, -1)
+}
+
+// rewriteClueAts changes by delta the run of backslashes in front of each `@`
+// that sits at a line's start or after whitespace (the run itself starting
+// there). A run of zero is only lengthened, never shortened.
+func rewriteClueAts(s string, delta int) string {
+	var b strings.Builder
+	b.Grow(len(s) + 8)
+	for i := 0; i < len(s); {
+		atBoundary := i == 0 || s[i-1] == ' ' || s[i-1] == '\t' || s[i-1] == '\n'
+		if atBoundary {
+			j := i
+			for j < len(s) && s[j] == '\\' {
+				j++
+			}
+			if j < len(s) && s[j] == '@' {
+				n := j - i + delta
+				if n < 0 {
+					n = 0
+				}
+				b.WriteString(strings.Repeat("\\", n))
+				b.WriteByte('@')
+				i = j + 1
+				continue
+			}
+		}
+		b.WriteByte(s[i])
+		i++
+	}
+	return b.String()
+}
+
 // clueOf extracts the searchable clue from a bloodhound payload: every hunt-
 // metadata line (seedMetaKeys) is dropped wherever it sits, and the rest, trimmed,
 // is the clue. The CLI writes metadata first, but a watermark is prose, so a
@@ -936,7 +984,7 @@ func (w *RecallWatcher) readCLIRequestPayload(path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return stripCLIRequestTag(string(data)), nil
+	return unescapeClueTags(stripCLIRequestTag(string(data))), nil // R3880
 }
 
 // stripCLIRequestTag drops a leading @ark-bloodhound-cli head-tag line (and the

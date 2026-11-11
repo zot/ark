@@ -1,5 +1,5 @@
 # RecallWatcher
-**Requirements:** R2687-2690, R2692, R2693, R2695, R2696, R2698, R2705, R2706, R2708, R2711-2715, R2728-2736, R2739-2741, R2746-2748, R2753, R2806, R2808, R2867-2869, R2893, R2898, R2901, R2934-2937, R2948, R3006, R3007, R3009, R3019, R3020, R3023-3025, R3030-3034, R3038, R3039, R3041-3045, R3082, R3110, R3112, R3113, R3184, R3188, R3190, R3193, R3194, R3279-3283, R3293, R3294, R3296, R3298-3304, R3552, R3576, R3623, R3624, R3736
+**Requirements:** R2687-2690, R2692, R2693, R2695, R2696, R2698, R2705, R2706, R2708, R2711-2715, R2728-2736, R2739-2741, R2746-2748, R2753, R2806, R2808, R2867-2869, R2893, R2898, R2901, R2934-2937, R2948, R3006, R3007, R3009, R3019, R3020, R3023-3025, R3030-3034, R3038, R3039, R3041-3045, R3082, R3110, R3112, R3113, R3184, R3188, R3190, R3193, R3194, R3279-3283, R3293, R3294, R3296, R3298-3304, R3552, R3576, R3623, R3624, R3736, R3879, R3880
 
 Built-in subsystem of `ark serve` that watches Claude Code JSONL
 sources, detects turn boundaries via the `turn_duration` system
@@ -83,6 +83,7 @@ composes and writes each curation doc via the in-process
   client to strand and no raw/curated fork.
 
 ## Does
+- escapeClueTags(s) / unescapeClueTags(s): the clue as written into an indexed doc and back. Each `@` at a line's start or after whitespace, with any backslashes already before it, gains one more backslash, so it can never start a tag (R1320) and markdown still renders it; unescaping removes exactly that one, so the pair round-trips any text. enqueueWatermarkHunt writes the payload escaped; readCLIRequestPayload unescapes it, so the seed and the task start from the clue as written (R3879, R3880).
 - Enabled() bool: true when `db.Config().Recall.Enabled` is
   true. Re-read on every OnAppend so the master switch
   reflects the live config (R2688, R2695).
