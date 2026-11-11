@@ -111,6 +111,7 @@ func TestClassifyEventDivertsLinkPaths(t *testing.T) {
 	srv := &Server{
 		db:           &DB{config: cfg, matcher: &Matcher{}},
 		ignoredPaths: make(map[string]struct{}),
+		watchConfig:  cfg,
 	}
 
 	cases := []struct {
@@ -199,7 +200,7 @@ func newWatchRig(t *testing.T) *watchRig {
 		t.Fatal(err)
 	}
 	srv := &Server{db: db, watcher: w}
-	srv.watchSourceDirs()
+	srv.watchSourceDirs(db.Config())
 	// Registered after encodingDB's Close, so it runs first: a test ends once
 	// its watch condition holds, while the reconcile it kicked may still be
 	// running its tail, and closing the database under that tail panics outside

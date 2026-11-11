@@ -200,6 +200,28 @@ anything shared.
 Found 2026-10-28: the reconcile walk's "snapshot" was the live pointer, so
 `ark config add-source` while a walk ran was a data race.
 
+Installing is actor work. The holders' fields are actor state, so a config
+is installed on the DB actor wherever the install is asked for: the
+watcher's reload when `ark.toml` settles and the schedule-suppress
+handler's reload both post `ReloadConfig` to the actor rather than running
+it on their own goroutines.
+
+The watch loop keeps a copy of its own. It classifies every file event off
+the actor, before throttling, so a trip to the actor per event would cost
+more than the event. Instead each install hands the new `Config` to the
+watch loop, which takes its first copy from the actor when watching starts.
+Classifying a path reads only that copy: whether a path is indexable, and
+whether a new directory is watchable, are questions about a `Config` alone,
+so whoever holds one can ask them. The handoff keeps at most one `Config`
+waiting, the newest, since the watch loop never needs an older one. Taking
+a new copy clears the watch loop's negative cache (see
+[source-monitoring.md](source-monitoring.md), "Ignored-file cache").
+
+Found 2026-11-09: the race detector reported the watch loop reading the
+DB's `Config` while the reconcile path installed a new one. Reading the
+code the next day showed the opposite direction too: both reloads ran the
+install itself off the actor.
+
 ### Raciness is a property of the caller, not the reader
 
 `InvalidateCaches` has exactly one call site, and it runs **on the

@@ -1636,12 +1636,15 @@ ark stop [-f]
 
 Requests a graceful shutdown over the unix socket (`POST /shutdown`),
 which responds then tears the server down (stop scheduler, close
-watcher, shut UI runtime, close socket, close DB, exit 0) — the same
+watcher, drain and close the DB while answering new requests with 503,
+close socket, shut UI runtime, exit 0) — the same
 teardown the Unix SIGTERM/SIGINT handler runs. A 200 or the connection
 dropping mid-request counts as "teardown initiated". `stop` then polls
 for release by dialing the socket (a refused dial means down); it does
 **not** use `ark status`, which succeeds even with no server. The
-release wait is bounded by a timeout.
+release wait is bounded by a timeout: the server's drain limit plus a
+margin for syncing and closing the index (index-durability.md, "Draining
+background work"), since the socket is released only once the index is.
 
 On timeout the fallback is platform-split. On Linux, `stop` force-kills
 the PID (from the ark-home PID file, falling back once to the legacy

@@ -21,6 +21,7 @@ counts 1; `SuggestExtLocator` errors naming staleness; `FetchChunkContent`
 attrs, while the live one keeps them (the fixture check)
 **Refs:** crc-DB.md
 **Code:** stale_chunk_test.go
+**Alarm:** 1
 **Fire alarm:** each guard in turn: make `ChunkMissing` answer false; drop
 the Missing check from `ChunkAttrs`, `chunkContent`, the ext anchor walk,
 `ChunkStats`, `chunkForVerse`, `SuggestExtLocator`; keep the attrs in
@@ -42,10 +43,11 @@ HTML sets it in `<code>`
 **Expected:** `FillChunks` returns only the live one
 **Refs:** crc-Searcher.md
 **Code:** stale_chunk_test.go
+**Alarm:** 2
 **Fire alarm:** return the unfiltered slice
 **Inject:** search.go:FillChunksUsing
-**Pulled:** 2026-10-24 — rang (FillChunks kept 2 results)
-
+@alarm-hash: a1943dfa8cedc153
+**Pulled:** 2026-11-11 — re-pulled after FillChunksUsing gained the Chunker field (#226), delegated in a worktree at fbd9374: returning results instead of kept, "FillChunks kept 2 results ... want only the live chunk"; restored clean *Earlier —* 2026-10-24 — rang (FillChunks kept 2 results)
 ## Test: recall drops unavailable
 **Purpose:** a recall hit whose content was asked for and cannot be read is dropped (R3573)
 **Input:** a query vector and the stale chunk's vector beside it
@@ -53,6 +55,7 @@ HTML sets it in `<code>`
 check); with content it does not
 **Refs:** crc-Librarian.md
 **Code:** stale_chunk_test.go
+**Alarm:** 3
 **Fire alarm:** keep the candidate when `ChunkText` fails
 **Inject:** recall.go:Recall
 **Pulled:** 2026-10-25 — rang (recall with content returned the stale chunk); re-pulled after #165 changed Recall
@@ -67,6 +70,7 @@ a page size and rect
 single-chunk views show the placeholder; the PDF output omits the stale rect
 **Refs:** crc-Server.md
 **Code:** stale_chunk_test.go
+**Alarm:** 4
 **Fire alarm:** drop the Missing check from each of the five sites in turn
 **Inject:** server.go (chunkedBody, markdownBody twice, unchunkedBody), search.go:renderPdfChunksByPage
 **Pulled:** 2026-10-24 — rang, all five. The PDF alarm was silent on the
@@ -79,6 +83,7 @@ code at all. It rang once the page size was added.
 **Expected:** stale, tag-only and embed, in that order
 **Refs:** crc-Librarian.md
 **Code:** stale_chunk_test.go
+**Alarm:** 5
 **Fire alarm:** drop the Missing check from `embedChunkAction`
 **Inject:** librarian.go:embedChunkAction
 **Pulled:** 2026-10-24 — rang (a missing chunk got the tag-only action)
@@ -90,6 +95,7 @@ code at all. It rang once the page size was added.
 **Expected:** one placeholder under `--wrap`; the flag and no placeholder in JSONL
 **Refs:** crc-CLI.md
 **Code:** cmd/ark/chunks_stale_test.go
+**Alarm:** 6
 **Fire alarm:** drop the Missing check in `emitChunkResult`
 **Inject:** cmd/ark/main.go:emitChunkResult
 **Pulled:** 2026-10-24 — rang (the stale element came out empty)

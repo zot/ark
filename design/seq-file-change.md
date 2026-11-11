@@ -17,18 +17,19 @@ and append detection.
   │
   ├── 1.1. if new directory created:
   │     └── 1.1.1. watchDirRecursive — descend/watch each subdir iff
-  │               DB.IsWatchableDir (Classify isDir=true != Excluded):
+  │               the watch loop's Config.IsWatchableDir (Classify isDir=true != Excluded):
   │               bypasses the file-indexability check but honors dir
   │               excludes. Watch coverage == scan coverage (R2952).
   │
   ├── 1.2. if ark.toml changed:
-  │     ├── 1.2.1. Config.Load() + Server.Reconcile()
+  │     ├── 1.2.1. DB.ReloadConfig on the DB actor (Sync, R3865) + Server.Reconcile()
   │     │   (full reconciliation, not per-file)
-  │     └── 1.2.2. clearIgnoredPaths() (invalidate negative cache)
+  │     └── 1.2.2. the install offers the new Config to the watch loop (3.1);
+  │               the negative cache is cleared when the loop takes it (3.2.2)
   │
   ├── 1.3. classifyEvent(path) — index / link / ignore
   │     ├── 1.3.1. check ignoredPaths set (negative cache)
-  │     ├── 1.3.2. if miss: DB.IsIndexable(path)
+  │     ├── 1.3.2. if miss: the watch loop's Config.IsIndexable(path) (R3867)
   │     │     ├── 1.3.2.1. find source for path
   │     │     ├── 1.3.2.2. Config.EffectivePatterns(src)
   │     │     └── 1.3.2.3. Matcher.Classify(includes, excludes, relPath, false)
@@ -68,6 +69,14 @@ and append detection.
   ├── 2.1. log it
   └── 2.2. if ErrEventOverflow (the OS dropped events): Server.reconcile()
         — coalesced, so a run of overflows costs one scan (R3625)
+
+3. a Config installed (DB.installConfig, on the DB actor)
+  │
+  ├── 3.1. offer it to configHandoff: empty the one slot, then fill it —
+  │         newest wins, never blocks, the actor being the only sender (R3866)
+  └── 3.2. the watch loop takes it (Server.takeConfig):
+        ├── 3.2.1. replace watchConfig, its own copy (R3866)
+        └── 3.2.2. clearIgnoredPaths() — a new Config may change pattern rules (R3868)
 ```
 
 ## Append Detection (during refresh)

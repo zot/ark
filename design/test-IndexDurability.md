@@ -10,8 +10,8 @@
 **Alarm:** 1
 **Fire alarm:** drop the NoSync line from OpenWithTimeout, the state a first draft of this change was actually in (the line landed after another open in db.go); the test goes red with "index opened without NoSync".
 **Inject:** db.go:OpenWithTimeout
-@alarm-hash: b9babf595edccf36
-**Pulled:** 2026-11-03 — rang — NoSync line removed from OpenWithTimeout: "index opened without NoSync"; restored clean. Re-pulled after #205 changed the open-failure line in the same function *Earlier —* 2026-11-02 — rang — NoSync line removed from OpenWithTimeout: "index opened without NoSync"; restored clean
+@alarm-hash: 44eea3531966cb97
+**Pulled:** 2026-11-11 — re-pulled after OpenWithTimeout gained closeSignal (#229), delegated in a worktree at fbd9374: the NoSync line removed, "index opened without NoSync"; restored clean *Earlier —* 2026-11-03 — rang — NoSync line removed from OpenWithTimeout: "index opened without NoSync"; restored clean. Re-pulled after #205 changed the open-failure line in the same function *Earlier —* 2026-11-02 — rang — NoSync line removed from OpenWithTimeout: "index opened without NoSync"; restored clean
 ## Test: close records clean
 **Purpose:** a clean close is recorded, or every later start would pay for a check.
 **Input:** the lifecycle test's Close.
@@ -21,8 +21,8 @@
 **Alarm:** 2
 **Fire alarm:** return from close without writing `clean`; the state after close stays `dirty` and the test goes red.
 **Inject:** db.go:close
-@alarm-hash: cd709e0210a242a1
-**Pulled:** 2026-11-05 — 2026-11-05 — rang — re-pulled (left stale by #220): close returns before markIndexClean, TestIndexStateLifecycle red, `state after close = "dirty", want "clean"`, and TestCloseWithWriteInFlight red; restored clean *Earlier —* 2026-11-02 — rang (re-pulled at the new site, close, after Close became a once-only wrapper) — close returns without writing clean: `state after close = "dirty", want "clean"`; restored clean *Earlier —* 2026-11-02 — rang — Close returns without writing clean: `state after close = "dirty", want "clean"`; restored clean
+@alarm-hash: 69c0286f1adb6022
+**Pulled:** 2026-11-11 — re-pulled after close gained the drain (#229), delegated in a worktree at fbd9374: close returning nil instead of markIndexClean, "state after close = dirty, want clean" and TestCloseWithWriteInFlight red too; restored clean *Earlier —* 2026-11-05 — 2026-11-05 — rang — re-pulled (left stale by #220): close returns before markIndexClean, TestIndexStateLifecycle red, `state after close = "dirty", want "clean"`, and TestCloseWithWriteInFlight red; restored clean *Earlier —* 2026-11-02 — rang (re-pulled at the new site, close, after Close became a once-only wrapper) — close returns without writing clean: `state after close = "dirty", want "clean"`; restored clean *Earlier —* 2026-11-02 — rang — Close returns without writing clean: `state after close = "dirty", want "clean"`; restored clean
 ## Test: a busy check touches nothing
 **Purpose:** a dirty state with the index locked is a running server's normal state, so a busy check must never move the index aside.
 **Input:** a dirty state, the check stubbed to exit 3.
@@ -85,15 +85,15 @@
 
 ## Test: closing with a write still running
 **Purpose:** a write that finishes after Close reports into the stopped actor and is dropped, without crashing, and the close still records `clean`; Close called twice returns the same result.
-**Input:** an opened database; a write job started and held open; Close twice; then the write released.
+**Input:** an opened database with a 100 ms drain limit, so the held write outlives the drain (R3871); a write job started and held open; Close twice; then the write released.
 **Expected:** both Closes return nil, no panic when the write finishes, state `clean`.
 **Refs:** crc-DB.md
 **Code:** indexstate_test.go
 **Alarm:** 8
 **Fire alarm:** clear `db.svc` after stopping it in close, the 2026-11-02 bug; the late write's completion post dereferences nil and the test binary dies with "write actor: panic: … nil pointer dereference … SIGSEGV", the same crash a rebuild hit on SIGTERM.
 **Inject:** db.go:close
-@alarm-hash: cd709e0210a242a1
-**Pulled:** 2026-11-05 — 2026-11-05 — rang — re-pulled (left stale by #220): `db.svc = nil` after stop in close, the test binary died with `write actor: panic: runtime error: invalid memory address or nil pointer dereference` and SIGSEGV in ChanSvc.post, the designed red; restored clean *Earlier —* 2026-11-02 — rang — `db.svc = nil` restored after stop: the test binary died with "write actor: panic: runtime error: invalid memory address or nil pointer dereference … SIGSEGV", the crash a SIGTERMed rebuild hit; restored clean
+@alarm-hash: 69c0286f1adb6022
+**Pulled:** 2026-11-11 — re-pulled after close gained the drain (#229), delegated in a worktree at fbd9374: db.svc = nil after stop, past a 100 ms drain limit the late write post died with "write actor: panic ... nil pointer dereference" in ChanSvc.post and SIGSEGV, the designed red; restored clean *Earlier —* 2026-11-05 — 2026-11-05 — rang — re-pulled (left stale by #220): `db.svc = nil` after stop in close, the test binary died with `write actor: panic: runtime error: invalid memory address or nil pointer dereference` and SIGSEGV in ChanSvc.post, the designed red; restored clean *Earlier —* 2026-11-02 — rang — `db.svc = nil` restored after stop: the test binary died with "write actor: panic: runtime error: invalid memory address or nil pointer dereference … SIGSEGV", the crash a SIGTERMed rebuild hit; restored clean
 ## Test: an index in another format says what to do
 **Purpose:** R3784, R3785: microfts2's format refusal becomes a message naming the index file, both formats and the remedy (`ark rebuild` for an older index, with no mention of `ark stop`, `ark update` for a newer one, rebuild for a format that is not a number), the refusal stays reachable with `errors.As`, and any other open failure is wrapped as before
 **Input:** `openIndexError` with a `*microfts2.FormatVersionError` storing "2", "4" and "x" against "3", and with a plain error

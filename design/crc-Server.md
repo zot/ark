@@ -1,5 +1,5 @@
 # Server
-**Requirements:** R4, R61-70, R89-97, R100-102, R132-134, R152-156, R160, R164, R165, R170, R171, R175-177, R202, R204, R210-213, R229, R257, R261-272, R338, R339, R342-359, R387-391, R393-395, R410-412, R414-417, R419, R420, R437-441, R541-546, R563-571, R620, R623, R641, R648, R657-662, R685-691, R735-737, R748-750, R758-764, R767-777, R789, R790, R799, R804, R805, R812, R813, R835-842, R845-848, R893-898, R914, R917, R919-921, R923, R927-932, R961-963, R975, R990-992, R994, R1014, R1015, R1069-1093, R1098, R1111, R1112, R1151-1199, R1216-1221, R1225-1234, R1243, R1248, R1249, R1266, R1267, R1292, R1295, R1297, R1300, R1378, R1383, R1402-1405, R1423-1432, R1469, R1485-1489, R1495, R1496, R1499, R1501, R1504-1506, R1509-1513, R1556-1564, R1703, R1739, R1740, R1761, R1783-1785, R1859, R1860, R1889, R1979-1982, R2065, R2073-2076, R2078-2080, R2085, R2086, R2089, R2091, R2117, R2129, R2258-2270, R2277, R2280, R2282, R2288-2294, R2296-2301, R2305, R2308, R2313, R2322-2325, R2355, R2356, R2358, R2360, R2361, R2363, R2364, R2379, R2386, R2389-2391, R2393, R2395-2402, R2404-2406, R2408, R2410-2415, R2421, R2426, R2432-2456, R2472, R2480, R2628-2630, R2660, R2661, R2687, R2688, R2694, R2695, R2700, R2701, R2713-2715, R2780, R2787, R2788, R2794, R2795, R2805, R2842, R2843, R2955, R2984-2989, R2998-3001, R3049, R3057, R3077, R3094, R3165, R3231, R3246-3250, R3257, R3259-3262, R3291, R3325, R3329, R3332, R3366, R3370, R3371, R3378, R3379, R3390, R3393, R3395, R3397, R3399, R3414, R3416-3418, R3433, R3434, R3436, R3439, R3441, R3515, R3522, R3524, R3572, R3574, R3579, R3580, R3587, R3590, R3595, R3605, R3606, R3613, R3614, R3619, R3625, R3654, R3655, R3661-3663, R3665-3668, R3670-3673, R3724, R3765, R3776-3779, R3781, R3789, R3791, R3808, R3811-3813, R3817, R3860, R3863, R3864
+**Requirements:** R4, R61-70, R89-97, R100-102, R132-134, R152-156, R160, R164, R165, R170, R171, R175-177, R202, R204, R210-213, R229, R257, R261-272, R338, R339, R342-359, R387-391, R393-395, R410-412, R414-417, R419, R420, R437-441, R541-546, R563-571, R620, R623, R641, R648, R657-662, R685-691, R735-737, R748-750, R758-764, R767-777, R789, R790, R799, R804, R805, R812, R813, R835-842, R845-848, R893-898, R914, R917, R919-921, R923, R927-932, R961-963, R975, R990-992, R994, R1014, R1015, R1069-1093, R1098, R1111, R1112, R1151-1199, R1216-1221, R1225-1234, R1243, R1248, R1249, R1266, R1267, R1292, R1295, R1297, R1300, R1378, R1383, R1402-1405, R1423-1432, R1469, R1485-1489, R1495, R1496, R1499, R1501, R1504-1506, R1509-1513, R1556-1564, R1703, R1739, R1740, R1761, R1783-1785, R1859, R1860, R1889, R1979-1982, R2065, R2073-2076, R2078-2080, R2085, R2086, R2089, R2091, R2117, R2129, R2258-2270, R2277, R2280, R2282, R2288-2294, R2296-2301, R2305, R2308, R2313, R2322-2325, R2355, R2356, R2358, R2360, R2361, R2363, R2364, R2379, R2386, R2389-2391, R2393, R2395-2402, R2404-2406, R2408, R2410-2415, R2421, R2426, R2432-2456, R2472, R2480, R2628-2630, R2660, R2661, R2687, R2688, R2694, R2695, R2700, R2701, R2713-2715, R2780, R2787, R2788, R2794, R2795, R2805, R2842, R2843, R2955, R2984-2989, R2998-3001, R3049, R3057, R3077, R3094, R3165, R3231, R3246-3250, R3257, R3259-3262, R3291, R3325, R3329, R3332, R3366, R3370, R3371, R3378, R3379, R3390, R3393, R3395, R3397, R3399, R3414, R3416-3418, R3433, R3434, R3436, R3439, R3441, R3515, R3522, R3524, R3572, R3574, R3579, R3580, R3587, R3590, R3595, R3605, R3606, R3613, R3614, R3619, R3625, R3654, R3655, R3661-3663, R3665-3668, R3670-3673, R3724, R3765, R3776-3779, R3781, R3789, R3791, R3808, R3811-3813, R3817, R3860, R3863-3868, R3870, R3872, R3873, R3875
 
 HTTP server on Unix domain socket. Highlander (one per database).
 Keeps embedding model warm. Runs reconciliation on startup and
@@ -16,7 +16,9 @@ Optionally starts the embedded ui-engine alongside.
 - uiRuntime: *flib.Runtime — embedded Frictionless runtime (nil if UI disabled/failed)
 - watcher: *fsnotify.Watcher — filesystem watcher (nil if watching disabled)
 - reconcileCh: removed — reconcile closures go through DB actor (R990)
-- ignoredPaths: map[string]struct{} — negative cache of non-indexable paths, cleared on config reload
+- ignoredPaths: map[string]struct{} — negative cache of non-indexable paths, owned by the watch loop, cleared whenever it takes a new Config (R3868)
+- watchConfig: *Config — the watch loop's own copy of the configuration, which every event classification reads (R3867); first taken from the actor by startWatching, then replaced from configHandoff (R3866)
+- configHandoff: chan *Config, cap 1 — where the actor's installConfig leaves each new Config for the watch loop (R3866)
 - uiPort: int — HTTP port the ui-engine is listening on (0 if not started)
 - sessions: map[string]*Session — named sessions, autocreated on demand (mutex-protected)
 - pubsub: *PubSub — subscription registry and notification delivery
@@ -108,8 +110,18 @@ Optionally starts the embedded ui-engine alongside.
   prevents starvation. Full reconcile on config change/startup (R992).
 - handleWatchError(err): log every watcher error; an `ErrEventOverflow`
   also calls reconcile, since the events behind it are gone (R3625).
-- isIgnored(path): check negative cache, then DB.IsIndexable if miss.
+- isIgnored(path): check negative cache, then watchConfig.IsIndexable if miss.
   Non-indexable paths are cached. Directory events and ark.toml bypass.
+- startWatching(): in one actor turn, subscribe configHandoff (db.configSink)
+  and take the first watchConfig, then watch the sources against that copy and
+  start the loop (R3866).
+- takeConfig(cfg): the watch loop's receive arm: replace watchConfig and clear
+  the negative cache (R3866, R3868).
+- the ark.toml debounce arm and the schedule-suppress handler run
+  ReloadConfig on the DB actor (Sync), and the arm reads the Config it
+  installed from the Sync's result, never from the DB (R3865).
+- watchDirRecursive(cfg, dir): walks against the Config it is given: the
+  watch loop's copy from the loop, the actor's from watchNewSources (R3867).
 - classifyEvent(path) (R3390): the watch loop's three-way disposition —
   **index** it as a file, hand it to the **link table**, or **ignore** it.
   The link arm exists because a directory symlink matches no *file* pattern,
@@ -126,7 +138,7 @@ Optionally starts the embedded ui-engine alongside.
   - a link event skips the throttle. It carries no content, costs one
     `readlink` chain, and coalescing it with file writes would put it
     behind the write actor, which runs off the actor that owns the table
-- clearIgnoredPaths(): reset the negative cache — called on config reload
+- clearIgnoredPaths(): reset the negative cache — done by takeConfig (R3868)
 - EnsureArkSource(): ensure ~/.ark is a source — hardcoded, not in
   ark.toml, cannot be removed. Scoped with include patterns:
   `["ark.toml", "schedule/**", "apps/**", "storage/**"]`. (R961, R962)
@@ -822,13 +834,20 @@ Optionally starts the embedded ui-engine alongside.
   Store write actor. Hot-reload of `[recall]` does not restart the
   worker; the config struct is swapped in place. (R2713, R2714,
   R2715)
-- Graceful teardown (R3777, R3776): a single reusable method — stop
-  scheduler, close watcher, close listener, close DB (logging its result and
-  each step's duration), shut down ui-engine, exit 0 — the DB before the UI so
-  `ark stop`'s 5-second wait cannot kill the server before the index is synced —
-  invoked both by the signal handler and the `/shutdown` endpoint so
-  every platform shares one shutdown path. It sets the `shuttingDown`
-  latch (R3778) as its first act, before closing the listener.
+- Graceful teardown (R3875, R3873): a single reusable method — stop
+  scheduler, close watcher, close DB (draining it, logging its result and
+  each step's duration), close listener, shut down ui-engine, exit 0 — the DB
+  before the listener so the socket's release means the index is released,
+  which is what `ark stop` polls for, and before the UI so a stop timeout
+  cannot cut the index off — invoked both by the signal handler and the
+  `/shutdown` endpoint so every platform shares one shutdown path. It sets
+  the `shuttingDown` latch (R3778) as its first act. Seq: seq-db-close.md#3
+- gateShutdown(h): wraps the socket's handler; once `shuttingDown` is set,
+  every new request gets 503, so nothing starts work against a closing
+  database while the socket stays open for the drain (R3873).
+- Embed pass under close (R3870, R3872): runEmbedPass starts its goroutine
+  through DB.spawn, and a refusal releases the embed-pass slot; endEmbedPass
+  starts no deferred pass once the DB is closing.
 - Shutdown latch (R3778): `shuttingDown atomic.Bool`, set once at the top
   of the graceful teardown. `serveExitError` maps the main serve loop's
   exit error through it: with the latch set it does not return at all

@@ -4195,10 +4195,17 @@ func cmdChunksStatus(patterns []string) {
 // socket dial, never a signal or `ark status`, so the poll cadence and the two
 // bounds are named here rather than sprinkled as literals.
 const (
-	stopGraceTimeout = 5 * time.Second        // wait for graceful release after POST /shutdown
+	// R3874: the socket is released only once the index is closed, so the wait
+	// covers the server's whole drain plus syncing and closing the index.
+	closeSyncMargin  = 15 * time.Second
 	stopKillTimeout  = 2 * time.Second        // wait for release after a force-kill
 	stopPollInterval = 100 * time.Millisecond // socket re-dial cadence
 )
+
+// stopGraceTimeout is the wait for a graceful release after POST /shutdown, by
+// `ark stop` and before setup/update overwrite a live install. A variable only
+// so a test of a server that never releases need not wait it out. R3874
+var stopGraceTimeout = ark.CloseDrainLimit + closeSyncMargin
 
 // cmdStop asks the server to shut down gracefully over its own socket, the
 // portable path that works without a signal on every platform (R3442). It reads

@@ -153,6 +153,9 @@ func TestCloseWithWriteInFlight(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// R3871: the write outlives the drain's limit, the case where a write's
+	// completion can still arrive after the actor stops (R3780).
+	db.drainLimit = 100 * time.Millisecond
 	release, started := make(chan struct{}), make(chan struct{})
 	finished := make(chan struct{})
 	SyncVoid(db, func(db *DB) error {

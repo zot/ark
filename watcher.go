@@ -30,6 +30,14 @@ func (srv *Server) startWatching() {
 	srv.watcher = w
 	srv.ignoredPaths = make(map[string]struct{})
 
+	// R3866: subscribe and take the first copy in one actor turn, so no
+	// install falls between them.
+	srv.configHandoff = make(chan *Config, 1)
+	srv.watchConfig, _ = Sync(srv.db, func(db *DB) (*Config, error) {
+		db.configSink = srv.configHandoff
+		return db.config, nil
+	})
+
 	// Watch ark.toml
 	configPath := srv.db.ConfigPath()
 	if err := w.Add(configPath); err != nil {
@@ -37,24 +45,25 @@ func (srv *Server) startWatching() {
 	}
 
 	// Watch source directories (recursive)
-	srv.watchSourceDirs()
+	srv.watchSourceDirs(srv.watchConfig)
 
 	go srv.watchLoop()
 	log.Println("watch: started")
 }
 
 // watchSourceDirs adds fsnotify watches for all resolved source directories
-// and their subdirectories. Safe to call multiple times — fsnotify deduplicates.
-// CRC: crc-Server.md | Seq: seq-file-change.md | R349
-func (srv *Server) watchSourceDirs() {
+// and their subdirectories, as cfg names them. Safe to call multiple times —
+// fsnotify deduplicates.
+// CRC: crc-Server.md | Seq: seq-file-change.md | R349, R3867
+func (srv *Server) watchSourceDirs(cfg *Config) {
 	if srv.watcher == nil {
 		return
 	}
-	for _, src := range srv.db.Config().Sources {
+	for _, src := range cfg.Sources {
 		if IsGlob(src.Dir) {
 			continue
 		}
-		srv.watchDirRecursive(src.Dir)
+		srv.watchDirRecursive(cfg, src.Dir)
 	}
 }
 
@@ -76,7 +85,7 @@ func (srv *Server) watchNewSources(cfg *Config) {
 		if IsGlob(src.Dir) || watched[filepath.Clean(src.Dir)] {
 			continue
 		}
-		srv.watchDirRecursive(src.Dir)
+		srv.watchDirRecursive(cfg, src.Dir)
 	}
 }
 
@@ -135,7 +144,10 @@ func (srv *Server) watchWalkedDirs(db *DB, dirs []string) {
 // .scratch/ are watched (dotfiles=true) while directory excludes like .git/
 // are skipped. Replaces the prior unconditional dot-prefix skip, which made
 // edits under .scratch/ never auto-index (watch coverage ⊊ scan coverage).
-func (srv *Server) watchDirRecursive(dir string) {
+// R3867: the rule is asked of the cfg given — the watch loop's own copy from
+// the loop, the actor's from watchNewSources — never of the DB's.
+// CRC: crc-Server.md | R350, R2952, R3867
+func (srv *Server) watchDirRecursive(cfg *Config, dir string) {
 	if srv.watcher == nil {
 		return
 	}
@@ -144,7 +156,7 @@ func (srv *Server) watchDirRecursive(dir string) {
 			return nil // skip inaccessible paths
 		}
 		if info.IsDir() {
-			if !srv.db.IsWatchableDir(path) {
+			if !cfg.IsWatchableDir(path) {
 				return filepath.SkipDir
 			}
 			if watchErr := srv.watcher.Add(path); watchErr != nil {
@@ -164,7 +176,7 @@ func (srv *Server) watchDirRecursive(dir string) {
 // Anchors throughout this function reference steps in the "Throttled
 // On-Notify" diagram of seq-file-change.md.
 //
-// CRC: crc-Server.md | Seq: seq-file-change.md#1 | R348, R352, R353, R354, R355, R356, R357, R387, R389, R390, R391, R393, R394, R395, R991, R992
+// CRC: crc-Server.md | Seq: seq-file-change.md#1 | R348, R352, R353, R354, R355, R356, R357, R387, R389, R390, R391, R393, R991, R992, R3865, R3866
 func (srv *Server) watchLoop() {
 	configPath := srv.db.ConfigPath()
 	var (
@@ -198,7 +210,7 @@ func (srv *Server) watchLoop() {
 			// Seq: seq-file-change.md#1.1
 			if event.Has(fsnotify.Create) {
 				if info, err := os.Lstat(event.Name); err == nil && info.IsDir() {
-					srv.watchDirRecursive(event.Name) // Seq: seq-file-change.md#1.1.1
+					srv.watchDirRecursive(srv.watchConfig, event.Name) // Seq: seq-file-change.md#1.1.1
 				}
 			}
 
@@ -262,6 +274,9 @@ func (srv *Server) watchLoop() {
 				}
 			}
 
+		case cfg := <-srv.configHandoff:
+			srv.takeConfig(cfg) // Seq: seq-file-change.md#3.2
+
 		case err, ok := <-srv.watcher.Errors:
 			if !ok {
 				return
@@ -282,14 +297,22 @@ func (srv *Server) watchLoop() {
 			// the watchdog tmp docs so a belatedly-declared tag
 			// clears its stale orphan/typo warnings.
 			log.Println("watch: ark.toml settled, reloading config")
-			srv.ignoredPaths = make(map[string]struct{}) // Seq: seq-file-change.md#1.2.2
-			if err := srv.db.ReloadConfig(); err != nil {
+			// R3865: the reload installs on the actor. The install offers the
+			// new Config to this loop, whose receive arm clears the negative
+			// cache (Seq: seq-file-change.md#1.2.2); everything below reads the
+			// Config the reload installed, never the DB's.
+			cfg, err := Sync(srv.db, func(db *DB) (*Config, error) { // Seq: seq-file-change.md#1.2.1
+				if err := db.ReloadConfig(); err != nil {
+					return nil, err
+				}
+				return db.config, nil
+			})
+			if err != nil {
 				log.Printf("watch: config reload failed: %v", err)
 			} else {
 				// The built-in sources are ensured inside ReloadConfig, on the
 				// new Config before it is published (R3675).
 				if srv.pubsub != nil { // R3595: subscriptions follow the reload
-					cfg := srv.db.Config()
 					srv.pubsub.SetExcludes(cfg.SystemExcludes(), cfg.SearchExcludes())
 				}
 				if srv.scheduler != nil {
@@ -297,7 +320,7 @@ func (srv *Server) watchLoop() {
 					// ReloadConfig swaps db.config; the scheduler's
 					// own pointer (captured at NewEventScheduler)
 					// would otherwise stay stale.
-					srv.scheduler.SetConfig(srv.db.Config())
+					srv.scheduler.SetConfig(cfg)
 					if n := srv.scheduler.DropAll(); n > 0 {
 						log.Printf("watch: dropped %d queue entry/entries; re-arming", n)
 					}
@@ -325,7 +348,7 @@ func (srv *Server) watchLoop() {
 					srv.scheduler.ReadTmpLog = nil
 				}
 				if srv.pubsub != nil {
-					srv.pubsub.PruneWatchdog(srv.db.Config())
+					srv.pubsub.PruneWatchdog(cfg)
 				}
 				srv.reconcile() // Seq: seq-file-change.md#1.2.1
 			}
@@ -382,7 +405,7 @@ func (srv *Server) classifyEvent(path string) eventDisposition {
 	if _, ignored := srv.ignoredPaths[path]; ignored {
 		return eventIgnore // Seq: seq-file-change.md#1.3.1
 	}
-	if srv.db.IsIndexable(path) { // Seq: seq-file-change.md#1.3.2
+	if srv.watchConfig.IsIndexable(path) { // Seq: seq-file-change.md#1.3.2 | R3867
 		return eventIndex // Seq: seq-file-change.md#1.3.4
 	}
 	if linkCandidate(path) {
@@ -390,6 +413,15 @@ func (srv *Server) classifyEvent(path string) eventDisposition {
 	}
 	srv.ignoredPaths[path] = struct{}{} // Seq: seq-file-change.md#1.3.3
 	return eventIgnore
+}
+
+// takeConfig is the watch loop's receive arm for the handoff: the new Config
+// becomes the loop's own copy, and the negative cache is cleared, since any
+// new Config may change the pattern rules it was built under.
+// CRC: crc-Server.md | Seq: seq-file-change.md#3.2 | R3866, R3868
+func (srv *Server) takeConfig(cfg *Config) {
+	srv.watchConfig = cfg                        // Seq: seq-file-change.md#3.2.1
+	srv.ignoredPaths = make(map[string]struct{}) // Seq: seq-file-change.md#3.2.2
 }
 
 // linkCandidate reports whether a path might be the link table's business,

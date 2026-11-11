@@ -318,9 +318,15 @@ Classify call entirely — a set lookup instead of glob matching.
 
 Yes, this is negative caching — normally an antipattern. It works
 here because the invalidation is clean and complete: the cache is
-cleared whenever ark.toml is reloaded, which is the only event that
-can change pattern rules. Between reloads, a file's indexability
-cannot change.
+cleared whenever the watcher takes a new configuration, and a new
+configuration is the only thing that can change pattern rules. That
+covers an `ark.toml` edit and a change made through the CLI or the UI
+(`ark config add-source`, an added or removed pattern) alike. Between
+two configurations, a file's indexability cannot change.
+
+Until 2026-11-10 only the `ark.toml` reload cleared it, so a pattern
+changed through the CLI could leave paths cached as ignored. That was
+found by reading the code; no instance of it was observed.
 
 The cache only holds paths that were checked and rejected. It does
 not cache positive results — indexable files go through normal

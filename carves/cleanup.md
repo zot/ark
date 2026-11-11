@@ -37,9 +37,9 @@ that belong to no other carve, so they are not lost before someone takes them up
       Item 6.
 - [ ] **Item 7 — the 2026-11-09 heap-corruption crash.** **OPEN (not
       queued.)** Cause unknown; what is ruled out is in gap O259. See Item 7.
-- [ ] **Item 8 — the config swap races the watcher.** **OPEN (not queued.)**
+- [x] ~~**Item 8 — the config swap races the watcher.**~~ **LANDED (2026-11-11 — `#228`.)**
       `/mini-spec`. Gap O260. See Item 8.
-- [ ] **Item 9 — DB.Close races the embedding pass.** **OPEN (not queued.)**
+- [x] ~~**Item 9 — DB.Close races the embedding pass.**~~ **LANDED (2026-11-11 — `#229`.)**
       `/mini-spec`. Gap O261. See Item 9.
 - [x] ~~**Item 10 — display-time tag extraction ignores tagless chunkers.**~~ **LANDED (2026-11-10 — `#226`.)**
       **OPEN (not queued.)** `/mini-spec`. Gap O262, with O110. See Item 10.
@@ -296,7 +296,9 @@ freed objects so a later use fails at the code that touches them rather than in
 the sweeper. Item 6 first, so the trace lands in the log.
 
 Running since 2026-11-10 09:21: the server was restarted on a binary carrying
-#224 with `GODEBUG=clobberfree=1` in its environment. Watch `ark.log` for a
+#224 with `GODEBUG=clobberfree=1` in its environment. No `fatal error` through
+its clean stop at 23:00 that night. Restarted the same way 2026-11-11 12:45 on
+a binary carrying #225 to #229. Watch `ark.log` for a
 `fatal error`; a run that never crashes is evidence too, if a weak one.
 
 <a id="8"></a>

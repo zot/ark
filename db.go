@@ -53,6 +53,19 @@ type DB struct {
 	store   *Store
 	config  *Config
 	matcher *Matcher
+	// configSink is the watch loop's one-slot handoff: each install offers
+	// the new Config there (R3866). Nil without a watcher; set and used only
+	// on the actor.
+	configSink chan *Config
+	// closeSignal is closed once, by beginClose, so any goroutine can ask
+	// Closing() without the actor (R3872). Nil only on a hand-built test DB.
+	closeSignal chan struct{}
+	// workers counts the goroutines started through spawn, by kind, and
+	// drainWaiters are released when closing and none remain. Actor state.
+	// drainLimit overrides closeDrainLimit (tests). R3869-R3871
+	workers      map[string]int
+	drainWaiters []chan struct{}
+	drainLimit   time.Duration
 	// configsAnnounced counts the configs announced on configAnnounceDoc.
 	// Advanced only on the actor, by announceConfig (R3701).
 	configsAnnounced int
@@ -469,6 +482,7 @@ func OpenWithTimeout(dbPath string, timeout time.Duration) (*DB, error) {
 		config:        config,
 		matcher:       matcher,
 		scanner:       scanner,
+		closeSignal:   make(chan struct{}), // R3872: made before any worker can read it
 		search:        &Searcher{fts: fts, store: store, config: config, links: scanner.Links()},
 		dbPath:        dbPath,
 		svc:           newChanSvc(chanSvcSlots),
@@ -688,10 +702,16 @@ func (db *DB) launchReconcileWalk(walk, apply, relaunch func()) {
 		return
 	}
 	db.reconcileWalking = true
-	go func() {
+	started := db.spawn(workerWalk, func() { // R3870
 		walk() // off the actor — no write transaction, private read view
 		SyncVoid(db, func(db *DB) error {
-			apply()
+			if db.Closing() {
+				// R3876: a walk that ends after closing began applies nothing;
+				// the next start reconciles again.
+				log.Println("reconcile: the database is closing; discarding the walk") // Seq: seq-db-close.md#5.1
+			} else {
+				apply()
+			}
 			db.reconcileWalking = false
 			db.checkWriteIdle() // R2989: the walk may have added nothing
 			if db.reconcileWalkPending {
@@ -700,7 +720,10 @@ func (db *DB) launchReconcileWalk(walk, apply, relaunch func()) {
 			}
 			return nil
 		})
-	}()
+	})
+	if !started {
+		db.reconcileWalking = false // closing: no walk starts
+	}
 }
 
 // Sync sends an operation to the DB actor and blocks until it completes.
@@ -759,6 +782,9 @@ func (db *DB) withFTS(fts *microfts2.DB) *DB {
 // strictly serially — the contract finalizeConnectionsDoc's dedup relies on.
 // Must be called from inside the actor.
 func (db *DB) enqueueWrite(fn func(ftsCopy *microfts2.DB)) {
+	if db.Closing() {
+		return // R3869: closing abandons queued writes, and so drops new ones
+	}
 	db.writeQueue = append(db.writeQueue, fn)
 	if !db.writing && len(db.writeQueue) == 1 {
 		db.startNextWrite()
@@ -776,7 +802,7 @@ func (db *DB) startNextWrite() {
 	db.writing = true
 
 	ftsCopy := db.fts.Copy()
-	go func() {
+	started := db.spawn(workerWrite, func() { // R3870
 		defer func() {
 			if r := recover(); r != nil {
 				log.Printf("write actor: panic: %v\n%s", r, debug.Stack())
@@ -805,7 +831,10 @@ func (db *DB) startNextWrite() {
 				db.checkWriteIdle() // R2989
 			}
 		})
-	}()
+	})
+	if !started {
+		db.writing = false // closing: the write never runs
+	}
 }
 
 // writeIdle reports whether every enqueued write has committed AND every
@@ -892,6 +921,7 @@ func (db *DB) Close() error {
 
 func (db *DB) close() error {
 	if db.svc != nil {
+		db.drain() // R3869: running workers end before the actor stops
 		// R3780: stop, but keep the handle. A write still running finishes
 		// after this and posts its completion to db.svc; ChanSvc.stop makes
 		// such posts land in the stopped loop's buffer and be dropped. Clearing
@@ -916,6 +946,128 @@ func (db *DB) close() error {
 		return fmt.Errorf("sync index: %w", syncErr)
 	}
 	return markIndexClean(db.dbPath)
+}
+
+// Kinds of background worker, as spawn counts them and the drain logs them.
+const (
+	workerWrite     = "index write"
+	workerFileScan  = "file scan"
+	workerWalk      = "reconcile walk"
+	workerErrorPass = "schedule error pass"
+	workerEmbedPass = "embedding pass"
+	closeDrainLimit = 45 * time.Second // R3871
+	CloseDrainLimit = closeDrainLimit  // for `ark stop`'s release wait (R3874)
+)
+
+// spawn starts fn on its own goroutine as a counted background worker of the
+// given kind, or refuses (false) once closing has begun. The one place a
+// goroutine working against the index starts, so closing can wait for every
+// such worker. On the DB actor.
+// CRC: crc-DB.md | Seq: seq-db-close.md#2 | R3870
+func (db *DB) spawn(kind string, fn func()) bool {
+	if db.Closing() {
+		return false // Seq: seq-db-close.md#2.1
+	}
+	if db.workers == nil {
+		db.workers = make(map[string]int)
+	}
+	db.workers[kind]++ // Seq: seq-db-close.md#2.2
+	go func() {
+		defer svc(db.svc, func() { db.workerDone(kind) }) // Seq: seq-db-close.md#2.3
+		fn()
+	}()
+	return true
+}
+
+// workerDone uncounts a finished worker and, once closing with none left,
+// releases the drain. On the DB actor.
+// CRC: crc-DB.md | Seq: seq-db-close.md#2.3.1 | R3870
+func (db *DB) workerDone(kind string) {
+	db.workers[kind]--
+	if db.workers[kind] <= 0 {
+		delete(db.workers, kind)
+	}
+	if db.Closing() && len(db.workers) == 0 {
+		for _, ch := range db.drainWaiters {
+			close(ch)
+		}
+		db.drainWaiters = nil
+	}
+}
+
+// Closing reports whether closing has begun. Safe on any goroutine: it reads
+// a channel closed once, never a flag. R3872
+// CRC: crc-DB.md | R3872
+func (db *DB) Closing() bool {
+	if db == nil || db.closeSignal == nil {
+		return false
+	}
+	select {
+	case <-db.closeSignal:
+		return true
+	default:
+		return false
+	}
+}
+
+// beginClose marks the database closing: new workers are refused from here
+// on, and the writes still queued are abandoned, as a shutdown always has
+// (specs/index-durability.md). On the DB actor; idempotent.
+// CRC: crc-DB.md | Seq: seq-db-close.md#1.1.1 | R3869
+func (db *DB) beginClose() {
+	if db.Closing() {
+		return
+	}
+	if db.closeSignal == nil {
+		db.closeSignal = make(chan struct{})
+	}
+	close(db.closeSignal)
+	if n := len(db.writeQueue); n > 0 {
+		log.Printf("close: abandoning %d queued write(s)", n)
+	}
+	db.writeQueue = nil
+}
+
+// outstandingWork names the workers still running, by kind, for the drain's
+// timeout log. On the DB actor.
+// CRC: crc-DB.md | R3871
+func (db *DB) outstandingWork() string {
+	kinds := make([]string, 0, len(db.workers))
+	for kind, n := range db.workers {
+		kinds = append(kinds, fmt.Sprintf("%d %s", n, kind))
+	}
+	sort.Strings(kinds)
+	return strings.Join(kinds, ", ")
+}
+
+// drain marks the database closing and waits, bounded, for the workers
+// already running to end, while the actor still runs so they can post their
+// results back. When the limit runs out it logs what is still running and
+// returns anyway.
+// CRC: crc-DB.md | Seq: seq-db-close.md#1.1 | R3869, R3871
+func (db *DB) drain() {
+	limit := db.drainLimit
+	if limit == 0 {
+		limit = closeDrainLimit
+	}
+	done := make(chan struct{})
+	SyncVoid(db, func(db *DB) error {
+		db.beginClose()
+		if len(db.workers) == 0 {
+			close(done) // Seq: seq-db-close.md#1.1.2
+		} else {
+			db.drainWaiters = append(db.drainWaiters, done)
+		}
+		return nil
+	})
+	timer := time.NewTimer(limit)
+	defer timer.Stop()
+	select {
+	case <-done: // Seq: seq-db-close.md#1.2
+	case <-timer.C:
+		left, _ := Sync(db, func(db *DB) (string, error) { return db.outstandingWork(), nil })
+		log.Printf("close: drain limit %v reached, closing with work still running: %s", limit, left) // Seq: seq-db-close.md#1.2.1
+	}
 }
 
 // addChunker registers c with microfts2 under name and mirrors it into
@@ -1207,8 +1359,8 @@ func (db *DB) MutateConfig(fn func(*Config) error) error {
 
 // installConfig publishes cfg: every holder of the configuration is pointed at
 // it at once. The one place a Config is published, and so the one place a
-// change is announced.
-// CRC: crc-DB.md | R3673, R3675, R3700, R3702
+// change is announced. On the actor (R3865).
+// CRC: crc-DB.md | R3673, R3675, R3700, R3702, R3865
 func (db *DB) installConfig(cfg *Config) {
 	db.config = cfg
 	db.scanner.config = cfg
@@ -1216,11 +1368,28 @@ func (db *DB) installConfig(cfg *Config) {
 	db.indexer.config = cfg
 	db.matcher.Dotfiles = cfg.Dotfiles
 	db.scanner.Links().SetConfig(cfg)
-	// R3700-R3702: posted with Do, never Sync: MutateConfig is already on
-	// the actor and ReloadConfig is not, and Do is safe from both.
+	offerConfig(db.configSink, cfg) // Seq: seq-file-change.md#3.1 | R3866
+	// R3700-R3702: posted with Do, never Sync, since a Sync from the actor
+	// deadlocks.
 	if db.pubsub != nil {
 		db.Do((*DB).announceConfig)
 	}
+}
+
+// offerConfig leaves cfg in the one-slot handoff, replacing any Config still
+// waiting there: the watch loop only ever wants the newest. It never blocks,
+// because the actor is the only sender, so once the slot is emptied nothing
+// else can fill it before the send. A nil sink (no watcher) takes nothing.
+// CRC: crc-DB.md | Seq: seq-file-change.md#3.1 | R3866
+func offerConfig(sink chan *Config, cfg *Config) {
+	if sink == nil {
+		return
+	}
+	select {
+	case <-sink:
+	default:
+	}
+	sink <- cfg
 }
 
 const (
@@ -1346,50 +1515,15 @@ func (db *DB) ReloadConfig() error {
 	return nil
 }
 
-// IsIndexable returns true if path would be indexed by any configured source.
-// CRC: crc-DB.md | Seq: seq-file-change.md | R388, R392, R2133
-func (db *DB) IsIndexable(path string) bool {
-	for _, src := range db.config.Sources {
-		if IsGlob(src.Dir) {
-			continue
-		}
-		relPath, err := filepath.Rel(src.Dir, path)
-		if err != nil || strings.HasPrefix(relPath, "..") {
-			continue // path not under this source
-		}
-		includes, excludes := db.config.EffectivePatterns(src)
-		if db.matcher.Classify(includes, excludes, path, src.Dir, false) == Included {
-			return true
-		}
-	}
-	return false
-}
+// IsIndexable reports whether db.config would index path. On the actor; the
+// watch loop asks its own copy instead (R3867).
+// CRC: crc-DB.md | R392, R3867
+func (db *DB) IsIndexable(path string) bool { return db.config.IsIndexable(path) }
 
-// IsWatchableDir reports whether the live watcher should descend into and
-// watch dir. It is the directory analog of IsIndexable: it applies the same
-// directory-classification rule the Scanner uses to descend (Classify with
-// isDir=true is not Excluded), so watch coverage equals scan coverage. Unlike
-// IsIndexable it passes isDir=true (directory patterns) and accepts Unresolved
-// as well as Included — the Scanner descends into Unresolved directories. With
-// dotfiles=true a non-excluded dot-directory (e.g. .scratch/) is watchable
-// while a directory excluded as a directory (e.g. .git/) is not.
-// CRC: crc-DB.md | Seq: seq-file-change.md#1.1.1 | R2952
-func (db *DB) IsWatchableDir(path string) bool {
-	for _, src := range db.config.Sources {
-		if IsGlob(src.Dir) {
-			continue
-		}
-		relPath, err := filepath.Rel(src.Dir, path)
-		if err != nil || strings.HasPrefix(relPath, "..") {
-			continue // path not under this source
-		}
-		includes, excludes := db.config.EffectivePatterns(src)
-		if db.matcher.Classify(includes, excludes, path, src.Dir, true) != Excluded {
-			return true
-		}
-	}
-	return false
-}
+// IsWatchableDir reports whether the live watcher should descend into dir
+// under db.config. On the actor; the watch loop asks its own copy (R3867).
+// CRC: crc-DB.md | R2952, R3867
+func (db *DB) IsWatchableDir(path string) bool { return db.config.IsWatchableDir(path) }
 
 // FTS returns the microfts2 database (for creating ChunkCaches).
 func (db *DB) FTS() *microfts2.DB {
@@ -2478,7 +2612,14 @@ func (db *DB) releaseAfterScanBurst() {
 func (db *DB) runScanBounded(fn func(release func())) {
 	release := func() {}
 	if db.scanSem != nil {
-		db.scanSem <- struct{}{}
+		// R3877: a scan still waiting for a slot gives up once closing begins.
+		// A slot is released after its scan's store, and closing drops that
+		// store, so a waiter could otherwise wait for good and hold the drain.
+		select {
+		case db.scanSem <- struct{}{}:
+		case <-db.closeSignal: // Seq: seq-db-close.md#6.1
+			return
+		}
 		var once sync.Once
 		release = func() { once.Do(func() { <-db.scanSem }) }
 	}
@@ -2499,6 +2640,9 @@ func (db *DB) startFileScan(idx *Indexer, path string) {
 // startFileScanWith is startFileScan, optionally forced: a forced scan re-chunks
 // the whole file in place even when it is unchanged or has only grown (R3568).
 func (db *DB) startFileScanWith(idx *Indexer, path string, force bool) {
+	if db.Closing() {
+		return // R3869: no new scan once closing; the next start rescans
+	}
 	my := db.stampFileScan(path)
 
 	// Config files stay fully synchronous on the actor (R1052) — dependent content
@@ -2518,8 +2662,10 @@ func (db *DB) startFileScanWith(idx *Indexer, path string, force bool) {
 	// Bound the dispatch: the actor's spawn returns immediately, and the
 	// goroutine acquires scanSem before the heavy prepareScan, so at most
 	// runtime.NumCPU() preparations run at once and the actor never blocks. R3438
-	go db.runScanBounded(func(release func()) {
-		db.prepareFileScan(prepIdx, cfg, path, my, force, release)
+	db.spawn(workerFileScan, func() { // R3870
+		db.runScanBounded(func(release func()) {
+			db.prepareFileScan(prepIdx, cfg, path, my, force, release)
+		})
 	})
 }
 
@@ -2656,6 +2802,10 @@ func (db *DB) finishFileScan(path string, prep *scanPrep, my uint64, release fun
 	// without storing. The newer scan owns the entry and will store + retire.
 	if !db.fileScanCurrent(path, my) {
 		release() // R3612
+		return
+	}
+	if db.Closing() {
+		release() // Seq: seq-db-close.md#6.2 | R3877: the store would be dropped, and with it this release
 		return
 	}
 	db.enqueueWrite(func(ftsCopy *microfts2.DB) {

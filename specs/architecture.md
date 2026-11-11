@@ -72,6 +72,11 @@ Reads and writes take different paths through that one actor
   and writes the doc in one closure, so the write is durable before `Done` is
   observable. Parallelizing writes for throughput would silently break such
   consumers.
+- Every goroutine the actor starts against the index (the write goroutine,
+  file-scan preparations, the reconcile walk, the schedule error pass, the
+  embedding pass) starts through one spawn point that counts it, so closing
+  the database can refuse new ones and wait, bounded, for the running ones
+  (R3869-R3871; `index-durability.md` §Draining background work canonical).
 
 ## Protected resources
 
@@ -87,8 +92,11 @@ off the actor — only the Go caches above them are not.
 
 The parsed `Config` is **copy-on-write** instead: never written once
 published, every change made to a deep copy and installed by re-pointing all
-its holders at once, so any goroutine may read the one it holds. (R3673-R3675;
-`db-concurrency.md` §The configuration is copy-on-write canonical.)
+its holders at once, so any goroutine may read the one it holds. The install
+itself runs on the actor, and the watch loop holds a copy of its own, handed
+to it by each install, rather than reading the DB's. (R3673-R3675,
+R3865-R3868; `db-concurrency.md` §The configuration is copy-on-write
+canonical.)
 
 ## The operation-object discipline
 

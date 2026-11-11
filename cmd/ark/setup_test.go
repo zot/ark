@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/zot/ark"
 )
@@ -239,6 +240,9 @@ func TestStopServerForInstallAborts(t *testing.T) {
 		}
 	}()
 
+	prev := stopGraceTimeout
+	stopGraceTimeout = 300 * time.Millisecond // this server never releases; don't wait out the real grace
+	defer func() { stopGraceTimeout = prev }()
 	if err := stopServerForInstall(arkRoot); err == nil {
 		t.Fatal("stopServerForInstall should return an error when the server will not stop")
 	}

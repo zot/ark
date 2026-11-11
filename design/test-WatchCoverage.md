@@ -43,6 +43,8 @@ second and every subsequent event disappear.
 path then falls to the cache exactly as it does today, which is the state
 this requirement exists to change. Confirm red.
 **Inject:** watcher.go:classifyEvent
+@alarm-hash: fd01ccfeb9725b58
+**Pulled:** 2026-11-11 — re-pulled after classifyEvent moved to the watch loop own Config (#228): with the linkCandidate arm deleted, "classifyEvent(link) = 2, want 1", the vanished path likewise, and the link written to the negative cache; restored clean
 **Refs:** crc-Server.md, seq-file-change.md#1.3.5, R3390
 
 ## Test: an event overflow reconciles

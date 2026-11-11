@@ -13,12 +13,25 @@ with zero-value holders for the scanner, searcher, indexer and matcher, which
 **Expected:** events `1` then `2`; TmpContent is exactly `@config-changed: 2` and a newline
 **Refs:** crc-DB.md, R3700, R3701
 **Code:** config_announce_test.go
+**Alarm:** 1
 **Fire alarm:** installConfig stops posting announceConfig (the pre-#185 behavior)
 **Inject:** db.go:DB.installConfig
-**Pulled:** 2026-10-29 (local) — rang: `want announcements [1 2], got []`, and the off-actor test the same
+@alarm-hash: c08364067e069985
+**Pulled:** 2026-11-11 — re-pulled after installConfig gained the watch-loop offer (#228), delegated in a worktree at fbd9374: the announceConfig post removed, "want announcements [1 2], got []" and the off-actor test "want [1], got []"; restored clean *Earlier —* 2026-10-29 (local) — rang: `want announcements [1 2], got []`, and the off-actor test the same
+## Test: each install announces a new count, injection 2
+**Purpose:** a further injection against the test above, which it shares
+**Refs:** crc-DB.md, R3700, R3701
+**Code:** config_announce_test.go
+**Alarm:** 2
 **Fire alarm:** announceConfig appends instead of replacing, so the document accumulates every count
 **Inject:** db.go:DB.announceConfig
 **Pulled:** 2026-10-29 (local) — rang: `document = "@config-changed: 1\n@config-changed: 2\n"`
+
+## Test: each install announces a new count, injection 3
+**Purpose:** a further injection against the test above, which it shares
+**Refs:** crc-DB.md, R3700, R3701
+**Code:** config_announce_test.go
+**Alarm:** 3
 **Fire alarm:** announceConfig stops advancing the count, so a replace with the same value publishes nothing (PublishTmpDiff fires only on change)
 **Inject:** db.go:DB.announceConfig
 **Pulled:** 2026-10-29 (local) — rang: `want announcements [1 2], got [0]`
@@ -36,6 +49,8 @@ with zero-value holders for the scanner, searcher, indexer and matcher, which
 **Expected:** `tmp://ark/config.md` does not exist
 **Refs:** crc-DB.md, R3702
 **Code:** config_announce_test.go
+**Alarm:** 4
 **Fire alarm:** installConfig posts the announcement whether or not pub/sub is wired
 **Inject:** db.go:DB.installConfig
-**Pulled:** 2026-10-29 (local) — rang: `tmp://ark/config.md written with no pub/sub`
+@alarm-hash: c08364067e069985
+**Pulled:** 2026-11-11 — re-pulled after installConfig gained the watch-loop offer (#228), delegated in a worktree at fbd9374: the post made unconditional, "tmp://ark/config.md written with no pub/sub"; restored clean *Earlier —* 2026-10-29 (local) — rang: `tmp://ark/config.md written with no pub/sub`

@@ -137,5 +137,5 @@ No alarm of its own: swapping truncation before the commit did not turn it red (
 **Alarm:** 11
 **Fire alarm:** drop the writeFillRecord call from DB.close; red is no compact_fill record after Close
 **Inject:** db.go:DB.close
-@alarm-hash: cd709e0210a242a1
-**Pulled:** 2026-11-05 — rang — writeFillRecord call dropped from DB.close: TestCloseWritesFillRecord red, no compact_fill record after Close; restored clean
+@alarm-hash: 69c0286f1adb6022
+**Pulled:** 2026-11-11 — re-pulled after close gained the drain (#229), delegated in a worktree at fbd9374: writeFillRecord removed from close, "no compact_fill record after Close"; restored clean *Earlier —* 2026-11-05 — rang — writeFillRecord call dropped from DB.close: TestCloseWritesFillRecord red, no compact_fill record after Close; restored clean

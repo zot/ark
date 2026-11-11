@@ -60,6 +60,8 @@ Opened by Bill, 2026-11-03.
       In ui-engine. See Item 24.
 - [ ] **Item 25 — console windows flicker when a console-less ark starts subprocesses.**
       **OPEN (not queued.)** Seen once, not reproduced. See Item 25.
+- [ ] **Item 26 — a standard UI port, set in ark.toml.** **OPEN (not queued.)**
+      `/mini-spec`. Proposed, not decided. See Item 26.
 
 ## What prompted it
 
@@ -507,6 +509,23 @@ Items 10 to 14 came out of Item 2's first run; Bill's calls on each,
   `CREATE_NO_WINDOW` on its children today. First step: reproduce by starting
   `serve` detached as #208 does and watching the desktop; then give the server's
   Windows subprocesses `CREATE_NO_WINDOW`.
+- **Item 26.** Proposed by Bill, 2026-11-11: `ark.toml` names a standard port
+  for the UI's HTTP server, and ark listens on it. A second setting says what
+  happens when the port is taken: true falls back to a random port (logged),
+  false refuses to start. A fixed port gives the UI a stable address for
+  bookmarks, the Start Menu entry (Item 5) and the browser opener. How it
+  stands today, read from the code on 2026-11-11 and not run: the UI port is
+  random at every start (flib's `Port` 0). A UI reload re-binds the port it
+  had (`savedPort` in server.go's reload), and ui-engine's `net.Listen`
+  returns an error when the port is taken; the reload's comment says the port
+  "may differ if saved port was unavailable", but nothing there falls back.
+  Why the fallback setting matters on Windows: Bill has seen kubo fail to
+  restart there until stopped and started by hand, with sockets lingering
+  after the old process. A fixed port inherits that risk on every restart and
+  reload, so measure on `windows-gpu` whether an immediate re-bind of the same
+  port after a clean `ark stop` succeeds before choosing the default. Open:
+  key names and table, both defaults (Bill's call), and how this meets
+  Item 6. The keys go in `specs/config.md`.
 
 ## Related
 

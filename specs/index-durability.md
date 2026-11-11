@@ -31,15 +31,19 @@ stop leaves nothing waiting in the cache. A server stops this way on
 `ark stop`, on Ctrl+C, and on the operating system's shutdown, logoff or
 window-close events, which Go delivers as SIGTERM on every platform.
 
-The index is closed first. A graceful shutdown stops accepting connections,
-then syncs and closes the index and marks it clean, and only then gives the UI
-engine its bounded time to stop. `ark stop` waits five seconds for the socket
-to be released and, on Linux, kills the server after that; when the UI's own
-shutdown came first, it could use those five seconds up and the server was
-killed before the index was closed, leaving the state `dirty` after a stop
-that looked clean (found 2026-11-02, the first live `ark stop` after this
-spec landed). The shutdown logs each step and how long it took, and the
-result of closing the index.
+The index is closed first. A graceful shutdown answers every new request on
+the socket with 503 while it drains, syncs and closes the index and marks it
+clean, and releases the socket only then, so the socket going away means the
+index has been released. After that it gives the UI engine its bounded time
+to stop. `ark stop` polls for that release, and its wait is the drain limit
+below plus a margin for syncing and closing, so a graceful stop is not killed
+mid-drain on Linux. When the UI's own shutdown came first, it could use up
+`ark stop`'s then five-second wait and the server was killed before the index
+was closed, leaving the state `dirty` after a stop that looked clean (found
+2026-11-02, the first live `ark stop` after this spec landed). Until
+2026-11-11 the socket was released first, so `ark stop` reported a server
+stopped while it was still closing the index. The shutdown logs each step and
+how long it took, and the result of closing the index.
 
 A shutdown does not wait for indexing to finish (Bill, 2026-11-02: a program
 that holds up a machine's shutdown is a nuisance when you are in a hurry to
@@ -49,6 +53,36 @@ indexed is indexed at the next start. A write that finishes after the close
 reports into the stopped actor and is dropped. Until 2026-11-02 it crashed
 the process instead, mid-shutdown, whenever indexing was busy, because the
 close cleared the actor's handle.
+
+### Draining background work
+
+Closing does wait for work that is **already running**, and starts none
+(DECIDED, Bill, 2026-11-11). Several kinds of work run off the DB actor
+against the index: the write goroutine, each file scan's preparation, the
+reconcile walk, the schedule error pass, and the embedding pass. Closing the
+index under one of them is a data race, and the race detector caught the
+embedding pass reaching the index after the close had begun (2026-11-09).
+
+So every such worker is started on the actor through one spawn point, which
+counts it by kind and refuses it once closing has begun; each worker reports
+its end back to the actor. Closing first marks the database closing, which
+abandons the writes still queued (as above) and refuses new workers, then
+waits on the actor for the count to reach zero, and only then stops the
+actor and syncs the index. A reconcile walk that ends during the drain
+applies nothing, since its results would only start more work (found
+2026-11-11, the first live stop: the apply re-watched some 3,500
+directories after the watcher had closed, logging each). A file scan never
+waits on a slot through a close either: slots are released after each scan's
+store, and closing drops the stores, so a scan still waiting gives up and a
+prepared one releases its slot itself (found on the second live stop the same
+day, when 31 waiting scans ran the drain out to its limit). The embedding
+pass can run for minutes, so it
+checks between batches and between files whether closing has begun, and
+stops there.
+
+The wait is bounded at 45 seconds. If work is still running then, closing
+goes ahead anyway and logs each kind of worker it left running and how many,
+so an overrun names its cause.
 
 ## The state file
 

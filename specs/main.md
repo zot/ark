@@ -464,7 +464,9 @@ mid-request as "teardown initiated". It then polls for release by
 dialing the socket — a successful dial means the server is still up, a
 refused dial means it is down and has released. It never uses `ark
 status` as a liveness check (status succeeds even with no server). The
-release wait is bounded by a timeout.
+release wait is bounded by a timeout long enough for the server's drain
+(see index-durability.md), since the socket is released only once the
+index is.
 
 On timeout the fallback is platform-split. On Linux, `stop` force-kills
 the PID (read from the ark-home PID file, falling back once to the
@@ -480,8 +482,10 @@ sanctioned `TerminateProcess` on Windows), the explicit escape hatch
 the user owns.
 
 Server shutdown: the graceful teardown (stop scheduler, close watcher,
-close socket, close DB, shut the UI runtime, exit 0; the DB before the UI so a
-stop timeout cannot cut the index off, see `index-durability.md`) is a single
+drain and close the DB while answering new requests with 503, close socket,
+shut the UI runtime, exit 0; the DB before the socket so its release means
+the index is released, and before the UI so a stop timeout cannot cut the
+index off, see `index-durability.md`) is a single
 reusable path invoked both by the Unix SIGTERM/SIGINT (Ctrl+C) handler
 and by the `POST /shutdown` endpoint, so `ark stop` shuts the server
 down the same way on every platform — nothing external need deliver a

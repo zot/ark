@@ -1,5 +1,5 @@
 # DB
-**Requirements:** R1-3, R5-7, R28-34, R40, R127-130, R135-138, R161-163, R166-168, R196-200, R236-255, R257, R382, R383, R392, R506, R510, R563-568, R605, R606, R617-619, R621, R622, R624-630, R636-638, R663-668, R682, R692, R714, R716, R719-721, R723, R765, R766, R909, R986-990, R993, R995, R1020-1022, R1051-1068, R1130, R1145-1150, R1507, R1508, R1517-1522, R1539-1542, R1550-1555, R1832, R1871, R1879-1882, R1903, R1909-1912, R1923-1925, R1948, R1952, R1976-1978, R1985-1987, R2028, R2086, R2088, R2138-2142, R2147-2150, R2162, R2271-2275, R2281, R2285-2287, R2366-2378, R2386, R2387, R2389-2401, R2403, R2407, R2473, R2478-2482, R2913, R2914, R2952, R2954, R2955, R2974, R2976-2978, R2981, R2982, R2986, R2989, R2994, R2998, R2999, R3005, R3047, R3051-3055, R3069, R3071, R3073, R3075, R3077, R3078, R3086, R3087, R3089, R3090, R3092, R3100-3103, R3106, R3107, R3163, R3165, R3171, R3179, R3180, R3186, R3214, R3216, R3217, R3220, R3221, R3223, R3244, R3245, R3248, R3255, R3263, R3264, R3266, R3344, R3346, R3351, R3358-3361, R3367, R3370, R3381, R3382, R3390, R3395, R3433-3436, R3567-3569, R3571, R3574, R3589, R3601, R3602, R3607-3609, R3648, R3651, R3652, R3661-3664, R3673-3675, R3700-3702, R3720, R3722, R3744, R3756, R3762, R3764, R3766-3775, R3779, R3780, R3784, R3785, R3803-3807, R3811, R3815, R3816, R3818-3823, R3834-3839, R3850, R3853, R3855-3859, R3864
+**Requirements:** R1-3, R5-7, R28-34, R40, R127-130, R135-138, R161-163, R166-168, R196-200, R236-255, R257, R382, R383, R392, R506, R510, R563-568, R605, R606, R617-619, R621, R622, R624-630, R636-638, R663-668, R682, R692, R714, R716, R719-721, R723, R765, R766, R909, R986-990, R993, R995, R1020-1022, R1051-1068, R1130, R1145-1150, R1507, R1508, R1517-1522, R1539-1542, R1550-1555, R1832, R1871, R1879-1882, R1903, R1909-1912, R1923-1925, R1948, R1952, R1976-1978, R1985-1987, R2028, R2086, R2088, R2138-2142, R2147-2150, R2162, R2271-2275, R2281, R2285-2287, R2366-2378, R2386, R2387, R2389-2401, R2403, R2407, R2473, R2478-2482, R2913, R2914, R2952, R2954, R2955, R2974, R2976-2978, R2981, R2982, R2986, R2989, R2994, R2998, R2999, R3005, R3047, R3051-3055, R3069, R3071, R3073, R3075, R3077, R3078, R3086, R3087, R3089, R3090, R3092, R3100-3103, R3106, R3107, R3163, R3165, R3171, R3179, R3180, R3186, R3214, R3216, R3217, R3220, R3221, R3223, R3244, R3245, R3248, R3255, R3263, R3264, R3266, R3344, R3346, R3351, R3358-3361, R3367, R3370, R3381, R3382, R3390, R3395, R3433-3436, R3567-3569, R3571, R3574, R3589, R3601, R3602, R3607-3609, R3648, R3651, R3652, R3661-3664, R3673-3675, R3700-3702, R3720, R3722, R3744, R3756, R3762, R3764, R3766-3775, R3779, R3780, R3784, R3785, R3803-3807, R3811, R3815, R3816, R3818-3823, R3834-3839, R3850, R3853, R3855-3859, R3864-3867, R3869-3872, R3876, R3877
 
 Main ark facade. Owns the bbolt database lifecycle — the file is microfts2's
 (`fts.DB() *bbolt.DB`); ark opens its own `ark` bucket inside it, and a
@@ -155,7 +155,35 @@ document this on the API. (R986, R993, R995, R3163)
   a dry run this process's ExtMap is ahead of the index: the caller
   closes the DB rather than going on to use it. Returns
   TaglessClearResult {Files, Chunks, Before, After map[string]RecordStats}.
-- Close(): close in reverse order (store, fts) (R1923)
+- Close(): close in reverse order (store, fts) (R1923), after a drain
+  (R3869): beginClose on the actor, then wait for the running workers to end,
+  bounded by the drain limit (closeDrainLimit, 45 s; drainLimit overrides it in
+  tests), logging outstandingWork when the limit runs out (R3871). Only then
+  stop the actor. Seq: seq-db-close.md#1
+- spawn(kind, fn) (on the actor): the one place a goroutine working against
+  the index starts — the write goroutine, a file scan's preparation, the
+  reconcile walk, the schedule error pass, the embedding pass. Refuses once
+  closing has begun; otherwise counts the worker by kind and posts
+  workerDone back when fn returns (R3870). Seq: seq-db-close.md#2
+- workerDone(kind) (on the actor): uncount, and release the drain waiters
+  when closing and none remain (R3870).
+- launchReconcileWalk under close: a walk that ends after closing began
+  skips its apply, so the drain's tail starts no refresh and no watches
+  (R3876). Seq: seq-db-close.md#5
+- File scans under close: runScanBounded stops waiting for a slot once
+  closing begins, and finishFileScan releases the slot rather than queue a
+  store that closing would drop. A slot is released after its scan's store,
+  so without this one dropped store strands every waiting scan and the drain
+  runs out its limit (R3877; found 2026-11-11 on the second live stop: 31
+  file scans). Seq: seq-db-close.md#6
+- beginClose() (on the actor): close closeSignal, abandon the queued
+  writes; enqueueWrite drops writes from then on (R3869).
+- Closing(): whether closing has begun, read from closeSignal, so safe on
+  any goroutine (R3872).
+- outstandingWork() (on the actor): the running workers by kind, for the
+  drain's timeout log (R3871).
+- workers, drainWaiters (actor state), closeSignal (closed once by
+  beginClose; nil on a hand-built test DB, made by beginClose then).
 - TagList(): delegate to Store.ListTags
 - TagCounts(tags): delegate to Store.TagCounts
 - TagFiles(tags): delegate to Store.TagFiles, resolve fileids to paths/sizes
@@ -225,9 +253,15 @@ document this on the API. (R986, R993, R995, R3163)
 - installConfig(cfg): the one place a Config is published: points db.config,
   the scanner, the searcher, the indexer and the LinkTable at cfg and sets the
   matcher's Dotfiles. Used by MutateConfig and ReloadConfig (R3673, R3675).
+  Runs on the actor, as both of them do beside a server (R3865). With a
+  watch loop subscribed (configSink set), it offers cfg to the watch loop's
+  one-slot handoff, newest wins, never blocking: the actor is the only
+  sender, so emptying the slot and then filling it cannot wait (R3866).
   With pub/sub wired (a server), it then posts announceConfig to the actor
-  with Do, never Sync, since MutateConfig is already on the actor and
-  ReloadConfig is not (R3700-R3702).
+  with Do, never Sync, since a Sync from the actor deadlocks (R3700-R3702).
+- configSink: chan *Config — the watch loop's handoff, cap 1; nil without a
+  watcher. Set on the actor in the same turn that hands the watch loop its
+  first copy, so no install falls between the two (R3866).
 - announceConfig(): on the actor, advances configsAnnounced and replaces
   `tmp://ark/config.md` with `@config-changed: N` (UpdateTmpFile, AddTmpFile
   the first time), so PublishTmpDiff fires the one new value (R3700, R3701).
@@ -375,10 +409,13 @@ document this on the API. (R986, R993, R995, R3163)
 - TmpFiles(): list all tmp:// paths from the overlay
 - Init seeding: if ark.toml exists, read case_insensitive/aliases from it
 - SourcesCheck(): delegate to Config.ResolveGlobs, add new sources, flag MIA, report orphans
-- IsIndexable(path): find which source the path belongs to, get effective
+- IsIndexable(path), IsWatchableDir(path): on the actor, delegate to
+  Config.IsIndexable / Config.IsWatchableDir of db.config. The watch loop
+  asks its own copy instead (R3867).
+- (Config) IsIndexable(path): find which source the path belongs to, get effective
   patterns, call Matcher.Classify with both abs path and source dir.
   Returns true if any source would index it.
-- IsWatchableDir(path): the directory analog of IsIndexable for the live
+- (Config) IsWatchableDir(path): the directory analog of IsIndexable for the live
   watcher (R2952). Finds the claiming source, gets effective patterns, and
   returns true iff Matcher.Classify(isDir=true) is not Excluded — the same
   descent rule the Scanner uses. Differs from IsIndexable in two ways: isDir=true

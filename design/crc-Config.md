@@ -1,5 +1,5 @@
 # Config
-**Requirements:** R8-14, R22-27, R143-146, R148-151, R157-159, R194, R195, R200, R201, R203, R205-209, R340, R341, R396, R397, R624, R625, R631-635, R646, R853-856, R938, R943, R947-960, R1012, R1274, R1588-1592, R1919-1922, R1938, R2125, R2143-2150, R2728-2741, R2767, R2768, R2781, R2798-2800, R2811, R2822, R2830-2837, R2856, R2862, R2886, R2892, R2964-2966, R2968, R3041, R3135, R3171, R3195, R3198-3203, R3218, R3220, R3268, R3278, R3288-3290, R3292, R3329-3331, R3354, R3381, R3487, R3581-3583, R3589, R3673, R3674, R3676, R3678, R3714, R3743, R3783, R3807-3809, R3824, R3831, R3845, R3848
+**Requirements:** R8-14, R22-27, R143-146, R148-151, R157-159, R194, R195, R200, R201, R203, R205-209, R340, R341, R396, R397, R624, R625, R631-635, R646, R853-856, R938, R943, R947-960, R1012, R1274, R1588-1592, R1919-1922, R1938, R2125, R2143-2150, R2728-2741, R2767, R2768, R2781, R2798-2800, R2811, R2822, R2830-2837, R2856, R2862, R2886, R2892, R2964-2966, R2968, R3041, R3135, R3171, R3195, R3198-3203, R3218, R3220, R3268, R3278, R3288-3290, R3292, R3329-3331, R3354, R3381, R3487, R3581-3583, R3589, R3673, R3674, R3676, R3678, R3714, R3743, R3783, R3807-3809, R3824, R3831, R3845, R3848, R3867
 
 Parses, validates, and mutates ark.toml. Provides the effective pattern
 sets for each source directory. Explains pattern resolution for any file.
@@ -210,6 +210,7 @@ Per-tag config block parsed from `[schedule.tag.X]`. (R2830, R2831)
   to user's home (os/user.Lookup first, ~/../user fallback). R947-R952.
   Called at config load and CLI flag parsing boundaries.
 - ExpandTildeSlice(paths []string) []string: expand tilde in each element.
+- IsIndexable(path), IsWatchableDir(path): whether a source of this Config would index the file, or the live watcher descend into the directory (crc-DB.md has the rules). Functions of the Config alone, through a Matcher built from its Dotfiles, so whoever holds a Config can ask them off the actor: the watch loop asks its own copy (R3867).
 - ShowWhy(filePath): explain why a file is included/excluded/unresolved — returns the matching pattern(s), source (global, per-source, .gitignore, .arkignore), and whether include-wins-conflicts applied. Reads ignore files at query time.
 - IsScheduleTag(tag string) bool: true when a `[schedule.tag.X]`
   block exists for `tag`. (R2833)

@@ -2243,3 +2243,52 @@ func validatePattern(pattern string) error {
 	}
 	return nil
 }
+
+// IsIndexable returns true if path would be indexed by any configured source.
+// A function of the Config alone, so a holder off the actor (the watch loop,
+// with its own copy) can ask it (R3867).
+// CRC: crc-Config.md | Seq: seq-file-change.md#1.3.2 | R388, R392, R2133, R3867
+func (c *Config) IsIndexable(path string) bool {
+	m := &Matcher{Dotfiles: c.Dotfiles}
+	for _, src := range c.Sources {
+		if IsGlob(src.Dir) {
+			continue
+		}
+		relPath, err := filepath.Rel(src.Dir, path)
+		if err != nil || strings.HasPrefix(relPath, "..") {
+			continue // path not under this source
+		}
+		includes, excludes := c.EffectivePatterns(src)
+		if m.Classify(includes, excludes, path, src.Dir, false) == Included {
+			return true
+		}
+	}
+	return false
+}
+
+// IsWatchableDir reports whether the live watcher should descend into and
+// watch dir. It is the directory analog of IsIndexable: it applies the same
+// directory-classification rule the Scanner uses to descend (Classify with
+// isDir=true is not Excluded), so watch coverage equals scan coverage. Unlike
+// IsIndexable it passes isDir=true (directory patterns) and accepts Unresolved
+// as well as Included — the Scanner descends into Unresolved directories. With
+// dotfiles=true a non-excluded dot-directory (e.g. .scratch/) is watchable
+// while a directory excluded as a directory (e.g. .git/) is not.
+// CRC: crc-Config.md | Seq: seq-file-change.md#1.1.1 | R2952, R3867
+func (c *Config) IsWatchableDir(path string) bool {
+	m := &Matcher{Dotfiles: c.Dotfiles}
+	for _, src := range c.Sources {
+		if IsGlob(src.Dir) {
+			continue
+		}
+		relPath, err := filepath.Rel(src.Dir, path)
+		if err != nil || strings.HasPrefix(relPath, "..") {
+			continue // path not under this source
+		}
+		includes, excludes := c.EffectivePatterns(src)
+		if m.Classify(includes, excludes, path, src.Dir, true) != Excluded {
+			return true
+		}
+	}
+	return false
+}

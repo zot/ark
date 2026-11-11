@@ -183,6 +183,9 @@ func isErrorFile(dbPath, path string) bool {
 // never overlap; the watcher indexes the files.
 // CRC: crc-ScheduleErrors.md | Seq: seq-schedule-errors.md#2.2, seq-schedule-errors.md#2.3, seq-schedule-errors.md#3.3 | R3720, R3721, R3722
 func (db *DB) maybeStartErrorPass() {
+	if db.Closing() {
+		return // R3869: no new pass once closing
+	}
 	se := &db.scheduleErrors
 	records, ok := se.take(db.writeIdle())
 	if !ok {
@@ -198,7 +201,7 @@ func (db *DB) maybeStartErrorPass() {
 		se.running = false
 		return
 	}
-	go func() {
+	db.spawn(workerErrorPass, func() { // R3870
 		if err := applyErrorWrites(dir, writes); err != nil {
 			log.Printf("schedule errors: %v", err)
 		}
@@ -206,7 +209,7 @@ func (db *DB) maybeStartErrorPass() {
 			se.running = false
 			db.checkWriteIdle()
 		})
-	}()
+	})
 }
 
 // reconcileErrorEntries makes the schedule-parsing entries in store match

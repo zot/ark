@@ -2065,6 +2065,18 @@ func (l *Librarian) enqueueStoreWrite(write func()) {
 // regeneration path, since rebuild drops ED via DropEmbeddings and
 // the next pass repopulates from the surviving D records.
 // CRC: crc-Librarian.md | Seq: seq-tag-embed.md | R1292, R1293, R1295, R2152, R2158, R2161
+// stopForClose reports whether the database has begun closing, logging it, so
+// an embedding pass stops between batches and files rather than holding up the
+// close (the drain would otherwise wait out a pass that can run for minutes).
+// CRC: crc-Librarian.md | Seq: seq-db-close.md#4.1 | R3872
+func (l *Librarian) stopForClose() bool {
+	if !l.db.Closing() {
+		return false
+	}
+	log.Printf("librarian: the database is closing; stopping the embedding pass")
+	return true
+}
+
 func (l *Librarian) BatchEmbed() error {
 	if !l.EmbeddingAvailable() {
 		return nil
@@ -2103,6 +2115,9 @@ func (l *Librarian) BatchEmbed() error {
 	// CRC: crc-Librarian.md | R1285, R1287, R1288
 	batchSize := 50
 	for i := 0; i < len(missingTags); i += batchSize {
+		if l.stopForClose() { // R3872
+			return nil
+		}
 		end := min(i+batchSize, len(missingTags))
 		batch := missingTags[i:end]
 		texts := make([]string, len(batch))
@@ -2128,6 +2143,9 @@ func (l *Librarian) BatchEmbed() error {
 	// preserved, hyphens in the tag name converted to spaces (R1288).
 	// CRC: crc-Librarian.md | R1286, R1288
 	for i := 0; i < len(missingTvids); i += batchSize {
+		if l.stopForClose() { // R3872
+			return nil
+		}
 		end := min(i+batchSize, len(missingTvids))
 		batch := missingTvids[i:end]
 		texts := make([]string, 0, len(batch))
@@ -2162,6 +2180,9 @@ func (l *Librarian) BatchEmbed() error {
 	// alone — no tag name, no hyphen-to-space rewrite. ED is queried
 	// chunk → tag, so name-as-cue would bias the vector. R2152, R2158
 	for i := 0; i < len(missingDefs); i += batchSize {
+		if l.stopForClose() { // R3872
+			return nil
+		}
 		end := min(i+batchSize, len(missingDefs))
 		batch := missingDefs[i:end]
 		texts := make([]string, len(batch))
@@ -2359,6 +2380,9 @@ func (l *Librarian) batchEmbedChunks(paths []string) error {
 	var noTierSentinels []uint64 // R3004: chunkIDs fitting no tier, sentineled on the actor after Pass 1
 
 	for _, fp := range sorted {
+		if l.stopForClose() { // R3872: between files
+			return nil
+		}
 		fileID := fp.fileID
 
 		finfo, err := l.db.fts.FileInfoByID(fileID)
@@ -2460,6 +2484,9 @@ func (l *Librarian) batchEmbedChunks(paths []string) error {
 		var cachedStrategy string
 		chunkCache := l.db.fts.NewChunkCache()
 		for i := 0; i < len(refs); i += tier.Parallel {
+			if l.stopForClose() { // R3872: between batches
+				return nil
+			}
 			end := min(i+tier.Parallel, len(refs))
 			batch := refs[i:end]
 

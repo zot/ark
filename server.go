@@ -55,7 +55,9 @@ type Server struct {
 	uiRuntime          *flib.Runtime
 	updates            *UpdateBridge // R3540: the UI's requested-update runs; nil if os.Executable failed
 	watcher            *fsnotify.Watcher
-	ignoredPaths       map[string]struct{} // negative cache: non-indexable paths
+	ignoredPaths       map[string]struct{} // negative cache: non-indexable paths; watch loop only, cleared by takeConfig (R3868)
+	watchConfig        *Config             // the watch loop's own copy, which classifies its events (R3867)
+	configHandoff      chan *Config        // where installConfig leaves each new Config for the watch loop (R3866)
 	indexingMu         sync.Mutex
 	indexingSources    []string // source dirs currently being indexed
 	uiPort             int      // HTTP port the ui-engine is listening on (0 if not started)
@@ -724,8 +726,24 @@ func Serve(dbPath string, opts ServeOpts) error {
 	// R3146: the gate wraps the whole mux so `ark ui event` is refused while an
 	// orchestrator owns event routing. A wrapper rather than a route because
 	// flib already registered /wait and a second registration would collide.
-	// CRC: crc-Server.md | R3778
-	return srv.serveExitError(http.Serve(listener, srv.gateFrictionlessWait(mux)))
+	// R3873: the outermost gate answers 503 once a shutdown has begun.
+	// CRC: crc-Server.md | R3778, R3873
+	return srv.serveExitError(http.Serve(listener, srv.gateShutdown(srv.gateFrictionlessWait(mux))))
+}
+
+// gateShutdown answers every request with 503 once a graceful shutdown has
+// begun. The socket stays open while the database drains, so that its release
+// can mean the index is released, and nothing may start work against a
+// closing database meanwhile.
+// CRC: crc-Server.md | Seq: seq-db-close.md#3.1 | R3873
+func (srv *Server) gateShutdown(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if srv.shuttingDown.Load() {
+			http.Error(w, "ark is shutting down", http.StatusServiceUnavailable)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // serveExitError maps the main serve loop's exit error to what Serve should
@@ -755,7 +773,7 @@ func (srv *Server) serveExitError(err error) error {
 // (R175) and the POST /shutdown endpoint (R3441), so the sequence is identical
 // on every platform — nothing external need deliver a signal, which Windows
 // does not do for SIGTERM.
-// CRC: crc-Server.md | R175, R3776, R3777, R3778
+// CRC: crc-Server.md | Seq: seq-db-close.md#3 | R175, R3778, R3873, R3875
 func (srv *Server) gracefulShutdown(reason string) {
 	// R3778: latch first, before closing the listener below, so the main serve
 	// loop waits for this teardown's exit instead of returning or reporting the
@@ -769,16 +787,18 @@ func (srv *Server) gracefulShutdown(reason string) {
 	if srv.watcher != nil {
 		srv.watcher.Close()
 	}
-	srv.listener.Close()
-	// R3776: the index closes before the UI runtime stops. `ark stop` waits
-	// five seconds for the socket and then kills the server; with the UI's
-	// shutdown first, it could use them up and the index was never synced.
+	// R3873: the database drains and closes while the socket stays open,
+	// answering 503 (gateShutdown); the listener closes only after, so the
+	// socket's release, which `ark stop` polls for, means the index is
+	// released. The UI runtime stops last, so its own bounded shutdown cannot
+	// use up `ark stop`'s wait before the index is synced.
 	step := time.Now()
-	if err := srv.db.Close(); err != nil {
+	if err := srv.db.Close(); err != nil { // Seq: seq-db-close.md#3.3
 		log.Printf("shutdown: closing the database failed after %v: %v", time.Since(step).Round(time.Millisecond), err)
 	} else {
 		log.Printf("shutdown: database synced and closed in %v", time.Since(step).Round(time.Millisecond))
 	}
+	srv.listener.Close() // Seq: seq-db-close.md#3.4
 	if srv.uiRuntime != nil {
 		step = time.Now()
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -1192,6 +1212,9 @@ func (srv *Server) beginEmbedPass() bool {
 // CRC: crc-Server.md | R3416, R3580
 func (srv *Server) endEmbedPass() {
 	srv.embedding = false
+	if srv.db.Closing() {
+		return // R3870: no deferred pass starts once the database is closing
+	}
 	switch {
 	case srv.embedFullPending:
 		srv.launchFullEmbed(srv.db)
@@ -1283,7 +1306,7 @@ func (srv *Server) launchLimitedEmbed(db *DB, paths []string) {
 // embed-pass guard on the db.svc actor.
 // CRC: crc-Server.md | Seq: seq-reconcile.md#2.4 | R1292, R1295, R1609, R3414, R3416, R3580
 func (srv *Server) runEmbedPass(db *DB, label string, paths []string) {
-	go func() {
+	started := db.spawn(workerEmbedPass, func() { // R3870
 		// Clear the guard only after this pass's store writes drain, so the
 		// next pass's Pass-1 EC check sees them committed (the old
 		// one-closure ordering, preserved). The clear is enqueued as a
@@ -1309,7 +1332,10 @@ func (srv *Server) runEmbedPass(db *DB, label string, paths []string) {
 		if err != nil {
 			log.Printf("%s: batch embed chunks: %v", label, err)
 		}
-	}()
+	})
+	if !started {
+		srv.embedding = false // closing: release the slot the caller claimed
+	}
 }
 
 // processScheduleItems runs EnsureUpcoming for accumulated schedule items
@@ -4196,7 +4222,7 @@ func (srv *Server) handleScheduleSuppress(w http.ResponseWriter, r *http.Request
 		return
 	}
 	// Reload config so the scheduler sees the change on its next pass.
-	if err := srv.db.ReloadConfig(); err != nil {
+	if err := SyncVoid(srv.db, (*DB).ReloadConfig); err != nil { // R3865: install on the actor
 		log.Printf("schedule suppress: config reload failed: %v", err)
 	}
 	// R2836: drain queue entries for the now-suppressed tag so
