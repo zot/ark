@@ -80,6 +80,12 @@ pass can run for minutes, so it
 checks between batches and between files whether closing has begun, and
 stops there.
 
+A write refused because closing has begun is reported to whoever asked for
+it, so a caller waiting on its own write returns an error ("the database is
+closing") instead of waiting for good. Until 2026-11-11 a dropped write left
+such a caller, the find-connections document writer among them, blocked for
+the life of the process.
+
 The wait is bounded at 45 seconds. If work is still running then, closing
 goes ahead anyway and logs each kind of worker it left running and how many,
 so an overrun names its cause.

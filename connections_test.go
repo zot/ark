@@ -6,6 +6,7 @@ package ark
 // R2320, R2322, R2324, R2325, R2331, R2333, R2339, R2340, R2341, R2342, R2343
 
 import (
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -90,10 +91,28 @@ func setupConnections(t *testing.T) (*Librarian, *DB, *PubSub) {
 		// actor goroutine itself intentionally leaks (db.svc is never
 		// stopped, so it keeps serving WaitWritesIdle); the test process
 		// exits clean.
+		// End every request still in flight first: a pending request's
+		// elapsed ticker writes its tmp:// doc every 5 s, and one that
+		// outlived its test wrote onto the closed fts here, panicking on
+		// the nil overlay inside whatever test ran next (#222, 2026-11-11).
+		endInFlightConnections(l)
 		db.WaitWritesIdle()
 		_ = fts.Close()
 	})
 	return l, db, ps
+}
+
+// endInFlightConnections stops every request's deadline timer and closes its
+// stop channel, so no ticker or timer outlives the rig.
+func endInFlightConnections(l *Librarian) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for _, r := range l.connectionsResults {
+		if r.Timer != nil {
+			r.Timer.Stop()
+		}
+		closeStop(r)
+	}
 }
 
 // indexLine writes a single-line file and returns its first chunk ID +
@@ -413,5 +432,56 @@ func TestConnectionsAvailable_AdvancesOnWait(t *testing.T) {
 
 	if !l.ConnectionsAvailable() {
 		t.Fatal("expected available after WaitForConnectionsRequest")
+	}
+}
+
+// CRC: crc-Librarian.md | Test: test-FindConnections.md
+//
+// The rig ends a request still in flight when its test ends, so its ticker
+// cannot write onto the index the rig has closed.
+func TestConnectionsRigEndsInFlightRequests(t *testing.T) {
+	var l *Librarian
+	var id string
+	t.Run("pending request", func(t *testing.T) {
+		var db *DB
+		l, db, _ = setupConnections(t)
+		chunkID, _ := indexLine(t, db, "a.md", "alpha\n")
+		var err error
+		if id, err = l.FindConnectionsByChunkIDs([]uint64{chunkID}, FindConnectionsOpts{}); err != nil {
+			t.Fatal(err)
+		}
+	})
+	l.mu.Lock()
+	rec := l.connectionsResults[id]
+	l.mu.Unlock()
+	if rec == nil {
+		t.Fatal("setup: no record for the request")
+	}
+	select {
+	case <-rec.stop:
+	default:
+		t.Fatal("the request was still in flight after its test's cleanup; its ticker would write onto the closed index")
+	}
+}
+
+// CRC: crc-DB.md | Test: test-FindConnections.md | R3878
+//
+// A caller waiting on a write that closing dropped gets ErrDBClosing at once
+// instead of waiting for good.
+func TestWriteRefusedByCloseReturnsError(t *testing.T) {
+	db := newWalkDB(t)
+	SyncVoid(db, func(db *DB) error { db.beginClose(); return nil })
+	l := &Librarian{db: db}
+	done := make(chan error, 1)
+	go func() {
+		done <- l.writeConnectionsDoc(&ConnectionsRecord{Path: "tmp://ark/connections/x.md"}, false)
+	}()
+	select {
+	case err := <-done:
+		if !errors.Is(err, ErrDBClosing) {
+			t.Fatalf("writeConnectionsDoc while closing = %v, want ErrDBClosing", err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("writeConnectionsDoc waited for a write that closing dropped")
 	}
 }

@@ -7644,10 +7644,13 @@ func (srv *Server) registerLuaFunctions() {
 			}
 			ch := make(chan outcome, 1)
 			if err := SyncVoid(srv.db, func(db *DB) error {
-				db.enqueueWrite(func(_ *microfts2.DB) {
+				accepted := db.enqueueWrite(func(_ *microfts2.DB) {
 					res, err := srv.librarian.SweepHotCorrelations()
 					ch <- outcome{res, err}
 				})
+				if !accepted {
+					return ErrDBClosing // R3878
+				}
 				return nil
 			}); err != nil {
 				L.Push(lua.LNil)

@@ -170,3 +170,27 @@ elapsed-tick value across two updates does **not** generate an
 event (R2284 / centralized publish only-on-change behavior).
 
 **Refs:** seq-find-connections.md, seq-tmp-subscription.md.
+
+## Test: the rig ends a request still in flight
+**Purpose:** no request's ticker or deadline timer outlives the rig, which closes the index under a live actor; one that did wrote its tmp:// doc onto the closed index and panicked inside whichever test ran next (#222, gap O255)
+**Input:** a subtest that sets up the rig and starts a request it never finishes; after the subtest returns, its cleanup has run
+**Expected:** the request's stop channel is closed
+**Refs:** crc-Librarian.md
+**Code:** connections_test.go
+**Alarm:** 1
+**Fire alarm:** remove the endInFlightConnections call from the rig's cleanup, as it was. Red: "the request was still in flight after its test's cleanup"
+**Inject:** connections_test.go:setupConnections
+@alarm-hash: c9c8c2ceea08d540
+**Pulled:** 2026-11-11 — rang: endInFlightConnections removed from the rig cleanup, "the request was still in flight after its test cleanup; its ticker would write onto the closed index"; restored clean
+
+## Test: a write refused by close is an error
+**Purpose:** a caller waiting on a write that closing dropped is told, not left waiting
+**Input:** an actor-only DB with closing begun; writeConnectionsDoc
+**Expected:** it returns ErrDBClosing within 3 s
+**Refs:** crc-DB.md, R3878
+**Code:** connections_test.go
+**Alarm:** 2
+**Fire alarm:** make enqueueWrite report true when it drops a write. Red: "writeConnectionsDoc waited for a write that closing dropped"
+**Inject:** db.go:DB.enqueueWrite
+@alarm-hash: 4897d7048b0c88ff
+**Pulled:** 2026-11-11 — rang: enqueueWrite reporting true while dropping the write, "writeConnectionsDoc waited for a write that closing dropped" after the 3 s guard; restored clean

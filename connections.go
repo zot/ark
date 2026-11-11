@@ -329,7 +329,7 @@ func (l *Librarian) finalizeConnectionsDoc(id string, mutate func(rec *Connectio
 
 	ch := make(chan error, 1)
 	if err := SyncVoid(l.db, func(db *DB) error {
-		db.enqueueWrite(func(_ *microfts2.DB) {
+		accepted := db.enqueueWrite(func(_ *microfts2.DB) {
 			l.mu.Lock()
 			if rec.Done {
 				l.mu.Unlock()
@@ -343,6 +343,9 @@ func (l *Librarian) finalizeConnectionsDoc(id string, mutate func(rec *Connectio
 			l.mu.Unlock()
 			ch <- db.UpdateTmpFile(rec.Path, "markdown", content)
 		})
+		if !accepted {
+			return ErrDBClosing // R3878
+		}
 		return nil
 	}); err != nil {
 		return err
@@ -511,7 +514,7 @@ func (l *Librarian) writeConnectionsDoc(rec *ConnectionsRecord, create bool, bod
 	content := renderConnectionsDoc(rec, body...)
 	ch := make(chan error, 1)
 	if err := SyncVoid(l.db, func(db *DB) error {
-		db.enqueueWrite(func(_ *microfts2.DB) {
+		accepted := db.enqueueWrite(func(_ *microfts2.DB) {
 			if create {
 				_, werr := db.AddTmpFile(rec.Path, "markdown", content)
 				ch <- werr
@@ -519,6 +522,9 @@ func (l *Librarian) writeConnectionsDoc(rec *ConnectionsRecord, create bool, bod
 			}
 			ch <- db.UpdateTmpFile(rec.Path, "markdown", content)
 		})
+		if !accepted {
+			return ErrDBClosing // R3878
+		}
 		return nil
 	}); err != nil {
 		return err

@@ -781,15 +781,23 @@ func (db *DB) withFTS(fts *microfts2.DB) *DB {
 // write goroutine starts only when none is running, so write closures run
 // strictly serially — the contract finalizeConnectionsDoc's dedup relies on.
 // Must be called from inside the actor.
-func (db *DB) enqueueWrite(fn func(ftsCopy *microfts2.DB)) {
+//
+// It reports whether the write was accepted: false once closing has begun,
+// when the write is dropped, so a caller waiting on it can stop waiting. R3878
+func (db *DB) enqueueWrite(fn func(ftsCopy *microfts2.DB)) bool {
 	if db.Closing() {
-		return // R3869: closing abandons queued writes, and so drops new ones
+		return false // R3869: closing abandons queued writes, and so drops new ones
 	}
 	db.writeQueue = append(db.writeQueue, fn)
 	if !db.writing && len(db.writeQueue) == 1 {
 		db.startNextWrite()
 	}
+	return true
 }
+
+// ErrDBClosing is returned to a caller waiting on a write that closing
+// dropped. R3878
+var ErrDBClosing = errors.New("the database is closing")
 
 // CRC: crc-DB.md | Seq: seq-write-actor.md | R1054, R1055, R1056, R1059
 // startNextWrite dequeues the head of the write queue and runs it in

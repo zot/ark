@@ -1827,10 +1827,13 @@ func (l *Librarian) HandleSweepCorrelations(w http.ResponseWriter, r *http.Reque
 	}
 	ch := make(chan outcome, 1)
 	if err := SyncVoid(l.db, func(db *DB) error {
-		db.enqueueWrite(func(_ *microfts2.DB) {
+		accepted := db.enqueueWrite(func(_ *microfts2.DB) {
 			res, err := l.SweepHotCorrelations()
 			ch <- outcome{res, err}
 		})
+		if !accepted {
+			return ErrDBClosing // R3878
+		}
 		return nil
 	}); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)

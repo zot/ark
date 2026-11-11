@@ -3785,6 +3785,7 @@ implementation, not a separate format break.
 - **R3873:** While a graceful shutdown runs, the server answers every new request on its socket with 503, and closes the listener only after the database is closed, so the socket's release means the index has been released; the UI engine stops after that
 - **R3876:** A reconcile walk that ends after closing has begun applies nothing (no index changes, no new watches, no refresh); the next start reconciles again
 - **R3877:** Closing never strands a file scan on its slot: a scan still waiting for one gives up once closing begins, and a prepared scan whose store closing would drop releases its slot instead of queuing the store
+- **R3878:** A write refused because closing has begun is reported to its caller (`enqueueWrite` says whether it accepted the write), and a caller that waits on its write's completion returns `ErrDBClosing` instead of waiting
 - **R3874:** `ark stop`'s graceful release wait is the server's drain limit plus a named margin for syncing and closing the index, so a graceful stop is not killed mid-drain
 - **R3784:** Opening an index written in an older format fails with a message naming the index file, the stored and current formats, and the remedy `ark rebuild`, and does not ask for a server to be stopped, since the format is read only once the file lock is held. Nothing is rebuilt automatically.
 - **R3785:** Opening an index written in a newer format fails with a message naming the index file, both formats, and the remedy `ark update`.
