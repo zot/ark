@@ -3,5 +3,21 @@
   <style>
     html, body { margin: 0; padding: 0; overflow: hidden; }
     .ark-root { overflow: hidden; }
+
+    /* The Luhmann control (Ark.Luhmann.CONTROL): the Luhmann view's strip and
+       the main page, left of the search bar */
+    .ark-luhmann-control {
+      display: flex;
+      align-items: center;
+      gap: .5em;
+    }
+    .ark-luhmann-lamp {
+      flex: none;
+      width: .6em;
+      height: .6em;
+      border-radius: 50%;
+    }
+    .ark-luhmann-text { flex: 1; white-space: nowrap; }
+    .ark-luhmann-short { display: none; }
   </style>
 </template>

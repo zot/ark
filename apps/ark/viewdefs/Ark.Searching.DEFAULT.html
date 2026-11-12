@@ -89,6 +89,9 @@
       <!-- Right panel: search owns full height -->
       <div class="content-panel ark-detail">
 
+        <!-- Luhmann control, left of the search bar (Ark.Luhmann.CONTROL) -->
+        <div class="ark-main-luhmann" ui-view="luhmann()" ui-namespace="CONTROL"></div>
+
         <!-- Search: <ark-search> web component -->
         <ark-search id="ark-search-el" class="ark-search-component"></ark-search>
 
@@ -792,6 +795,22 @@
     }
     /* Hide source toggle bar — sidebar handles source filtering */
     #ark-search-el .ark-search-source-bar { display: none; }
+    /* Room for the Luhmann control, which sits over the bar's left end */
+    .ark-detail { position: relative; }
+    .ark-main-luhmann {
+      position: absolute;
+      top: 0;
+      left: 0;
+      height: 2.9rem;
+      padding: 0 .75rem;
+      display: flex;
+      align-items: center;
+      z-index: 1;
+      font-size: .85rem;
+    }
+    .ark-main-luhmann .ark-luhmann-text { display: none; }
+    .ark-main-luhmann .ark-luhmann-short { display: inline; }
+    #ark-search-el .ark-search-bar { padding-left: 11rem; }
     /* The view is the whole screen; there is nothing for the element's ✕ to close */
     #ark-search-el .ark-tag-search-close { display: none; }
 

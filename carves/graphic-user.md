@@ -22,12 +22,16 @@ Opened by Bill, 2026-11-03.
       See Item 5.
 - [ ] **Item 6 — an `initial_ui` setting, or not.** **OPEN (not queued.)** An
       open fork; see Item 6.
-- [ ] **Item 7 — Luhmann on the main page.** **OPEN (not queued.)**
+- [x] ~~**Item 7 — Luhmann on the main page.**~~ **LANDED (2026-11-12 — `#238`.)**
       `/ui-fast`. See Item 7.
-- [ ] **Item 8 — the Luhmann view updates on launch and stop, and gets a stop
-      control.** **OPEN (not queued.)** `/ui-fast`. A bug. See Item 8.
-- [ ] **Item 9 — a `bloodhound` search choice while Luhmann runs.** **OPEN
-      (not queued.)** `/ui-fast`. See Item 9.
+- [x] ~~**Item 8 — the Luhmann view updates on launch and stop, and gets a stop
+      control.**~~ **LANDED (2026-11-12 — `#237`.)** `/ui-fast`. A bug. See Item 8.
+- **Item 9 — a `bloodhound` search choice while Luhmann runs.** #233 added the
+      mode; what is left splits in two (Bill, 2026-11-12). See Item 9.
+  - [ ] **9.1 — the element: a live bloodhound mode.** **OPEN (not queued.)**
+        `/mini-spec`.
+  - [ ] **9.2 — the app drives it from Luhmann's state.** **OPEN (not queued.)**
+        `/ui-thorough`. Needs 9.1 and Item 7.
 - [x] ~~**Item 10 — ship ark's defaults, not a home directory.**~~ **LANDED (2026-11-03 — `#203`.)** `/mini-spec`. See Item 10.
 - [ ] **Item 11 — bring the first-run tutorial up to date.** **OPEN (not
       queued.)** `/ui-fast`. See Item 11.
@@ -35,8 +39,7 @@ Opened by Bill, 2026-11-03.
       Item 12.
 - [ ] **Item 13 — documentation links use the UI port.** **OPEN (not
       queued.)** See Item 13.
-- [ ] **Item 14 — `compressPath` handles Windows paths.** **OPEN (not
-      queued.)** `/ui-fast`. Traced; the repair is left. See Item 14.
+- [ ] **Item 14 — `compressPath` handles Windows paths.** **OPEN (#240.)** `/ui-fast`. Traced; the repair is left. See Item 14.
 - [ ] **Item 15 — Luhmann's setup page: find or install the CLI, then sign in.**
       **OPEN (not queued.)** `/mini-spec`. See Item 15.
 - [x] ~~**Item 16 — reuse the Claude desktop app's copy of the CLI.**~~ **LANDED
@@ -46,8 +49,7 @@ Opened by Bill, 2026-11-03.
       A `requests/` message to the frictionless project. See Item 17.
 - [ ] **Item 18 — trace the view-list error on every page load.** **OPEN (not
       queued.)** See Item 18.
-- [ ] **Item 19 — clicking a file in the source view opens it.** **OPEN (not
-      queued.)** `/ui-fast`. See Item 19.
+- [ ] **Item 19 — clicking a file in the source view opens it.** **OPEN (#239.)** `/ui-fast`. See Item 19.
 - [ ] **Item 20 — one Go rule for `/content` links: Lua facade, HTTP endpoint,
       and `file://` rewriting.** **OPEN (not queued.)** `/mini-spec`. See Item 20.
 - [ ] **Item 21 — the `<ark-link>` component.** **OPEN (not queued.)**
@@ -66,6 +68,9 @@ Opened by Bill, 2026-11-03.
       `/ui-fast`. Gap O273. See Item 27.
 - [ ] **Item 28 — ink-mde editors are light-on-light in dark themes.** **OPEN (#236.)**
       `/mini-spec`. Gap O277. See Item 28.
+- [ ] **Item 29 — `sys.luhmannStatus()` and `sys.luhmannStop()` in Go.** **OPEN (not queued.)**
+      `/mini-spec`. The app's Luhmann controls (Items 7, 8) run on a Lua stand-in
+      until it lands. See Item 29.
 
 ## What prompted it
 
@@ -231,6 +236,28 @@ it without leaving the page.
   Worked out the same day as Items 20 to 22: Luhmann writes the results into a
   `tmp://` document with ordinary `file://` links, and `/content` rewrites
   them, so Luhmann never builds a `/content` URL itself.
+
+  **Partly overtaken by #233 (2026-11-12).** The search view's `<ark-search>` now
+  offers a `bloodhound` mode whenever its API has `hunt`, which is always: with
+  Luhmann asleep a hunt answers with the no-Luhmann message, and with Luhmann
+  awake it shows findings with notes. What remains of this item: list the choice
+  only while Luhmann runs, at the top, and select it on a UI launch. The mode list
+  is built inside the element (`ark-search/src/ark-search-element.ts`), so that
+  part is `/mini-spec` work, not Frictionless. The results-as-a-chat idea still
+  waits on Items 20 and 21.
+
+  Split 2026-11-12 (Bill) by who knows what:
+
+  - **9.1, the element (`/mini-spec`).** `<ark-search>` reads `api.hunt` once at
+    init and lists bloodhound last. It needs a live "hunt available" property it
+    re-reads, so the mode can come and go; the bloodhound choice first in the
+    list; a way for the host to select a mode; and a fallback when bloodhound
+    disappears while selected (the mode the user had before is the natural
+    default; still open).
+  - **9.2, the app (`/ui-thorough`).** Only the app knows Luhmann's state. It sets
+    the element's availability property as Luhmann starts and stops, and selects
+    bloodhound when the launch came from the UI. It rides on the reactive Luhmann
+    state that Items 8 and 7 (#237, #238) build, and on 9.1.
 
 Items 10 to 14 came out of Item 2's first run; Bill's calls on each,
 2026-11-03.
@@ -572,6 +599,22 @@ Items 10 to 14 came out of Item 2's first run; Bill's calls on each,
   the content pages and the Curation pin editor in every theme without
   per-page `color-scheme` declarations. A new requirement, so `/mini-spec`, kept
   out of the Frictionless stream (Bill).
+
+- **Item 29.** Opened 2026-11-12 during Items 8 and 7 (#237, #238), Bill's design.
+  Lua can start a launch (`sys.luhmannLaunch`) and hears a launch's outcome on
+  `tmp://luhmann/launch.md`, but it cannot ask whether a session is hosted, and
+  nothing is published when Luhmann stops from the CLI or exits by itself. Add
+  `sys.luhmannStatus()`, returning `hosted, sessionID` from `PtyHost.Status()`
+  (`hosted` is false when there is no pty host). It is cheap, so a view binds a
+  method that calls it and every event-loop cycle re-reads it, with no polling.
+  Also add `sys.luhmannStop()`: `PtyHost.Stop()` is synchronous (SIGTERM, then
+  the transcript flush), so `sys.luhmannStop()` runs it in a goroutine and
+  returns at once (Lua is attached directly to Go, so nothing more is needed;
+  Bill), instead of the app blocking its Lua executor on `ark luhmann stop`.
+  The next `sys.luhmannStatus()` read shows the teardown. Until this lands, `apps/ark/init.lua` defines a stand-in
+  `sys.luhmannStatus` that returns `sys._fakeLuhmannStatus` and
+  `sys._fakeLuhmannSession`, which a test sets by hand; delete the stand-in when
+  the Go method exists. `specs/lua-api.md` gains both rows.
 
 ## Related
 

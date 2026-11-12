@@ -153,7 +153,13 @@ component as absolute-positioned overlays:
 
 The right panel hosts an `<ark-search>` custom element (from
 `ark-search/`) that provides the full search UI:
-- Search bar with mode selector (tag / contains / fuzzy / regex)
+- Search bar with mode selector (tag / contains / fuzzy / regex /
+  bloodhound)
+- A related-tags row under the bar: tag values and terms near the query
+  in meaning; clicking one shows its files as candidates
+- Bloodhound mode: Enter sends the query to a Luhmann hunt, shows
+  "Hunting… Ns", then the findings with Luhmann's notes, or a message
+  saying why there are none (no Luhmann, pool busy, timed out, error)
 - Stackable filter rows with OR groups
 - Source-type toggle bar (hidden — sidebar handles this)
 - Saved filter presets (chips)
@@ -161,8 +167,21 @@ The right panel hosts an `<ark-search>` custom element (from
 - Three-phase search (trigram → embedding → curation) when available
 
 The element talks to the ark server via HTTP endpoints registered
-on the UI server (`/search/grouped`, `/tags/complete`, `/tags/values`).
-A JS `SearchAPI` adapter wires the element to these endpoints.
+on the UI server (`/search/grouped`, `/tags/complete`, `/tags/values`,
+`/search/related`, `/search/related/files`, `/bloodhound/search`,
+`/bloodhound/result`, `/file/show`). A JS `SearchAPI` adapter wires the
+element to these endpoints and supplies all of the element's SearchAPI
+methods. The element's close button is hidden, since the search view
+is the whole screen and there is nothing to close.
+
+The related-tags lookup is not scoped by the sidebar filters (the
+endpoint takes none).
+
+### Luhmann on the Main Page
+
+The Luhmann control (see Luhmann View) sits to the left of the search
+bar: lamp, short status, and Launch… / Stop…, with the same
+confirmation dialogs. Launching stays an explicit button press.
 
 ### Sidebar Filter Integration
 
@@ -682,26 +701,37 @@ at `install/html/luhmann-terminal.html` (design:
   the element sizes itself to its box via ResizeObserver, R3154).
   The element's module loads from `/luhmann-terminal-element.js`
   (idempotent: skip if the custom element is already registered).
-- **Status strip** — a lamp dot plus text, driven entirely by the
-  element's bubbling `luhmann-terminal-status` event (R3159; listen
-  on `document` — the strip is the terminal's sibling, so the event
-  never bubbles through it). States: `connecting` (dim), `connected`
-  (success, shows session id), `waiting` (warning, shows attempt),
-  `asleep` (muted, "no session"). The event is pushed to Lua via the
-  JS→Lua bridge so Lua state drives the strip and button visibility.
-- **Launch button** — visible only in `asleep` state. Opens a
-  confirmation dialog that says plainly this starts a paid Claude
-  session; on confirm, calls `sys.luhmannLaunch()`. Until the Go
-  side lands (PENDING #62), init.lua defines a stub that only
-  notifies the user to run `ark luhmann launch`. A user click is an
-  explicit action, so R3114 (ark never *proactively* starts a paid
-  session) is respected.
-- **Wake on CLI launch** — the element stops probing once it
-  reports `asleep`, so a session launched from the CLI while the
-  view is showing is invisible to it. `wake()` re-mounts the element
-  (bumps a mount nonce), forcing a fresh probe. The Go-side push
-  that calls `wake()` on launch is PENDING #62; until then the user
-  can re-enter the view (showing the view always re-mounts).
+- **Luhmann state** — whether a session is hosted (and its session id)
+  comes from `sys.luhmannStatus()`, read through a bound method so every
+  event-loop cycle re-reads it and both places that show Luhmann follow
+  it (no polling). Until the Go method lands (graphic-user Item 29),
+  init.lua defines a stand-in returning `sys._fakeLuhmannStatus` and
+  `sys._fakeLuhmannSession`, which a tester sets by hand. A launch the app
+  started shows "launching…" until the outcome arrives.
+- **Launch outcome** — the app subscribes to `tmp://luhmann/launch.md`.
+  `@luhmann-hosted` ends "launching…"; `@luhmann-launch-failed` ends it
+  and notifies the user with the reason. Either way the event triggers an
+  event-loop cycle, so the status re-reads.
+- **The Luhmann control** — one presentation of the Luhmann state, used
+  in two places: the Luhmann view's status strip and the main page.
+  It shows a lamp, a status text, and one button: **Launch…** when no
+  session is hosted, **Stop…** when one is, neither while launching.
+  - **Launch…** opens a confirmation dialog that says plainly this starts
+    a paid Claude session; on confirm it calls `sys.luhmannLaunch()`. A
+    user click is an explicit action, so R3114 (ark never *proactively*
+    starts a paid session) is respected.
+  - **Stop…** opens a confirmation dialog ("this ends the session; its
+    secretaries and any hunt in progress stop"); on confirm it calls
+    `sys.luhmannStop()`. Until the Go method lands, init.lua's stand-in
+    only clears `sys._fakeLuhmannStatus` and tells the user to run
+    `ark luhmann stop`.
+- **The view follows the state** — when the hosted state changes (a
+  launch or stop from the app, the CLI, or anywhere), the Luhmann view
+  re-mounts the terminal so its body and header show the new session
+  without the user clicking away and back.
+- **Terminal detail** — the strip's text may add the element's own
+  reconnect state (`luhmann-terminal-status` events, R3159, pushed to Lua
+  through the JS→Lua bridge) while a session is hosted.
 - **Detach semantics** — leaving the view unmounts the element,
   which closes the socket; the hosted session survives (R3121,
   R3156). No terminal state is kept in Lua.

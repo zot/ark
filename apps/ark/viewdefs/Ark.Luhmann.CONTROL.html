@@ -1,0 +1,26 @@
+<template>
+  <div class="ark-luhmann-control" ui-attr-title="statusText()">
+    <span class="hidden" ui-value="syncHosted()?priority=high"></span>
+    <span class="ark-luhmann-lamp" ui-style-background="lampColor()"></span>
+    <span class="ark-luhmann-text" ui-value="statusText()"></span>
+    <span class="ark-luhmann-short">Luhmann</span>
+    <sl-button size="small" variant="primary" outline
+               ui-class-hidden="hideLaunch()" ui-action="openLaunchConfirm()">Launch…</sl-button>
+    <sl-button size="small" variant="danger" outline
+               ui-class-hidden="hideStop()" ui-action="openStopConfirm()">Stop…</sl-button>
+
+    <sl-dialog label="Launch Luhmann?" ui-attr-open="confirmOpen" ui-event-sl-after-hide="cancelLaunch()">
+      Launching starts a paid Claude session on this machine. It keeps
+      running (and spending) until you stop it.
+      <sl-button slot="footer" ui-action="cancelLaunch()">Cancel</sl-button>
+      <sl-button slot="footer" variant="primary" ui-action="confirmLaunch()">Launch</sl-button>
+    </sl-dialog>
+
+    <sl-dialog label="Stop Luhmann?" ui-attr-open="stopConfirmOpen" ui-event-sl-after-hide="cancelStop()">
+      This ends the Luhmann session. Its secretaries and any hunt in
+      progress stop with it.
+      <sl-button slot="footer" ui-action="cancelStop()">Cancel</sl-button>
+      <sl-button slot="footer" variant="danger" ui-action="confirmStop()">Stop</sl-button>
+    </sl-dialog>
+  </div>
+</template>

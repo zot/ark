@@ -1,24 +1,12 @@
 <template>
   <div class="ark-luhmann">
-    <div class="ark-luhmann-status panel-header">
-      <span class="ark-luhmann-lamp" ui-style-background="lampColor()"></span>
-      <span class="ark-luhmann-text" ui-value="statusText()"></span>
-      <sl-button size="small" variant="primary" outline class="ark-luhmann-launch"
-                 ui-class-hidden="notAsleep()" ui-action="openLaunchConfirm()">Launch…</sl-button>
-    </div>
+    <div class="ark-luhmann-status panel-header" ui-view="control()" ui-namespace="CONTROL"></div>
     <div class="ark-luhmann-term" ui-html="terminalHtml()"></div>
 
     <!-- JS→Lua bridge: the document listener below pushes status events here -->
     <span id="ark-luhmann-status-bridge" style="display:none" ui-value="statusBridge?access=rw"></span>
     <span style="display:none" ui-value="processStatus()?priority=high"></span>
 
-    <sl-dialog label="Launch Luhmann?" class="ark-luhmann-confirm"
-               ui-attr-open="confirmOpen" ui-event-sl-after-hide="cancelLaunch()">
-      Launching starts a paid Claude session on this machine. It keeps
-      running (and spending) until you stop it with <code>ark luhmann stop</code>.
-      <sl-button slot="footer" ui-action="cancelLaunch()">Cancel</sl-button>
-      <sl-button slot="footer" variant="primary" ui-action="confirmLaunch()">Launch</sl-button>
-    </sl-dialog>
   </div>
 
   <script>
@@ -58,20 +46,10 @@
     }
     .ark-luhmann-status {
       flex: none;
-      display: flex;
-      align-items: center;
-      gap: .5em;
       padding: .4em .8em;
       border-bottom: 1px solid var(--term-border, #2a2a3a);
       font-size: .85rem;
     }
-    .ark-luhmann-lamp {
-      flex: none;
-      width: .6em;
-      height: .6em;
-      border-radius: 50%;
-    }
-    .ark-luhmann-text { flex: 1; }
     /* The element's box IS the view minus the strip — its ResizeObserver
        turns any resize into a pty resize with no layout code here. */
     .ark-luhmann-term {

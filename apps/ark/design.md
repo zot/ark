@@ -114,16 +114,36 @@ Follows the worked example `install/html/luhmann-terminal.html`
 +------------------------------------------------------+
 ```
 
-The strip's lamp + text and the Launch button's visibility are
-Lua-driven: the element's bubbling `luhmann-terminal-status`
-event (listened on `document` — the strip is the terminal's
-sibling) is pushed through the JS→Lua bridge. `[Launch…]` shows
-only in `asleep` and opens an `sl-dialog` confirming a paid
-session before calling `sys.luhmannLaunch()` (init.lua stub
-until PENDING #62 lands the Go verb). The terminal mounts via
-`ui-html="terminalHtml()"`, which carries a mount nonce —
-`wake()` bumps it, re-mounting the element and forcing a fresh
-probe (the element stops probing once it announces `asleep`).
+The strip is the **Luhmann control**: `Ark.Luhmann` rendered in the
+`CONTROL` namespace (`Ark.Luhmann.CONTROL.html`), the same presentation
+the main page shows left of the search bar:
+
+```
+ ● Luhmann: awake (session be49cada…)   [Stop…]
+ ● Luhmann: asleep                      [Launch…]
+ ● Luhmann: launching…
+```
+
+**State.** `hosted()` reads `sys.luhmannStatus()` (bound, so every
+event-loop cycle re-reads it; no polling). Until Go has it (graphic-user
+Item 29) init.lua installs a stand-in returning `sys._fakeLuhmannStatus`
+and `sys._fakeLuhmannSession`; same for `sys.luhmannStop`, whose stand-in
+only clears the fake and notifies. Luhmann control goes through `sys`
+(Go, called directly as all ui-engine Lua is); the app never shells out
+to the `ark` binary for it (Bill, 2026-11-12).
+
+**Launch outcome.** `Luhmann:new()` subscribes to `tmp://luhmann/launch.md`
+(pubsub session `luhmann`): `@luhmann-hosted` ends `_launching`;
+`@luhmann-launch-failed` ends it and notifies the reason. The callback
+itself triggers a cycle, so `hosted()` re-reads.
+
+**The view follows the state.** `syncHosted()` (bound `?priority=high` in
+the CONTROL viewdef, so it runs wherever the control shows) compares `hosted()` with `_lastHosted`; on a change it
+calls `wake()`, re-mounting the terminal (fresh probe), so the body and
+header update without leaving the view. `wake()` bumps a mount nonce
+carried by `terminalHtml()`. The element's `luhmann-terminal-status`
+events still flow through the JS→Lua bridge and add "reconnecting
+(attempt N)" to the text while hosted.
 
 ## Data Model
 
@@ -146,6 +166,9 @@ probe (the element stops probing once it announces `asleep`).
 | termAttempt | number | Reconnect attempt counter (from the status event) |
 | statusBridge | string | JS→Lua bridge: JSON `{state, session, attempt}` from the status event; cleared by `processStatus()` |
 | confirmOpen | bool | Launch confirmation dialog visibility |
+| stopConfirmOpen | bool | Stop confirmation dialog visibility |
+| _launching | bool | A launch the app started, awaiting its outcome |
+| _lastHosted | bool | `hosted()` as `syncHosted()` last saw it |
 | _mountNonce | number | Bumped by `wake()`; changes `terminalHtml()` so the element re-mounts |
 
 ### Ark.Searching (renamed from Ark)
@@ -465,16 +488,29 @@ silent.
 
 | Method | Description |
 |--------|-------------|
-| new() | Create instance |
+| new() | Create instance; subscribe to the launch publication |
+| control() | Returns self, so a view can render this object in the CONTROL namespace |
+| hosted() | First result of `sys.luhmannStatus()` (false if absent or erroring) |
+| sessionId() | Second result of `sys.luhmannStatus()` ("" when none) |
+| onLaunchEvent(events) | Pubsub callback: `luhmann-hosted` clears `_launching`; `luhmann-launch-failed` clears it and notifies the reason |
+| syncHosted() | Bound `?priority=high` in the CONTROL viewdef: on a change of `hosted()`, `wake()` the terminal |
 | terminalHtml() | `<luhmann-terminal></luhmann-terminal>` + mount-nonce comment; changing the nonce re-mounts the element |
-| wake() | Reset status to "connecting", bump _mountNonce — re-mount forces a fresh probe. Public: the PENDING #62 Go push calls this on CLI launch |
+| wake() | Reset terminal status to "connecting", bump _mountNonce (re-mount forces a fresh probe) |
 | processStatus() | Bridge trigger (`?priority=high`): parse statusBridge JSON into termStatus/termSession/termAttempt, clear the bridge |
-| statusText() | Strip text per state (mirrors the worked example's wording) |
-| lampColor() | CSS color per state (`--term-*` vars, same mapping as the worked example) |
-| notAsleep() | Launch-button hiding (`ui-class-hidden`) |
-| openLaunchConfirm() | Set confirmOpen = true |
-| cancelLaunch() | Set confirmOpen = false (also wired to the dialog's sl-after-hide) |
-| confirmLaunch() | Close dialog, call `sys.luhmannLaunch()` (stub until PENDING #62) |
+| statusText() | "launching…", "awake (session X)", "reconnecting (attempt N)" (hosted and the terminal reports waiting), or "asleep" |
+| lampColor() | CSS color: launching dim, hosted success (warning while reconnecting), asleep muted |
+| canLaunch() / canStop() | Button visibility: not hosted and not launching / hosted |
+| hideLaunch() / hideStop() | Negations for `ui-class-hidden` |
+| openLaunchConfirm() / cancelLaunch() | Launch dialog open/close |
+| confirmLaunch() | Close dialog, set `_launching`, call `sys.luhmannLaunch()`; an immediate error clears `_launching` and notifies |
+| openStopConfirm() / cancelStop() | Stop dialog open/close |
+| confirmStop() | Close dialog, call `sys.luhmannStop()` (`syncHosted()` wakes the terminal when the state flips) |
+
+### Ark.Searching additions
+
+| Method | Description |
+|--------|-------------|
+| luhmann() | The shared `Ark.Luhmann` (`ark._luhmann`), rendered in the CONTROL namespace left of the search bar |
 
 ### Ark.Searching
 
@@ -500,6 +536,23 @@ path, used by the X button in the tree header.
 Key method: `searchFiltersJSON()` — builds filter_files and
 exclude_files arrays from sidebar buttons, returns JSON string.
 Read by JS SearchAPI via hidden span bridge.
+
+**JS SearchAPI (`wireArkSearch` in Ark.Searching.DEFAULT.html):** supplies
+all nine of the element's SearchAPI methods, in ES5 style:
+
+| Method | Endpoint | Notes |
+|--------|----------|-------|
+| `search`, `searchFiltered` | `POST /search/grouped` | sidebar filters as default scope |
+| `tagComplete` / `tagValueComplete` | `POST /tags/complete` / `/tags/values` | |
+| `navigate` | opens `/content/…` in a new tab | |
+| `relatedTags(query, k)` | `POST /search/related` | error → `[]` |
+| `tagFiles(tags)` | `POST /search/related/files` | flattens each answer's `groups`; not sidebar-scoped |
+| `hunt(clue)` | `POST /bloodhound/search`, then `GET /bloodhound/result?id=` | 503 → `no-luhmann`, 429 → `busy`, `X-Bloodhound-Timeout: 1` → `timeout`, else `error`; JSONL lines → `{path, range, note}` |
+| `showInFolder(path)` | `POST /file/show` | |
+
+`hunt` must be on the object before `el.api` is set: the element reads it
+once at init to decide whether to offer the bloodhound mode. The element's
+close button (`.ark-tag-search-close`) is hidden by CSS.
 
 Removed methods (now in `<ark-search>` element):
 onSearchInput, search, buildFilterOpts (replaced by searchFiltersJSON),
@@ -737,7 +790,8 @@ Read-only display object. No actions.
 | File | Type | Purpose |
 |------|------|---------|
 | Ark.DEFAULT.html | Ark | Thin shell: `ui-view="currentView()"` |
-| Ark.Luhmann.DEFAULT.html | Ark.Luhmann | Status strip (lamp + text + Launch button) over `<luhmann-terminal>` in a flex column; launch-confirm `sl-dialog`; script loads the element module and forwards `luhmann-terminal-status` events through the JS→Lua bridge |
+| Ark.Luhmann.DEFAULT.html | Ark.Luhmann | The CONTROL presentation as the status strip, over `<luhmann-terminal>` in a flex column; launch-confirm `sl-dialog`; script loads the element module and forwards `luhmann-terminal-status` events through the JS→Lua bridge |
+| Ark.Luhmann.CONTROL.html | Ark.Luhmann | The Luhmann control: lamp, status text, Launch…/Stop… buttons, and both confirmation dialogs; used by the Luhmann view's strip and the main page |
 | Ark.Searching.DEFAULT.html | Ark.Searching | Sidebar + `<ark-search>` element + JS SearchAPI bridge |
 | Ark.Messaging.DEFAULT.html | Ark.Messaging | Kanban columns with message cards |
 | Ark.Message.list-item.html | Ark.Message | Card in kanban column |

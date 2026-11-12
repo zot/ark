@@ -225,18 +225,85 @@ end
 -- install/html/luhmann-terminal.html)
 ------------------------------------------------------------------------
 
+-- The launch publication (R3326): one tmp:// document, replaced per launch.
+local LUHMANN_LAUNCH_DOC = "tmp://luhmann/launch.md"
+local LUHMANN_PUBSUB_SESSION = "luhmann"
+local TAG_LUHMANN_HOSTED = "luhmann-hosted"
+local TAG_LUHMANN_LAUNCH_FAILED = "luhmann-launch-failed"
+
 Ark.Luhmann = session:prototype("Ark.Luhmann", {
     termStatus = "connecting",  -- element state: connecting|connected|waiting|asleep
     termSession = "",
     termAttempt = 0,
     statusBridge = "",          -- JS→Lua bridge: JSON {state, session, attempt}
     confirmOpen = false,
+    stopConfirmOpen = false,
+    _launching = false,         -- a launch the app started, awaiting its outcome
+    _lastHosted = false,        -- hosted() as syncHosted() last saw it
     _mountNonce = 1,
 })
 Luhmann = Ark.Luhmann
 
 function Luhmann:new(instance)
-    return session:create(Luhmann, instance)
+    instance = session:create(Luhmann, instance)
+    mcp.onpublish(LUHMANN_PUBSUB_SESSION, function(events)
+        instance:onLaunchEvent(events)
+    end)
+    mcp.subscribe(LUHMANN_PUBSUB_SESSION, { tag = TAG_LUHMANN_HOSTED,
+        filterFiles = { LUHMANN_LAUNCH_DOC } })
+    mcp.subscribe(LUHMANN_PUBSUB_SESSION, { tag = TAG_LUHMANN_LAUNCH_FAILED,
+        filterFiles = { LUHMANN_LAUNCH_DOC } })
+    return instance
+end
+
+-- Whether a session is hosted, and its id, from Go (sys.luhmannStatus,
+-- graphic-user Item 29; init.lua installs a stand-in until it lands).
+function Luhmann:status()
+    if sys == nil or sys.luhmannStatus == nil then return false, "" end
+    local ok, hosted, sid = pcall(sys.luhmannStatus)
+    if not ok then return false, "" end
+    return hosted == true, sid or ""
+end
+
+function Luhmann:hosted()
+    local hosted = self:status()
+    return hosted
+end
+
+function Luhmann:sessionId()
+    local _, sid = self:status()
+    return sid
+end
+
+-- Pubsub callback for the launch publication. The callback is itself an
+-- event-loop cycle, so hosted() re-reads with it.
+function Luhmann:onLaunchEvent(events)
+    if type(events) ~= "table" then return end
+    for _, e in ipairs(events) do
+        if e.tag == TAG_LUHMANN_HOSTED then
+            self._launching = false
+        elseif e.tag == TAG_LUHMANN_LAUNCH_FAILED then
+            self._launching = false
+            mcp:notify("Luhmann did not launch: " .. (e.value or "unknown reason"), "warning")
+        end
+    end
+end
+
+-- Bound ?priority=high in the DEFAULT viewdef: when the hosted state changes
+-- (a launch or stop from anywhere), re-mount the terminal so the view follows.
+function Luhmann:syncHosted()
+    local hosted = self:hosted()
+    if hosted ~= self._lastHosted then
+        self._lastHosted = hosted
+        if hosted then self._launching = false end
+        self:wake()
+    end
+end
+
+-- This object, for rendering in the CONTROL namespace (the Luhmann view's
+-- strip renders its own object there).
+function Luhmann:control()
+    return self
 end
 
 -- The element takes no attributes; the nonce comment exists only so wake()
@@ -245,8 +312,6 @@ function Luhmann:terminalHtml()
     return '<luhmann-terminal></luhmann-terminal><!-- mount ' .. self._mountNonce .. ' -->'
 end
 
--- Public: the PENDING #62 Go push calls this when a CLI launch happens
--- while the view is showing.
 function Luhmann:wake()
     self.termStatus = "connecting"
     self.termSession = ""
@@ -266,32 +331,42 @@ function Luhmann:processStatus()
     self.termAttempt = detail.attempt or 0
 end
 
--- Wording mirrors install/html/luhmann-terminal.html's status strip.
+function Luhmann:reconnecting()
+    return self.termStatus == "waiting"
+end
+
 function Luhmann:statusText()
-    local s = self.termStatus
-    if s == "connected" then
-        if self.termSession ~= "" then
-            return "Luhmann: awake (session " .. self.termSession .. ")"
-        end
-        return "Luhmann: awake"
-    elseif s == "waiting" then
+    if self._launching then return "Luhmann: launching…" end
+    local hosted, sid = self:status()
+    if not hosted then return "Luhmann: asleep" end
+    if self:reconnecting() then
         return "Luhmann: reconnecting (attempt " .. self.termAttempt .. ")"
-    elseif s == "asleep" then
-        return "Luhmann: asleep — no session"
     end
-    return "Luhmann: connecting…"
+    if sid ~= "" then return "Luhmann: awake (session " .. sid:sub(1, 8) .. "…)" end
+    return "Luhmann: awake"
 end
 
 function Luhmann:lampColor()
-    local s = self.termStatus
-    if s == "connected" then return "var(--term-success, #3fb950)" end
-    if s == "waiting" then return "var(--term-warning, #d29922)" end
-    if s == "asleep" then return "var(--term-text-muted, #6a6a80)" end
-    return "var(--term-text-dim, #8888a0)"
+    if self._launching then return "var(--term-text-dim, #8888a0)" end
+    if not self:hosted() then return "var(--term-text-muted, #6a6a80)" end
+    if self:reconnecting() then return "var(--term-warning, #d29922)" end
+    return "var(--term-success, #3fb950)"
 end
 
-function Luhmann:notAsleep()
-    return self.termStatus ~= "asleep"
+function Luhmann:canLaunch()
+    return not self._launching and not self:hosted()
+end
+
+function Luhmann:canStop()
+    return self:hosted()
+end
+
+function Luhmann:hideLaunch()
+    return not self:canLaunch()
+end
+
+function Luhmann:hideStop()
+    return not self:canStop()
 end
 
 function Luhmann:openLaunchConfirm()
@@ -302,14 +377,39 @@ function Luhmann:cancelLaunch()
     self.confirmOpen = false
 end
 
+-- A user click, so R3114 (never start a paid session unbidden) holds.
 function Luhmann:confirmLaunch()
     self.confirmOpen = false
-    -- sys arrives after ui start (registerLuaFunctions); the init.lua stub
-    -- installs via setImmediate. Guard both in case neither has landed.
-    if sys ~= nil and sys.luhmannLaunch ~= nil then
-        sys.luhmannLaunch()
-    else
-        mcp:notify("Launching isn't wired up yet — run: ark luhmann launch", "warning")
+    if sys == nil or sys.luhmannLaunch == nil then
+        mcp:notify("Launching is not available yet; try again in a moment.", "warning")
+        return
+    end
+    self._launching = true
+    local pok, ok, err = pcall(sys.luhmannLaunch)
+    if not pok then ok, err = false, ok end
+    if not ok then
+        self._launching = false
+        mcp:notify("Luhmann did not launch: " .. tostring(err), "warning")
+    end
+end
+
+function Luhmann:openStopConfirm()
+    self.stopConfirmOpen = true
+end
+
+function Luhmann:cancelStop()
+    self.stopConfirmOpen = false
+end
+
+function Luhmann:confirmStop()
+    self.stopConfirmOpen = false
+    if sys == nil or sys.luhmannStop == nil then
+        mcp:notify("Stopping is not available yet; try again in a moment.", "warning")
+        return
+    end
+    local ok, err = pcall(sys.luhmannStop)
+    if not ok then
+        mcp:notify("Luhmann did not stop: " .. tostring(err), "warning")
     end
 end
 
@@ -454,6 +554,11 @@ function Searching:onConfigChanged(events)
             return
         end
     end
+end
+
+-- The shared Luhmann state, shown left of the search bar (CONTROL namespace).
+function Searching:luhmann()
+    return ark and ark._luhmann
 end
 
 function Searching:loadConfig()

@@ -63,3 +63,4 @@ Features added via rapid prototyping that may need review:
 - Detail dialog inline in Messaging viewdef
 - Tag Forge rename (displayed title "Curation" → "Tag Forge"; docs updated)
 - Search JS bridge: name_tokens/value_tokens/name_match → primary_tag_query/primary_file_tag (sigil-form tag predicate, R2442/R2453)
+- Search JS bridge supplies relatedTags, tagFiles, hunt, showInFolder (#233); element close button hidden
