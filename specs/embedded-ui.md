@@ -56,6 +56,14 @@ coexist without collision.
    server. Serves HTML, handles WebSocket connections for live UI
    updates. The user's browser connects here.
 
+   Frictionless's documentation, `GET /api/resource/` (the files under
+   `~/.ark/resources/`), is served here as well, since the browser's
+   Documentation link can reach nothing on the unix socket. It is the one
+   Frictionless `/api/*` route mirrored on this port; the rest stay on the
+   socket. The route is more specific than ui-engine's own `/api/` catch-all,
+   which answers anything else under `/api/` (measured 2026-11-12: before the
+   mirror, `GET /api/resource/` on this port got that catch-all's 405).
+
 The embedded ui-engine also opens its own backend control socket
 (the legacy packet-protocol transport). In embedded mode nothing
 dials it — the browser uses the HTTP port, the CLI uses `ark.sock`,

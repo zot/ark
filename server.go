@@ -116,6 +116,10 @@ type Server struct {
 	// no session hosted; never proactively started (R3114).
 	ptyHost *PtyHost
 
+	// openFile opens a file in the desktop's viewer for POST /file/open
+	// (R3939); nil means OpenExternal. Tests set it so nothing really opens.
+	openFile func(string) error
+
 	// R2294, R2299, R2300: Lua-side subscription scaffolding. Each
 	// sessionID with at least one mcp.subscribe gets a listening
 	// goroutine that drains pubsub.Listen, compresses by (path, tag),
@@ -4684,6 +4688,52 @@ func (srv *Server) handleSetTags(w http.ResponseWriter, r *http.Request) {
 
 // handleShowInFolder opens the native file manager with the file selected.
 // CRC: crc-Server.md | Seq: seq-editor-endpoints.md | R1216-R1221
+// isLoopbackRequest reports whether r came from the server's own machine. The
+// platform opener runs here, so only such a request can see what it opens.
+// CRC: crc-Server.md | R3939, R3940
+func isLoopbackRequest(r *http.Request) bool {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+// handleFileOpen opens an indexed file in the desktop's viewer for a local
+// request: the content page's open button (R3939, R3940).
+// CRC: crc-Server.md | R3939
+func (srv *Server) handleFileOpen(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Path string `json:"path"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Path == "" {
+		http.Error(w, "path is required", http.StatusBadRequest)
+		return
+	}
+	if !isLoopbackRequest(r) {
+		http.Error(w, "opening a file is only possible from the server's machine", http.StatusForbidden)
+		return
+	}
+	path := filepath.Clean(req.Path)
+	indexed, _ := Sync(srv.db, func(db *DB) (bool, error) {
+		return db.IsIndexed(path), nil
+	})
+	if !indexed {
+		http.Error(w, "file not indexed", http.StatusForbidden)
+		return
+	}
+	open := srv.openFile
+	if open == nil {
+		open = OpenExternal // R3781: the one platform opener
+	}
+	if err := open(path); err != nil {
+		http.Error(w, fmt.Sprintf("open: %v", err), http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (srv *Server) handleShowInFolder(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Path string `json:"path"`
@@ -4742,7 +4792,9 @@ func (srv *Server) registerContentRoutes() {
 	srv.uiRuntime.UIHandleFunc("POST /file/save", srv.handleSave)
 	srv.uiRuntime.UIHandleFunc("POST /tags/set", srv.handleSetTags)
 	srv.uiRuntime.UIHandleFunc("POST /file/show", srv.handleShowInFolder)
+	srv.uiRuntime.UIHandleFunc("POST /file/open", srv.handleFileOpen) // R3939
 	srv.uiRuntime.UIHandleFunc("POST /content-links", handle(srv, contentLinksOp{})) // R3928
+	mountDocsRoute(srv.uiRuntime.UIHandleFunc, srv.uiRuntime.RegisterAPI) // R3934
 	// The search component's related tags and bloodhound hunts, reached from
 	// the content pages' host object (crc-ContentHost.md). R3917, R3918
 	if srv.librarian != nil {
@@ -4793,6 +4845,22 @@ func filePathFromURL(p string) string {
 		return p[1:]
 	}
 	return p
+}
+
+// docsRoute is Frictionless's documentation route, the one /api/* route the UI
+// port mirrors from the unix socket (R3934).
+const docsRoute = "GET /api/resource/"
+
+// mountDocsRoute serves docsRoute on the UI port through the handler Frictionless
+// mounts on the unix socket: register fills a private mux with the Frictionless
+// API routes, and only docsRoute is routed to it, so nothing else under /api/
+// moves. The method-qualified pattern outranks ui-engine's POST-only /api/
+// catch-all, which otherwise answers it with 405.
+// CRC: crc-Server.md | R3934
+func mountDocsRoute(handle func(string, http.HandlerFunc), register func(*http.ServeMux)) {
+	api := http.NewServeMux()
+	register(api)
+	handle(docsRoute, api.ServeHTTP)
 }
 
 // Route prefixes a file's link is built on (R3654).
@@ -4948,6 +5016,9 @@ type contentRender struct {
 	data       []byte
 	rangeParam string
 	isChunk    bool
+	// run: the chunks a `?range=…&end=…` view shows, in file order; nil for
+	// any other view (R3936).
+	run []microfts2.ChunkResult
 	// stale: the `?range=` chunk is in the index but its file's current
 	// chunker no longer produces it, so the view shows the placeholder (R3574).
 	stale    bool
@@ -4973,10 +5044,10 @@ type contentRender struct {
 }
 
 // newContentRender resolves everything the render cases share: the private
-// read view, the `?range=` chunk (falling back to the full file when the
-// range does not resolve), the strategy, the fileID, and the template shell.
-// CRC: crc-Server.md | R1423-R1428, R2415, R3165
-func (srv *Server) newContentRender(r *http.Request, path string, data []byte) *contentRender {
+// read view, the `?range=` chunk or `&end=` run (refusing a label that names
+// no chunk of the file), the strategy, the fileID, and the template shell.
+// CRC: crc-Server.md | R1423, R1424, R1426-R1428, R2415, R3165, R3935-R3938
+func (srv *Server) newContentRender(r *http.Request, path string, data []byte) (*contentRender, error) {
 	// R3663: the view renders the decoded text; R3661: a file that would not
 	// survive re-encoding gets no editor.
 	data, _, roundTrips := DecodeText(data)
@@ -5022,8 +5093,24 @@ func (srv *Server) newContentRender(r *http.Request, path string, data []byte) *
 	// R1423-R1427: query params for iframe previews
 	cr.rangeParam = r.URL.Query().Get("range")
 
-	// R1423-R1425: resolve chunk range if specified
-	if cr.rangeParam != "" {
+	// R3936, R3937: `end` turns the view into a run of chunks.
+	endParam := r.URL.Query().Get("end")
+	if endParam != "" && cr.rangeParam == "" {
+		return nil, contentRefusal{http.StatusBadRequest, "end= needs range="}
+	}
+
+	switch {
+	case endParam != "" && endParam != cr.rangeParam:
+		chunks, _ := Sync(srv.db, func(db *DB) ([]microfts2.ChunkResult, error) {
+			return db.AllChunks(path), nil
+		})
+		lo, hi, err := chunkRun(chunks, cr.rangeParam, endParam)
+		if err != nil {
+			return nil, err
+		}
+		cr.run = chunks[lo : hi+1]
+	case cr.rangeParam != "":
+		// R1423, R1424: one chunk.
 		chunkData, _ := Sync(srv.db, func(db *DB) ([]byte, error) {
 			return db.ChunkText(path, cr.rangeParam), nil
 		})
@@ -5036,8 +5123,10 @@ func (srv *Server) newContentRender(r *http.Request, path string, data []byte) *
 			// R3574: a stale chunk is shown as the placeholder, not the file.
 			cr.isChunk = true
 			cr.stale = true
+		} else {
+			// R3935: say so, rather than silently showing the whole file.
+			return nil, notAChunk(cr.rangeParam, path)
 		}
-		// R1425: if range invalid, fall back to full file (data unchanged)
 	}
 
 	cr.strategy, _ = Sync(srv.db, func(db *DB) (string, error) {
@@ -5072,20 +5161,68 @@ func (srv *Server) newContentRender(r *http.Request, path string, data []byte) *
 	// R3665: the pencil appears only where handleSave would accept the file,
 	// so the same IsIndexed check. The view opens any file under a source,
 	// and one no pattern covers (~/.ark/resources) would refuse every save.
+	var indexed bool
 	writable, _ := Sync(srv.db, func(db *DB) (bool, error) {
 		w, _ := db.chunkerMetadata(cr.strategy)
-		return w && db.IsIndexed(path), nil
+		indexed = db.IsIndexed(path)
+		return w && indexed, nil
 	})
 	cr.shell = contentShellData{
 		Title:      path,
 		Path:       path,
 		BundleHash: bundleHash,
-		HideToggle: !writable || !roundTrips || isReadOnlyPath(path) || r.URL.Query().Get("toggle") == "false",
-		AutoEdit:   r.URL.Query().Get("edit") == "true",
-		IsChunk:    cr.isChunk,
+		// R3938: a run is read-only; the editor edits one chunk or the file.
+		HideToggle: !writable || !roundTrips || isReadOnlyPath(path) || r.URL.Query().Get("toggle") == "false" || cr.run != nil,
+		AutoEdit:   r.URL.Query().Get("edit") == "true" && cr.run == nil,
+		IsChunk:    cr.isChunk || cr.run != nil,
 		IsSearch:   r.URL.Query().Get("highlight") != "",
+		ShowOpen:   isLoopbackRequest(r) && indexed && r.URL.Query().Get("toggle") != "false", // R3940
 	}
-	return cr
+	return cr, nil
+}
+
+// contentRefusal is a /content request the route refuses, with its status.
+// CRC: crc-Server.md | R3935, R3937
+type contentRefusal struct {
+	status int
+	msg    string
+}
+
+func (e contentRefusal) Error() string { return e.msg }
+
+// notAChunk refuses a range or end that names none of path's chunks (R3935,
+// R3937).
+func notAChunk(rangeLabel, path string) contentRefusal {
+	return contentRefusal{http.StatusNotFound, fmt.Sprintf("%q is not a chunk of %s", rangeLabel, path)}
+}
+
+// chunkRun finds the run from the chunk at start through the chunk at end in
+// chunks (one file's, in order): a label naming no chunk is a 404, and end
+// before start a 400 (R3936, R3937).
+// CRC: crc-Server.md | R3936, R3937
+func chunkRun(chunks []microfts2.ChunkResult, start, end string) (lo, hi int, err error) {
+	lo, hi = -1, -1
+	for i, ch := range chunks {
+		if ch.Range == start {
+			lo = i
+		}
+		if ch.Range == end {
+			hi = i
+		}
+	}
+	path := ""
+	if len(chunks) > 0 {
+		path = chunks[0].Path
+	}
+	switch {
+	case lo < 0:
+		return 0, 0, notAChunk(start, path)
+	case hi < 0:
+		return 0, 0, notAChunk(end, path)
+	case hi < lo:
+		return 0, 0, contentRefusal{http.StatusBadRequest, fmt.Sprintf("end %q comes before range %q", end, start)}
+	}
+	return lo, hi, nil
 }
 
 // handleContentView returns an HTML page that presents the file richly.
@@ -5097,7 +5234,16 @@ func (srv *Server) handleContentView(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	cr := srv.newContentRender(r, path, data)
+	cr, err := srv.newContentRender(r, path, data)
+	if err != nil {
+		status := http.StatusBadRequest
+		var refusal contentRefusal
+		if errors.As(err, &refusal) {
+			status = refusal.status
+		}
+		http.Error(w, err.Error(), status)
+		return
+	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	// R3181: a bible file is XHTML, so StrategyToContentType calls it "text" —
@@ -5147,15 +5293,13 @@ func (cr *contentRender) markdownBody() string {
 		return buf.String()
 	}
 
-	chunks, _ := Sync(cr.srv.db, func(db *DB) ([]microfts2.ChunkResult, error) {
-		return db.AllChunks(cr.path), nil
-	})
+	chunks := cr.chunkList()
 	if len(chunks) == 0 {
 		return cr.markdownChunk(cr.data, "", 0)
 	}
 	chunkIDs := cr.rdb.ChunkIDsForPath(cr.path)
-	for i, ch := range chunks {
-		cid := chunkIDAt(chunkIDs, i)
+	for _, ch := range chunks {
+		cid := chunkIDAt(chunkIDs, ch.Index) // Index, not position: a run starts mid-file
 		body := staleChunkHTML(cr.path) // R3572
 		if !ch.Missing {
 			body = cr.markdownChunk([]byte(ch.Content), ch.Range, cid)
@@ -5247,9 +5391,7 @@ func (cr *contentRender) servePlain(w http.ResponseWriter) {
 	// the chunk list — they land in the unchunked case below.
 	var chunks []microfts2.ChunkResult
 	if !cr.isChunk {
-		chunks, _ = Sync(cr.srv.db, func(db *DB) ([]microfts2.ChunkResult, error) {
-			return db.AllChunks(cr.path), nil
-		})
+		chunks = cr.chunkList()
 	}
 
 	switch {
@@ -5292,11 +5434,11 @@ func (cr *contentRender) chunkedBody(chunks []microfts2.ChunkResult) string {
 	// prevRole stays "" until the first group opens and is only ever set to a
 	// non-empty role, so it doubles as the "a group is open" flag.
 	prevRole := ""
-	for i, ch := range chunks {
+	for _, ch := range chunks {
 		if ch.Missing {
 			// R3572: the placeholder, inside whatever role group is open;
 			// its stored role attr is stale, so it neither opens nor closes one.
-			cr.chunkDiv(&buf, ch.Range, chunkIDAt(chunkIDs, i), staleChunkHTML(cr.path))
+			cr.chunkDiv(&buf, ch.Range, chunkIDAt(chunkIDs, ch.Index), staleChunkHTML(cr.path))
 			continue
 		}
 		var rendered string
@@ -5315,7 +5457,7 @@ func (cr *contentRender) chunkedBody(chunks []microfts2.ChunkResult) string {
 			openRoleGroup(&buf, roleStr, ch.Attrs)
 			prevRole = roleStr
 		}
-		cr.chunkDiv(&buf, ch.Range, chunkIDAt(chunkIDs, i), rendered)
+		cr.chunkDiv(&buf, ch.Range, chunkIDAt(chunkIDs, ch.Index), rendered)
 	}
 	if prevRole != "" {
 		closeRoleGroup(&buf, prevRole)
@@ -5365,6 +5507,19 @@ func (cr *contentRender) unchunkedBody() string {
 	buf.WriteString(body)
 	buf.WriteString("</div>")
 	return buf.String()
+}
+
+// chunkList is the chunks a walking view shows: the run for a
+// `?range=…&end=…` view (R3936), else the whole file's.
+// CRC: crc-Server.md | R3936
+func (cr *contentRender) chunkList() []microfts2.ChunkResult {
+	if cr.run != nil {
+		return cr.run
+	}
+	chunks, _ := Sync(cr.srv.db, func(db *DB) ([]microfts2.ChunkResult, error) {
+		return db.AllChunks(cr.path), nil
+	})
+	return chunks
 }
 
 // chunkDiv emits one chunk: the ark-chunk open tag with its range and
@@ -5679,6 +5834,7 @@ type contentShellData struct {
 	IsChunk    bool          // R1423: serving a chunk range, not full file
 	IsChunked  bool          // R1495: content is chunk divs, not raw text
 	IsSearch   bool          // highlight query params present
+	ShowOpen   bool          // R3940: offer the open button (local request, indexed, not a preview)
 }
 
 // loadContentTemplate reads an HTML template from the html/ dir under dbPath.

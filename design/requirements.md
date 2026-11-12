@@ -513,6 +513,9 @@
 ## Feature: Embedded UI Engine
 **Source:** specs/embedded-ui.md
 - **R3781:** Ark has one platform opener that hands a URL or a file to the desktop's handler: `open` on macOS, `rundll32 url.dll,FileProtocolHandler` on Windows, `xdg-open` on every other platform. `ark ui open` and `mcp:open` both launch through it.
+- **R3934:** The UI port serves Frictionless's documentation route, `GET /api/resource/`, through the same handler the unix socket mounts with `flib.RegisterAPI`, so the browser's Documentation link reaches it; no other Frictionless `/api/*` route is mirrored. The pattern is more specific than ui-engine's POST-only `/api/` catch-all on that port, which otherwise answers it with 405.
+- **R3939:** `POST /file/open` on the UI port opens `{path}` in the desktop's viewer through the platform opener (R3781). It refuses (403) a request whose remote address is not loopback, since the opener runs on the server's machine, and a file that is not indexed, the rule `mcp.open` follows; a malformed body or empty path is a 400.
+- **R3940:** Content pages (markdown and plain) show an open button with the `box-arrow-up-right` icon beside the pencil, which calls `POST /file/open` for the page's file. It shows only when the page was requested from a loopback address, the file is indexed, and the page is not an embedded preview (`toggle=false`).
 - **R3782:** When the platform opener cannot be started, `ark ui open` prints the URL so the user can visit it by hand.
 
 ### Dependency
@@ -2045,6 +2048,7 @@ Bigrams removed from microfts2 (2026-03-22). Typo tolerance now via SearchFuzzy.
 - **R3925:** One Go function maps a ref to its `/content` link, and every other builder of a file's content link asks it rather than restating R3654's rule. The ref is an absolute path (a relative one is an error) or a `file:` URL with no host or `localhost` (another host, or another scheme, is an error); the URL's percent-encoding is decoded and a Windows URL's `/` before the drive dropped. The answer is `/content` plus R3654's PATH form, percent-encoded so a name holding a space, `#` or `?` survives, and a fragment passes through unchanged: no line-range convention is applied yet (Bill, 2026-11-12).
 - **R3927:** `mcp.contentURL(ref)` is the Lua facade for R3925: the link, or `nil, err` for a ref the rule refuses.
 - **R3928:** `POST /content-links`, on the UI port, converts a JSON array of refs (paths or `file:` URLs) by R3925 and answers an array in the same order, one object per entry: `url` (empty when the entry failed), `indexed` (whether the file is indexed), and `error` (absent on success). A failed entry fails alone and the rest are answered; only a body that is not a JSON array of strings fails the request. The indexed lookups take one DB-actor visit for the whole batch.
+- **R3941:** Each `POST /content-links` answer also carries `path`, the file's cleaned path (empty when the entry failed), which `<ark-link>` sends to `POST /file/open`.
 
 ## Feature: content-view-edit
 **Source:** specs/content-view-edit.md
@@ -2479,15 +2483,28 @@ Bigrams removed from microfts2 (2026-03-22). Typo tolerance now via SearchFuzzy.
 - **R1421:** If the user adds any `[files]` filter rows, the source-type bar grays out — user file filters replace source-type filters entirely
 - **R1422:** Removing all `[files]` filter rows restores the source-type bar
 
+## Feature: The ark-link element
+**Source:** specs/ark-link.md
+
+- **R3942:** `<ark-link>` resolves its `src` (a path or `file:` URL) through one resolver per page that batches refs into `POST /content-links`: the first ref queued schedules a flush in a microtask, so a render's links go in one request; links queued after a flush start the next batch; a ref queued twice in a batch is sent once and both callers get its answer; a failed request answers every ref in its batch as failed.
+- **R3943:** The element is the link itself, with no `<a>` inside or around it: focusable, link role, carrying the resolved URL. Click or Enter goes to the file's `/content` page, in the same tab unless the element has `target="_blank"`.
+- **R3944:** Ctrl-click (Cmd-click on macOS) opens the file in the desktop's viewer through `POST /file/open` with the answer's path; a refusal is logged to the console and nothing else happens.
+- **R3945:** Hovering for half a second shows the file's `/content` page from the top, with `toggle=false`, in a small frame beside the link; one frame per page is reused by every link and goes when the pointer leaves the link. The fragment is not mapped to a chunk.
+- **R3946:** A link whose ref was refused, or whose file is not indexed, is marked missing: struck through and muted, its title saying why, and neither clickable nor previewed.
+
 ## Feature: Content Iframe Previews
 **Source:** specs/content-iframe.md
 
 ### Content Endpoint Query Params
 - **R1423:** `/content/PATH` gains `range` query param — serves only the chunk identified by the range label
 - **R1424:** Range resolution uses microfts2's chunk cache (same opaque range strings as SearchChunk.range)
-- **R1425:** If range is invalid or unresolvable, falls back to serving the full file
+- **~~R1425:~~** (Retired T382 — see R3935) If range is invalid or unresolvable, falls back to serving the full file
 - **R1426:** `toggle=false` hides the pencil/eye toggle button in the HTML template
 - **R1427:** `edit=true` auto-loads the CM6 editor in read mode on page load (skips static goldmark view)
+- **R3935:** On `/content/PATH`, a `range` that is not one of the file's chunks is an error (404) naming the range and the file, never a silent fallback to the whole file. A chunk the index holds but the file's chunker no longer produces is not an error; it shows the stale-chunk placeholder (R3574). `/fetch` keeps its fallback, since the page asks it only for a view `/content` already served.
+- **R3936:** `/content/PATH?range=R&end=E` renders the run of chunks from the one at `R` through the one at `E`, inclusive, in file order, each the way the whole-file view renders it (stale chunks as placeholders); both are exact chunk ranges. `end` equal to `range` is the single-chunk view.
+- **R3937:** `end` naming a chunk before `range`'s, or `end` without `range`, is an error (400); an `end` that is not one of the file's chunks is an error (404).
+- **R3938:** A run of chunks is read-only: the pencil is hidden and `edit=true` is ignored, since the editor edits one chunk or the whole file.
 
 ### Template Changes
 - **R1428:** contentShellData gains HideToggle, AutoEdit, IsChunk boolean fields

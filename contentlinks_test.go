@@ -79,6 +79,9 @@ func TestContentLinksBatch(t *testing.T) {
 	if len(got) != 3 {
 		t.Fatalf("got %d answers, want 3: %+v", len(got), got)
 	}
+	if got[0].Path != indexed || got[1].Path != "" { // R3941
+		t.Errorf("paths = %q, %q; want the indexed file's path, then empty for the failure", got[0].Path, got[1].Path)
+	}
 	if want, _ := ContentURL(indexed); got[0].URL != want || !got[0].Indexed || got[0].Error != "" {
 		t.Errorf("indexed entry = %+v, want url %q, indexed", got[0], want)
 	}

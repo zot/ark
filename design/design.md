@@ -163,7 +163,7 @@ file, so it is made there and nowhere else:
   attrs fill sets none.
 - **Shown as the placeholder** (R3572, R3574): `StaleChunkPlaceholder(path)`
   is the one text. The content view's chunk loops, the single-chunk view
-  (which checks `DB.ChunkMissing` before its R1425 whole-file fallback),
+  (which checks `DB.ChunkMissing` before refusing the range as no chunk, R3935),
   and `ark chunks --wrap` use it; `ark chunks` JSONL carries microfts2's
   `"missing": true`, its attrs cleared by `FetchChunkContent`. `renderPdfChunksByPage` instead skips a missing
   chunk: no overlay, since its rects are stale and the page shows the file.
@@ -382,6 +382,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 
 ### CRC Cards (TypeScript — Ark Search Component)
 - [x] crc-SearchAPI.md → `ark-search/src/search-api.ts`
+- [x] crc-ArkLink.md → `ark-search/src/ark-link.ts`, `ark-search/src/link-batch.ts`
 - [x] crc-ArkSearchElement.md → `ark-search/src/ark-search-element.ts`, `ark-search/src/mode-menu.ts`, `pdf-chunk/src/pdf-host.ts`
 - [x] crc-ContentHost.md → `install/html/content-markdown.html`, `install/html/content-plain.html`
 - [x] crc-ArkTagElement.md → `install/html/content-markdown.html`, `install/html/content-plain.html`
@@ -523,7 +524,10 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] test-ConfigAnnounce.md → `config_announce_test.go`
 - [x] test-ConfigFeedback.md → `config_defaults_test.go`, `cmd/ark/config_feedback_test.go`
 - [x] test-Appearance.md → `markdown-editor/src/appearance.test.ts`
+- [x] test-ArkLink.md → `ark-search/src/link-batch.test.ts`
 - [x] test-ModeMenu.md → `ark-search/src/mode-menu.test.ts`
+- [x] test-FileOpen.md → `fileopen_test.go`
+- [x] test-DocsRoute.md → `docsroute_test.go`
 - [x] test-ContentLinks.md → `contentlinks_test.go`
 - [x] test-FilenameCase.md → `pathcase_test.go`, `pathcase_windows_test.go`, `drive_windows_test.go`, `cmd/ark/locator_windows_test.go`, `contentview_test.go`, `contenturl_test.go`
 - [x] test-FileEncoding.md → `encoding_test.go`
@@ -1469,3 +1473,4 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [ ] O276: The related-tags row (`/search/related`, R3900) offers long prose tag values as related "tags": `@trigger:` and `@connection:` values run to a sentence or a paragraph, and `@pushname: .` is noise, so on the live corpus the row for "religion" (2026-11-12) is stretched by them. `@tag:` definitions are already excluded (R3922); the test corpus also showed `@config-changed: 2`. A Go-side filter (value length, a tag deny-list, or both) is a `/mini-spec` decision, not a UI pass.
 - [x] O277: ink-mde editors render light-on-light in ark's dark themes: `createInkArkEditor` (`markdown-editor/src/ink-spike.ts`) passes `appearance: "auto"`, so ink follows `prefers-color-scheme`, which inside the chunk iframes reports light (the iframe inherits the embedding page's color scheme, and none is declared) even when the browser prefers dark. Ink then uses its light palette (`--ink-internal-block-background-color: #f5f5f5` on blockquotes and code blocks) while the text inherits ark's light theme color (`rgb(224,224,232)`), readable only when selected. Measured live 2026-11-12. Proposed: derive appearance from the host element's computed text color (light text → "dark"), covering the content pages and the Curation pin editor in every theme. No requirement covers appearance yet.
 - T381: R3907 retired by R3929 (2026-11-12 graphic-user 9.1: bloodhound listed only while hunting is available, first)
+- T382: R1425 retired by R3935 (2026-11-12 graphic-user 23: an unresolved range is an error, not a silent whole-file fallback (Bill))

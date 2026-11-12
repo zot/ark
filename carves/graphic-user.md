@@ -40,8 +40,7 @@ Opened by Bill, 2026-11-03.
   - [x] ~~**12.2 — drop it from the bundle.**~~ **LANDED (2026-11-12.)** A Makefile
         line after the extract and a step in `specs/bundle-assets.md`; no full
         mini-spec pass needed (Bill).
-- [ ] **Item 13 — documentation links use the UI port.** **OPEN (not
-      queued.)** See Item 13.
+- [ ] **Item 13 — documentation links use the UI port.** **OPEN (#248.)** See Item 13.
 - [x] ~~**Item 14 — `compressPath` handles Windows paths.**~~ **LANDED (2026-11-12 — `#240`.)** `/ui-fast`. Traced; the repair is left. See Item 14.
 - [ ] **Item 15 — Luhmann's setup page: find or install the CLI, then sign in.**
       **OPEN (not queued.)** `/mini-spec`. See Item 15.
@@ -54,16 +53,16 @@ Opened by Bill, 2026-11-03.
 - [x] ~~**Item 19 — clicking a file in the source view opens it.**~~ **LANDED (2026-11-12 — `#239`.)** `/ui-fast`. See Item 19.
 - [x] ~~**Item 20 — one Go rule for `/content` links: Lua facade, HTTP endpoint,
       and `file://` rewriting.**~~ **LANDED (2026-11-12 — `#242`.)** `/mini-spec`. See Item 20.
-- [ ] **Item 21 — the `<ark-link>` component.** **OPEN (not queued.)**
+- [x] ~~**Item 21 — the `<ark-link>` component.**~~ **LANDED (2026-11-13 — `#250`.)**
       `/mini-spec`. Needs Item 20. See Item 21.
 - [ ] **Item 22 — Lua uses the facade; `contentURLPath` goes.** **OPEN (#245.)** `/ui-thorough`. Needs Item 20. See Item 22.
-- [ ] **Item 23 — `/content` shows a run of chunks: `range=` … `&end=`.**
+- [x] ~~**Item 23 — `/content` shows a run of chunks: `range=` … `&end=`.**~~ **LANDED (2026-11-12 — `#249`.)**
       **OPEN (not queued.)** `/mini-spec`. See Item 23.
 - [x] ~~**Item 24 — a regression test for ui-engine's Shutdown double-cancel.**~~ **LANDED (2026-11-04 — `#210`.)**
       In ui-engine. See Item 24.
 - [ ] **Item 25 — console windows flicker when a console-less ark starts subprocesses.**
       **OPEN (not queued.)** Seen once, not reproduced. See Item 25.
-- [ ] **Item 26 — a standard UI port, set in ark.toml.** **OPEN (not queued.)**
+- [ ] **Item 26 — a standard UI port, set in ark.toml.** **OPEN (#252.)**
       `/mini-spec`. Proposed, not decided. See Item 26.
 - [x] ~~**Item 27 — the search view catches up with `<ark-search>`.**~~ **LANDED (2026-11-12 — `#233`.)**
       `/ui-fast`. Gap O273. See Item 27.
@@ -74,7 +73,7 @@ Opened by Bill, 2026-11-03.
   - [x] ~~**29.1 — the Go methods.**~~ **LANDED (2026-11-12 — `#241`.)** `/mini-spec`.
   - [ ] **29.2 — the app drops its stand-ins.** **OPEN (#244.)** `/ui-thorough`.
         Needs 29.1.
-- [ ] **Item 30 — an open button on `/content` pages.** **OPEN (not queued.)**
+- [x] ~~**Item 30 — an open button on `/content` pages.**~~ **LANDED (2026-11-13 — `#251`.)**
       `/mini-spec`. See Item 30.
 
 ## What prompted it
@@ -498,10 +497,15 @@ Items 10 to 14 came out of Item 2's first run; Bill's calls on each,
     request per link, the Duck Flap shape): the first link queued schedules a
     flush in a microtask, so every link a render produces goes in one POST,
     links connected after a flush start the next batch, and identical paths
-    are sent once. It replaces the `<a>` rather than wrapping one. Candidate
+    are sent once. It replaces the `<a>` rather than wrapping one. ~~Candidate
     behaviour beyond the click, to choose: open in the desktop app
     (`mcp:open`), a missing state for a file ark cannot serve, a hover preview
-    of a linked range.
+    of a linked range.~~ DECIDED (Bill, 2026-11-12): all three: a missing
+    state, an open-in-the-desktop-app action, and a hover preview. Then the
+    same day: Ctrl/Cmd-click is the desktop open (no extra element); the
+    preview shows the file from the top, with no range mapping yet; and the
+    element ships in the ark-search bundle, which content pages and the
+    search view already load.
   - **Item 22.** The Lua callers switch to Item 20's facade and
     `contentURLPath` is deleted.
 
@@ -513,10 +517,13 @@ Items 10 to 14 came out of Item 2's first run; Bill's calls on each,
   resolves (Bill confirmed `range=6-6` on a chat transcript), so no line-span
   notion is added. This is what lets a bloodhound answer that spans several
   JSONL lines of Luhmann's transcript be shown as a slice of the chat
-  (Item 9). Proposed, to confirm: `end` before `range` is an error, and an
+  (Item 9). ~~Proposed, to confirm: `end` before `range` is an error, and an
   end that is not a chunk of the file says so instead of the silent
   whole-file fallback (R1425). Open: whether plain `range=` should stop
-  falling back silently too.
+  falling back silently too.~~ DECIDED (Bill, 2026-11-12): all three. `end`
+  before `range` is an error; an `end` that is not a chunk of the file says
+  so; and a plain `range=` that is not a chunk says so too, retiring R1425's
+  silent whole-file fallback.
 
   DECIDED (Bill, 2026-11-03): with `range` required before its `end`, several
   pairs stack in one URL, for disparate results in one view. Each `end` closes
@@ -647,9 +654,11 @@ Items 10 to 14 came out of Item 2's first run; Bill's calls on each,
   viewer, as the source tree did before. Needs a UI-port endpoint, e.g.
   `POST /file/open` beside `/file/save` and `/file/show` (`server.go`), that
   serves indexed files only and calls `OpenExternal` (R3781), the same rule as
-  `mcp.open`. Open: whether the button shows on every content page or only where
+  `mcp.open`. ~~Open: whether the button shows on every content page or only where
   the opener is meaningful (a remote browser opens the file on the server's
-  machine, not the viewer's), and its icon.
+  machine, not the viewer's), and its icon.~~ DECIDED (Bill, 2026-11-12): only
+  when the page was requested from the local machine, and the icon is
+  `box-arrow-up-right`.
 
 ## Related
 

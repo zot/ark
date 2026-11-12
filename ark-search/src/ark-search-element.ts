@@ -1,6 +1,7 @@
 // CRC: crc-ArkSearchElement.md | Seq: seq-tag-click.md
 // R1356-R1367, R1372, R1377, R1386, R1390-R1393, R1406-R1422, R1435, R1436, R1438-R1453, R3903-R3916
 
+import "./ark-link"; // R3942: <ark-link> ships in this bundle
 import {
   BLOODHOUND,
   huntAttrAvailable,

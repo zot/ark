@@ -5,6 +5,7 @@ package ark
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/zot/microfts2"
 )
 
 // addIndexed writes a file into the test source dir and indexes it with the
@@ -90,7 +93,7 @@ func TestContentView_MarkdownFullFile(t *testing.T) {
 }
 
 // TestContentView_MarkdownSingleChunk — test-ContentView.md "markdown single
-// chunk honors ?range=". R1423-R1425, R2415.
+// chunk honors ?range=". R1423, R1424, R2415.
 func TestContentView_MarkdownSingleChunk(t *testing.T) {
 	srv, db, _ := setupContentView(t)
 	path := addIndexed(t, db, "doc.md", mdSample, "line")
@@ -240,5 +243,81 @@ func TestSave_RefusalIsLogged(t *testing.T) {
 	}
 	if got := buf.String(); !strings.Contains(got, "save refused") || !strings.Contains(got, loose) {
 		t.Errorf("log = %q, want the refusal with its path", got)
+	}
+}
+
+// TestChunkRun — test-ContentView.md "a run is found by its two labels".
+// R3936, R3937.
+func TestChunkRun(t *testing.T) {
+	chunks := []microfts2.ChunkResult{{Path: "/f", Range: "1-1"}, {Path: "/f", Range: "3-3"}, {Path: "/f", Range: "5-5"}, {Path: "/f", Range: "7-7"}}
+	if lo, hi, err := chunkRun(chunks, "3-3", "7-7"); err != nil || lo != 1 || hi != 3 {
+		t.Errorf("run 3-3..7-7 = %d..%d, %v; want 1..3", lo, hi, err)
+	}
+	if lo, hi, err := chunkRun(chunks, "5-5", "5-5"); err != nil || lo != 2 || hi != 2 {
+		t.Errorf("run of one = %d..%d, %v; want 2..2", lo, hi, err)
+	}
+	for _, c := range []struct {
+		start, end string
+		status     int
+	}{
+		{"5-5", "3-3", http.StatusBadRequest}, // end before range
+		{"2-2", "5-5", http.StatusNotFound},   // range is no chunk
+		{"3-3", "1-9", http.StatusNotFound},   // end is no chunk
+	} {
+		_, _, err := chunkRun(chunks, c.start, c.end)
+		var refusal contentRefusal
+		if !errors.As(err, &refusal) || refusal.status != c.status {
+			t.Errorf("chunkRun(%s, %s) = %v, want a %d refusal", c.start, c.end, err, c.status)
+		}
+	}
+}
+
+// TestContentView_RunAndRefusals — test-ContentView.md "a run renders its
+// chunks, read-only, and a bad label is refused". R3935-R3938.
+func TestContentView_RunAndRefusals(t *testing.T) {
+	db := encodingDB(t)
+	mux := encodingServer(t, db)
+	const fiveSections = "# A\n\nalpha\n\n## B\n\nbravo\n\n## C\n\ncharlie\n\n## D\n\ndelta\n\n## E\n\necho\n"
+	path := addIndexed(t, db, "doc.md", fiveSections, "markdown")
+	chunks := db.AllChunks(path)
+	if len(chunks) < 5 {
+		t.Fatalf("want at least 5 chunks, got %d", len(chunks))
+	}
+	base := "/content" + ContentURLPath(path)
+
+	rec := serve(t, mux, "GET", base+"?range="+chunks[1].Range+"&end="+chunks[3].Range, "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("run → %d: %s", rec.Code, rec.Body.String())
+	}
+	html := rec.Body.String()
+	if got := chunkDivCount(html); got != 3 {
+		t.Errorf("run chunk divs = %d, want 3", got)
+	}
+	// Each chunk keeps its own ID although the run starts mid-file.
+	mid := db.ChunkIDByLocation(path, chunks[2].Range)
+	if !strings.Contains(html, `data-range="`+chunks[2].Range+`" data-chunkid="`+strconv.FormatUint(mid, 10)+`"`) {
+		t.Errorf("the run's middle chunk does not carry its own ID %d", mid)
+	}
+	for _, out := range []microfts2.ChunkResult{chunks[0], chunks[4]} {
+		if strings.Contains(html, `data-range="`+out.Range+`"`) {
+			t.Errorf("chunk %s outside the run was rendered", out.Range)
+		}
+	}
+	if !strings.Contains(html, "hide=true") {
+		t.Error("a run offers the pencil; it must be read-only")
+	}
+
+	for _, c := range []struct {
+		query  string
+		status int
+	}{
+		{"?range=999-999", http.StatusNotFound},                                          // no silent whole file
+		{"?range=" + chunks[3].Range + "&end=" + chunks[1].Range, http.StatusBadRequest}, // end before range
+		{"?end=" + chunks[1].Range, http.StatusBadRequest},                               // end without range
+		{"?range=" + chunks[1].Range + "&end=999-999", http.StatusNotFound},
+	} {
+		if rec := serve(t, mux, "GET", base+c.query, ""); rec.Code != c.status {
+			t.Errorf("%s → %d (%q), want %d", c.query, rec.Code, rec.Body.String(), c.status)
+		}
 	}
 }

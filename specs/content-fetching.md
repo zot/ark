@@ -63,8 +63,10 @@ refuses.
 holding many file links asks once rather than once per link. The body is a JSON
 array of strings, each a path or a `file:` URL, and the answer is an array in
 the same order, one object per entry: `url` (the `/content` link, empty when the
-entry failed), `indexed` (whether ark has the file indexed), and `error` (why
-the entry failed, absent when it did not). A failed entry fails alone; the rest
+entry failed), `indexed` (whether ark has the file indexed), `path` (the file's
+path, which `<ark-link>` needs to open the file in the desktop's viewer; empty
+when the entry failed), and `error` (why the entry failed, absent when it did
+not). A failed entry fails alone; the rest
 are answered. Only a body that is not a JSON array of strings fails the
 request as a whole.
 

@@ -7,12 +7,13 @@ import "net/http"
 type contentLinkAnswer struct {
 	URL     string `json:"url"`
 	Indexed bool   `json:"indexed"`
+	Path    string `json:"path"` // R3941: for POST /file/open
 	Error   string `json:"error,omitempty"`
 }
 
 // contentLinksOp converts a batch of refs to /content links by the one rule
 // (ContentURL, R3925), answering each in order; a failed entry fails alone.
-// CRC: crc-Server.md | R3928
+// CRC: crc-Server.md | R3928, R3941
 type contentLinksOp struct {
 	srv       *Server
 	refs      []string
@@ -40,6 +41,7 @@ func (o *contentLinksOp) run() (any, error) {
 			continue
 		}
 		answers[i].URL, _ = ContentURL(ref) // cannot fail once fileRefPath has passed
+		answers[i].Path = path              // R3941
 		paths[i] = path
 	}
 	indexed, err := Sync(o.srv.db, func(db *DB) ([]bool, error) {

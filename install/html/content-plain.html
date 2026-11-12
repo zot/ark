@@ -559,11 +559,42 @@
        opacity: 0.5;
      }
      .ark-tag-search-resize:hover { opacity: 1; }
+     /* R3940: the open button, beside the pencil when there is one; both
+        sit left of the tag-overview sidebar, which publishes its width. */
+     #open-btn {
+       position: fixed;
+       top: 0.75em;
+       right: calc(var(--ark-tag-overview-width, 0px) + 0.75em);
+       z-index: 1000;
+       background: var(--term-bg-elevated, #fff);
+       border: 1px solid var(--term-border, #ccc);
+       border-radius: 6px;
+       padding: 0.4em 0.6em;
+       cursor: pointer;
+       font-size: 1.2em;
+       line-height: 1;
+       color: var(--term-accent-bright, #333);
+       box-shadow: 0 1px 3px rgba(0,0,0,0.12);
+     }
+     #toggle-btn + #open-btn { right: calc(var(--ark-tag-overview-width, 0px) + 3.6em); }
+     #open-btn:hover {
+       background: var(--term-bg-hover, #f0f0f0);
+       box-shadow: 0 0 0 3px var(--term-accent-glow, rgba(0,0,0,0.1));
+     }
     </style>
 </head>
 <body>
+{{if .ShowOpen}}<button id="open-btn" title="Open in the desktop viewer"><svg width="1em" height="1em" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M8.636 3.5a.5.5 0 0 0-.5-.5H1.5A1.5 1.5 0 0 0 0 4.5v10A1.5 1.5 0 0 0 1.5 16h10a1.5 1.5 0 0 0 1.5-1.5V7.864a.5.5 0 0 0-1 0V14.5a.5.5 0 0 1-.5.5h-10a.5.5 0 0 1-.5-.5v-10a.5.5 0 0 1 .5-.5h6.636a.5.5 0 0 0 .5-.5"/><path fill-rule="evenodd" d="M16 .5a.5.5 0 0 0-.5-.5h-5a.5.5 0 0 0 0 1h3.793L6.146 9.146a.5.5 0 1 0 .708.708L15 1.707V5.5a.5.5 0 0 0 1 0z"/></svg></button>{{end}}
 {{if .IsChunked}}<div id="content">{{.Content}}</div>{{else}}<pre id="content">{{.Content}}</pre>{{end}}
 <script type="module">
+// R3940: the open button hands the file to the desktop's viewer (R3939).
+document.getElementById('open-btn')?.addEventListener('click', () => {
+  fetch('/file/open', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({path: {{.Path}}}),
+  }).then(r => { if (!r.ok) r.text().then(t => console.warn('open:', t)); });
+});
 const highlights = new URL(location.href).searchParams.getAll('highlight');
 
 // R1459-R1463, R1476: highlight regex matches in plain-text previews.

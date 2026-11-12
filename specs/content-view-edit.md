@@ -52,6 +52,19 @@ file outside every source pattern, such as ark's bundled
 `~/.ark/resources/intro.md`, would open in the editor and refuse every
 save.
 
+**An open button** (the `box-arrow-up-right` icon) sits beside the
+pencil, on markdown and plain pages alike, and opens the file in the
+desktop's own viewer through ark's one platform opener, as the source
+tree's file links did before they went to `/content`. It shows only when
+the page was requested from the server's own machine (a loopback
+address), since the opener runs on the server and would open a window in
+front of nobody for a browser elsewhere; only for an indexed file, the
+rule `mcp.open` follows; and not on an embedded preview (`toggle=false`).
+The button calls `POST /file/open` on the UI port with the file's path,
+which enforces the same two rules itself: a request from another machine
+is refused (403), and so is a file that is not indexed (403). (Bill,
+2026-11-12.)
+
 ## Edit View
 
 Clicking the pencil button:

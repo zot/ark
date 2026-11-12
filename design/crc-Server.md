@@ -1,5 +1,5 @@
 # Server
-**Requirements:** R4, R61-70, R89-97, R100-102, R132-134, R152-156, R160, R164, R165, R170, R171, R175-177, R202, R204, R210-213, R229, R257, R261-272, R338, R339, R342-359, R387-391, R393-395, R410-412, R414-417, R419, R420, R437-441, R541-546, R563-571, R620, R623, R641, R648, R657-662, R685-691, R735-737, R748-750, R758-764, R767-777, R789, R790, R799, R804, R805, R812, R813, R835-842, R845-848, R893-898, R914, R917, R919-921, R923, R927-932, R961-963, R975, R990-992, R994, R1014, R1015, R1069-1093, R1098, R1111, R1112, R1151-1199, R1216-1221, R1225-1234, R1243, R1292, R1295, R1402-1405, R1423-1432, R1469, R1485-1489, R1495, R1496, R1499, R1501, R1504-1506, R1509-1513, R1556-1564, R1703, R1739, R1740, R1761, R1783-1785, R1859, R1860, R1889, R1979-1982, R2065, R2073-2076, R2078-2080, R2085, R2086, R2089, R2091, R2117, R2129, R2258-2270, R2277, R2280, R2282, R2288-2294, R2296-2301, R2305, R2308, R2313, R2322-2325, R2355, R2356, R2358, R2360, R2361, R2363, R2364, R2379, R2386, R2389-2391, R2393, R2395-2402, R2404-2406, R2408, R2410-2415, R2421, R2426, R2432-2456, R2472, R2480, R2628-2630, R2660, R2661, R2687, R2688, R2694, R2695, R2700, R2701, R2713-2715, R2780, R2787, R2788, R2794, R2795, R2805, R2842, R2843, R2955, R2984-2989, R2998-3001, R3049, R3057, R3077, R3094, R3165, R3231, R3246-3250, R3257, R3259-3262, R3291, R3325, R3329, R3332, R3366, R3370, R3371, R3378, R3379, R3390, R3393, R3395, R3397, R3399, R3414, R3416-3418, R3433, R3434, R3436, R3439, R3441, R3515, R3522, R3524, R3572, R3574, R3579, R3580, R3587, R3590, R3595, R3605, R3606, R3613, R3614, R3619, R3625, R3654, R3655, R3661-3663, R3665-3668, R3670-3673, R3724, R3765, R3776-3779, R3781, R3789, R3791, R3808, R3811-3813, R3817, R3860, R3863-3868, R3870, R3872, R3873, R3875, R3893, R3894, R3899, R3917, R3918, R3923-3928
+**Requirements:** R4, R61-70, R89-97, R100-102, R132-134, R152-156, R160, R164, R165, R170, R171, R175-177, R202, R204, R210-213, R229, R257, R261-272, R338, R339, R342-359, R387-391, R393-395, R410-412, R414-417, R419, R420, R437-441, R541-546, R563-571, R620, R623, R641, R648, R657-662, R685-691, R735-737, R748-750, R758-764, R767-777, R789, R790, R799, R804, R805, R812, R813, R835-842, R845-848, R893-898, R914, R917, R919-921, R923, R927-932, R961-963, R975, R990-992, R994, R1014, R1015, R1069-1093, R1098, R1111, R1112, R1151-1199, R1216-1221, R1225-1234, R1243, R1292, R1295, R1402-1405, R1423, R1424, R1426-1432, R1469, R1485-1489, R1495, R1496, R1499, R1501, R1504-1506, R1509-1513, R1556-1564, R1703, R1739, R1740, R1761, R1783-1785, R1859, R1860, R1889, R1979-1982, R2065, R2073-2076, R2078-2080, R2085, R2086, R2089, R2091, R2117, R2129, R2258-2270, R2277, R2280, R2282, R2288-2294, R2296-2301, R2305, R2308, R2313, R2322-2325, R2355, R2356, R2358, R2360, R2361, R2363, R2364, R2379, R2386, R2389-2391, R2393, R2395-2402, R2404-2406, R2408, R2410-2415, R2421, R2426, R2432-2456, R2472, R2480, R2628-2630, R2660, R2661, R2687, R2688, R2694, R2695, R2700, R2701, R2713-2715, R2780, R2787, R2788, R2794, R2795, R2805, R2842, R2843, R2955, R2984-2989, R2998-3001, R3049, R3057, R3077, R3094, R3165, R3231, R3246-3250, R3257, R3259-3262, R3291, R3325, R3329, R3332, R3366, R3370, R3371, R3378, R3379, R3390, R3393, R3395, R3397, R3399, R3414, R3416-3418, R3433, R3434, R3436, R3439, R3441, R3515, R3522, R3524, R3572, R3574, R3579, R3580, R3587, R3590, R3595, R3605, R3606, R3613, R3614, R3619, R3625, R3654, R3655, R3661-3663, R3665-3668, R3670-3673, R3724, R3765, R3776-3779, R3781, R3789, R3791, R3808, R3811-3813, R3817, R3860, R3863-3868, R3870, R3872, R3873, R3875, R3893, R3894, R3899, R3917, R3918, R3923-3928, R3934-3941
 
 HTTP server on Unix domain socket. Highlander (one per database).
 Keeps embedding model warm. Runs reconciliation on startup and
@@ -34,7 +34,9 @@ Optionally starts the embedded ui-engine alongside.
 - File encodings (crc-FileEncoding.md): handleContentFetch and newContentRender serve decoded text, and the view hides the editor for a file that does not round-trip; /raw stays raw (R3661, R3663). handleSave writes through EncodeForFile, and handleSetTags, rescheduleTag and the Lua setTags read with ReadEditableText and write EncodeText in the file's encoding; the Lua readMessage reads with ReadText (R3662, R3663).
 - ContentURLPath(path) / filePathFromURL: a file path's form in a content-route URL is its slash spelling behind one `/`, and the routes read the file path back by dropping the `/` before a drive (R3654). Every Go builder uses it: the markdown link and image rewrites, `@link` rendering, and rawURLFor (R3655). contentShellData.Path hands the content page its file path, which the page cannot read off its URL on Windows (R3654).
 - ContentURL(ref) / fileRouteURL / fileRefPath: the one rule for a file's `/content` link (R3925). ref is an absolute path or a `file:` URL (no host or `localhost`, percent-decoded, a Windows URL's `/` before the drive dropped); the answer is the route plus ContentURLPath's form, percent-encoded, with a `file:` URL's fragment kept as is. Its callers: contentLinkRewriter, which rewrites `file:` link destinations to ContentURL and `file:` image sources to the `/raw` form, checking the scheme before the relative rewrite would claim it (R3926); the `mcp.contentURL` facade (R3927); and contentLinksOp.
-- contentLinksOp (`POST /content-links`, UI port): decodes a JSON array of refs, maps each by ContentURL with a failed entry failing alone, then takes one DB-actor visit for the whole batch's indexed flags; answers `{url, indexed, error}` per entry, in order (R3928).
+- contentLinksOp (`POST /content-links`, UI port): decodes a JSON array of refs, maps each by ContentURL with a failed entry failing alone, then takes one DB-actor visit for the whole batch's indexed flags; answers `{url, indexed, path, error}` per entry, in order (R3928, R3941).
+- mountDocsRoute: serves Frictionless's documentation route, `GET /api/resource/`, on the UI port through the handler `flib.RegisterAPI` mounts on the unix socket, via a private mux so no other `/api/*` route moves; the method-qualified pattern outranks ui-engine's POST-only `/api/` catch-all, which answered it with 405 (R3934).
+- handleFileOpen (`POST /file/open`, UI port): opens an indexed file in the desktop's viewer through `openFile` (nil means OpenExternal, R3781; tests stub it), refusing a non-loopback request and an unindexed file with 403 (R3939). `isLoopbackRequest` is the shared test, also behind the content shell's `ShowOpen`, which shows the pages' open button only for a local request, an indexed file, and not an embedded preview (R3940).
 - Status enrichment adds the scan backlog, read on the DB actor via scanBacklog (R3613).
 - handleStatusCPU (POST /status/cpu {path, seconds}): profile the CPU for the duration and write it to path (R3614).
 - Status enrichment adds the process's memoryStatus to StatusInfo (R3605).
@@ -741,13 +743,23 @@ Optionally starts the embedded ui-engine alongside.
     value rather than a branch inside one long function, so adding a kind
     is adding a case:
     - `serveMarkdown` — content-markdown.html. Single chunk when
-      `?range=` resolved, else the AllChunks walk, else a whole-file
-      goldmark blob when the file is not indexed.
+      `?range=` resolved, else the chunk walk (`chunkList`: the run for
+      `?range=…&end=…`, else AllChunks), else a whole-file goldmark blob
+      when the file is not indexed.
+    - **Refusals and runs** (R3935-R3938). A `range` naming no chunk of the
+      file is a 404 (`notAChunk`), not the old whole-file fallback; a missing
+      chunk is still the placeholder. `end` turns the view into a run:
+      `chunkRun` (pure) finds the chunks from `range` through `end` in the
+      file's chunk list, refusing a label that is no chunk (404) and `end`
+      before `range` (400); `end` without `range` is a 400. The walks address
+      chunk IDs by `ChunkResult.Index`, not loop position, so a run that
+      starts mid-file keeps each chunk's own ID. A run hides the pencil and
+      ignores `edit=true`.
     - A missing chunk (design.md "Stale Chunks") renders as
       `staleChunkHTML(path)` inside its usual `ark-chunk` div in both chunk
       walks, its stale `role` attr ignored; a `?range=` naming one
       (`DB.ChunkMissing`) renders the same body as a single-chunk view
-      instead of the R1425 whole-file fallback; `renderPdfChunksByPage`
+      rather than being refused as no chunk (R3935); `renderPdfChunksByPage`
       skips it, drawing no overlay. (R3572, R3574)
     - `servePlain` — content-plain.html. PDFs delegate to
       `renderPdfChunksByPage` and return; other chunked files go through

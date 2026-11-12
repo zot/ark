@@ -12,3 +12,4 @@ export type {
   FilteredSearchRequest,
 } from "./search-api";
 export { ArkSearchElement } from "./ark-search-element";
+export { ArkLinkElement } from "./ark-link";
