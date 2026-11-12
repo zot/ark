@@ -49,7 +49,7 @@ Opened by Bill, 2026-11-03.
       A `requests/` message to the frictionless project. See Item 17.
 - [ ] **Item 18 — trace the view-list error on every page load.** **OPEN (not
       queued.)** See Item 18.
-- [ ] **Item 19 — clicking a file in the source view opens it.** **OPEN (#239.)** `/ui-fast`. See Item 19.
+- [x] ~~**Item 19 — clicking a file in the source view opens it.**~~ **LANDED (2026-11-12 — `#239`.)** `/ui-fast`. See Item 19.
 - [ ] **Item 20 — one Go rule for `/content` links: Lua facade, HTTP endpoint,
       and `file://` rewriting.** **OPEN (not queued.)** `/mini-spec`. See Item 20.
 - [ ] **Item 21 — the `<ark-link>` component.** **OPEN (not queued.)**

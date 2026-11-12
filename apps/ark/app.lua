@@ -270,11 +270,6 @@ function Luhmann:hosted()
     return hosted
 end
 
-function Luhmann:sessionId()
-    local _, sid = self:status()
-    return sid
-end
-
 -- Pubsub callback for the launch publication. The callback is itself an
 -- event-loop cycle, so hosted() re-reads with it.
 function Luhmann:onLaunchEvent(events)
@@ -1887,6 +1882,17 @@ function Node:toggle()
     else
         self:expand()
     end
+end
+
+-- A file's /content page, opened by its name's link; nil (no link) for a
+-- directory or a file /content cannot serve.
+function Node:contentURL()
+    if not self:isOpenable() then return nil end
+    return "/content" .. contentURLPath(self.fullPath)
+end
+
+function Node:isOpenable()
+    return not self.isDir and self.state == "included" and not self.isMissing
 end
 
 function Node:expand()

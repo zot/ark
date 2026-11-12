@@ -490,8 +490,8 @@ silent.
 |--------|-------------|
 | new() | Create instance; subscribe to the launch publication |
 | control() | Returns self, so a view can render this object in the CONTROL namespace |
-| hosted() | First result of `sys.luhmannStatus()` (false if absent or erroring) |
-| sessionId() | Second result of `sys.luhmannStatus()` ("" when none) |
+| status() | `hosted, sessionID` from `sys.luhmannStatus()` (false, "" if absent or erroring) |
+| hosted() | First result of `status()` |
 | onLaunchEvent(events) | Pubsub callback: `luhmann-hosted` clears `_launching`; `luhmann-launch-failed` clears it and notifies the reason |
 | syncHosted() | Bound `?priority=high` in the CONTROL viewdef: on a change of `hosted()`, `wake()` the terminal |
 | terminalHtml() | `<luhmann-terminal></luhmann-terminal>` + mount-nonce comment; changing the nonce re-mounts the element |
@@ -505,6 +505,13 @@ silent.
 | confirmLaunch() | Close dialog, set `_launching`, call `sys.luhmannLaunch()`; an immediate error clears `_launching` and notifies |
 | openStopConfirm() / cancelStop() | Stop dialog open/close |
 | confirmStop() | Close dialog, call `sys.luhmannStop()` (`syncHosted()` wakes the terminal when the state flips) |
+
+### Ark.Node (file tree row) — additions
+
+| Method | Description |
+|--------|-------------|
+| contentURL() | `/content` + `contentURLPath(fullPath)` for an openable file, else nil (no `href`, so the name is plain text) |
+| isOpenable() | A file that is included and on disk: gets the `openable` class (pointer cursor, underline on hover) |
 
 ### Ark.Searching additions
 
@@ -807,7 +814,7 @@ Read-only display object. No actions.
 | Ark.Source.list-item.html | Ark.Source | (unchanged) |
 | Ark.Project.list-item.html | Ark.Project | (unchanged) |
 | Ark.DataSource.list-item.html | Ark.DataSource | (unchanged) |
-| Ark.Node.list-item.html | Ark.Node | (unchanged) |
+| Ark.Node.list-item.html | Ark.Node | Tree row: expand icon, state indicator (`cycleState()`), name as an `<a target="_blank">` with `href` from `contentURL()` (a file's `/content` page), click `toggle()` for directories, `openable` class from `isOpenable()`, directory slash |
 | Ark.ProjectCandidate.list-item.html | Ark.ProjectCandidate | (unchanged) |
 
 ## MCP Shell Changes

@@ -125,6 +125,13 @@ Directories that have never been expanded have no child nodes.
 Clicking a file's state indicator cycles: include → exclude → unresolved.
 Clicking a directory's state applies to all unresolved children only.
 
+### Opening a File
+
+A file `/content` can serve (included and on disk) has its name as a
+link to its `/content` page, which opens in a new tab: underline on
+hover, pointer cursor. Other files' names are plain text. Clicking a
+directory's name still expands or collapses it.
+
 ### Why Tooltips
 
 Every state indicator has a tooltip explaining why the file has

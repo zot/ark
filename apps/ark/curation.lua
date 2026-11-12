@@ -39,7 +39,9 @@ end
 -- R3654, R3655: a file path's form in a content-route URL is its spelling
 -- behind one `/`, so a Windows drive survives (`/content/C:/…`). Appending the
 -- path to the prefix gives `/contentC:/…`, which no route matches.
-local function contentURLPath(p)
+-- Global: the file tree (app.lua, Node:contentURL) uses it too. Item 22
+-- replaces it with the Go facade.
+function contentURLPath(p)
     if p:sub(1, 1) == "/" then return p end
     return "/" .. p
 end
