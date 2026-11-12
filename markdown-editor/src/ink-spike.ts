@@ -7,6 +7,7 @@ import { tagWidgetExtension } from "./tag-widget";
 import { arkTagCompletionSource } from "./tag-completion";
 import { arkSearchBlockExtension } from "./ark-search-block";
 import { highlightExtension } from "./highlight-extension";
+import { appearanceForColor } from "./appearance";
 
 export type { HostAPI, SearchResultGroup, SearchChunk } from "./host-api";
 
@@ -20,14 +21,17 @@ export interface InkArkConfig {
   highlights?: string[];
 }
 
-/** Create an ink-mde editor with ark extensions injected. */
+/** Create an ink-mde editor with ark extensions injected.
+ *  CRC: crc-InkArkEditor.md | R1187, R3933 */
 export function createInkArkEditor(config: InkArkConfig) {
   const { parent, doc, path, api, highlights } = config;
 
   return ink(parent, {
     doc,
     interface: {
-      appearance: "auto",
+      // R3933: from the host's text color, not prefers-color-scheme, which an
+      // iframe reads from an embedding page that declares no scheme.
+      appearance: appearanceForColor(getComputedStyle(parent).color),
       autocomplete: true,
       images: true,
       lists: true,

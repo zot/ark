@@ -419,6 +419,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] crc-HostAPI.md → `markdown-editor/src/host-api.ts`
 - [x] crc-ModeToggle.md → `markdown-editor/src/mode-toggle.ts`
 - [x] crc-HighlightExtension.md → `markdown-editor/src/highlight-extension.ts`
+- [x] crc-InkArkEditor.md → `markdown-editor/src/ink-spike.ts`, `markdown-editor/src/appearance.ts`
 
 ### Sequences (TypeScript — Markdown Editor)
 - [x] seq-tag-click.md → `markdown-editor/src/tag-widget.ts`, `markdown-editor/src/search-result-view.ts`, `ark-search/src/ark-search-element.ts`
@@ -521,6 +522,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] test-ConfigClone.md → `config_clone_test.go`
 - [x] test-ConfigAnnounce.md → `config_announce_test.go`
 - [x] test-ConfigFeedback.md → `config_defaults_test.go`, `cmd/ark/config_feedback_test.go`
+- [x] test-Appearance.md → `markdown-editor/src/appearance.test.ts`
 - [x] test-ModeMenu.md → `ark-search/src/mode-menu.test.ts`
 - [x] test-ContentLinks.md → `contentlinks_test.go`
 - [x] test-FilenameCase.md → `pathcase_test.go`, `pathcase_windows_test.go`, `drive_windows_test.go`, `cmd/ark/locator_windows_test.go`, `contentview_test.go`, `contenturl_test.go`
@@ -1465,5 +1467,5 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [ ] O274: Path globs should match case-insensitively on Windows (DECIDED, Bill, 2026-11-12). Filenames already fold there (`foldFilenames`, microfts2 CaseInsensitiveFilenames, R3630), but source include/exclude globs still match case-sensitively, so a pattern cased differently from the disk spelling misses. Related drift: `specs/config.md` documents `case_insensitive` as "Treat path globs as case-insensitive", but the key sets microfts2's trigram CaseInsensitive (search-text folding, `db.go` InitOpts), not glob matching. Raised 2026-10-26 in windows-support. A `/mini-spec` item.
 - [ ] O275: Startup memory spike (DECIDED to work it, Bill, 2026-11-12): `ark serve` peaks ~4.4 GB in its first ~30s and settles ~1.9 GB, mostly heap. On 2026-10-21 earlyoom TERMed it three times at startup while Brave held ~6 GB, which was the "shuts down with no log" symptom (`journalctl | grep earlyoom`). First step: a heap profile of a startup to see what holds the peak. A `/mini-spec` item; `carves/chat-embeddings.md` cites the same peak.
 - [ ] O276: The related-tags row (`/search/related`, R3900) offers long prose tag values as related "tags": `@trigger:` and `@connection:` values run to a sentence or a paragraph, and `@pushname: .` is noise, so on the live corpus the row for "religion" (2026-11-12) is stretched by them. `@tag:` definitions are already excluded (R3922); the test corpus also showed `@config-changed: 2`. A Go-side filter (value length, a tag deny-list, or both) is a `/mini-spec` decision, not a UI pass.
-- [ ] O277: ink-mde editors render light-on-light in ark's dark themes: `createInkArkEditor` (`markdown-editor/src/ink-spike.ts`) passes `appearance: "auto"`, so ink follows `prefers-color-scheme`, which inside the chunk iframes reports light (the iframe inherits the embedding page's color scheme, and none is declared) even when the browser prefers dark. Ink then uses its light palette (`--ink-internal-block-background-color: #f5f5f5` on blockquotes and code blocks) while the text inherits ark's light theme color (`rgb(224,224,232)`), readable only when selected. Measured live 2026-11-12. Proposed: derive appearance from the host element's computed text color (light text → "dark"), covering the content pages and the Curation pin editor in every theme. No requirement covers appearance yet.
+- [x] O277: ink-mde editors render light-on-light in ark's dark themes: `createInkArkEditor` (`markdown-editor/src/ink-spike.ts`) passes `appearance: "auto"`, so ink follows `prefers-color-scheme`, which inside the chunk iframes reports light (the iframe inherits the embedding page's color scheme, and none is declared) even when the browser prefers dark. Ink then uses its light palette (`--ink-internal-block-background-color: #f5f5f5` on blockquotes and code blocks) while the text inherits ark's light theme color (`rgb(224,224,232)`), readable only when selected. Measured live 2026-11-12. Proposed: derive appearance from the host element's computed text color (light text → "dark"), covering the content pages and the Curation pin editor in every theme. No requirement covers appearance yet.
 - T381: R3907 retired by R3929 (2026-11-12 graphic-user 9.1: bloodhound listed only while hunting is available, first)

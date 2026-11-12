@@ -2078,6 +2078,7 @@ Bigrams removed from microfts2 (2026-03-22). Typo tolerance now via SearchFuzzy.
 ### Bundle Changes
 - **R1187:** The `ark-markdown-editor.js` bundle exports `createInkArkEditor` alongside the existing `createArkEditor`
 - **R1188:** The `/content/` HTML shell loads the bundle and calls `createInkArkEditor` on pencil click
+- **R3933:** `createInkArkEditor` sets ink-mde's appearance from the text color its host element inherits at creation: light text (relative luminance above one half) gives `dark`, dark text gives `light`, and a color it cannot read gives `auto`. Not `prefers-color-scheme`, which inside a chunk preview's iframe reports light while the browser prefers dark, since the iframe takes its scheme from an embedding page that declares none; that made ink's light block backgrounds sit under ark's light dark-theme text (gap O277).
 - **R1189:** (inferred) Non-markdown `/content/` behavior is unchanged (R1163 still applies)
 
 ### Tag Line Rendering

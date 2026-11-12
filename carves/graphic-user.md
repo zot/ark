@@ -50,8 +50,7 @@ Opened by Bill, 2026-11-03.
       librarian uses the same search. macOS desktop layout open (O257). See Item 16.
 - [ ] **Item 17 — send Frictionless its Windows fixes.** **OPEN (not queued.)**
       A `requests/` message to the frictionless project. See Item 17.
-- [ ] **Item 18 — trace the view-list error on every page load.** **OPEN (not
-      queued.)** `/mini-spec` (Bill, 2026-11-12). See Item 18.
+- [x] ~~**Item 18 — trace the view-list error on every page load.**~~ **LANDED (2026-11-12 — `#247`.)** `/mini-spec` (Bill, 2026-11-12). See Item 18.
 - [x] ~~**Item 19 — clicking a file in the source view opens it.**~~ **LANDED (2026-11-12 — `#239`.)** `/ui-fast`. See Item 19.
 - [x] ~~**Item 20 — one Go rule for `/content` links: Lua facade, HTTP endpoint,
       and `file://` rewriting.**~~ **LANDED (2026-11-12 — `#242`.)** `/mini-spec`. See Item 20.
@@ -68,7 +67,7 @@ Opened by Bill, 2026-11-03.
       `/mini-spec`. Proposed, not decided. See Item 26.
 - [x] ~~**Item 27 — the search view catches up with `<ark-search>`.**~~ **LANDED (2026-11-12 — `#233`.)**
       `/ui-fast`. Gap O273. See Item 27.
-- [ ] **Item 28 — ink-mde editors are light-on-light in dark themes.** **OPEN (#236.)**
+- [x] ~~**Item 28 — ink-mde editors are light-on-light in dark themes.**~~ **LANDED (2026-11-12 — `#236`.)**
       `/mini-spec`. Gap O277. See Item 28.
 - **Item 29 — `sys.luhmannStatus()` and `sys.luhmannStop()` in Go.** The app's
       Luhmann controls (Items 7, 8) run on Lua stand-ins until it lands. See Item 29.

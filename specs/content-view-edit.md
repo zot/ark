@@ -104,6 +104,21 @@ The `ark-markdown-editor.js` bundle needs to export both:
 The `/content/` HTML shell loads the bundle and calls
 `createInkArkEditor` when the user clicks the pencil button.
 
+**The editor's light or dark appearance follows the page it sits in**, not
+the browser's preference. `createInkArkEditor` reads the text color its host
+element inherits when the editor is created: light text means ark is showing
+a dark theme, so the editor takes ink-mde's dark appearance, and dark text
+means the light one. A color it cannot read leaves ink-mde's own choice
+(`auto`). The browser's preference cannot be used: inside a chunk preview's
+iframe, `prefers-color-scheme` reports light even when the browser prefers
+dark, because an iframe takes its color scheme from the embedding page, and
+ark's pages declare none. Measured 2026-11-12: a blockquote in a chunk preview
+got ink-mde's `#f5f5f5` background under ark's `rgb(224,224,232)` text, and
+was readable only when selected. Reading the host's color covers the content
+pages, the chunk previews and the Curation pin editor in every theme, with no
+`color-scheme` declaration on each page. The appearance is read once, at
+creation; an editor open across a theme change keeps the one it started with.
+
 ## Tag Line Rendering
 
 Tag lines (`@name: value`) must end with two trailing spaces so
