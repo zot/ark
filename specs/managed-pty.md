@@ -470,6 +470,22 @@ paid session on its own. The binding is reached only from a deliberate user
 action behind the confirmation dialog; it is a second door for a human to open,
 not a mechanism that opens by itself.
 
+**The view also asks whether a session is up, and can stop one.** Two more
+ark-only `sys` bindings serve the app's Luhmann control:
+
+- `sys.luhmannStatus()` returns `hosted, sessionID`: whether a session is hosted
+  and its Claude Code id (`false, ""` when none is, and when the server has no
+  pty host at all). It is a cheap read of the host's state, so a view binds a
+  method that calls it and the ordinary re-read on every event-loop cycle keeps
+  the control current. Nothing polls, and a session stopped from the CLI or
+  exiting on its own shows up at the next cycle without any publication.
+- `sys.luhmannStop()` stops the hosted session and **returns at once**: `true`
+  when a session was hosted and its teardown has started, `nil, err` when none
+  is. Stopping is synchronous inside the host (the graceful signal, then the
+  transcript flush), so the binding runs it on its own goroutine rather than
+  holding the UI session's Lua executor through it. The next
+  `sys.luhmannStatus()` read shows the teardown.
+
 ## Indexing the orchestrator's session
 
 The orchestrator's Claude Code project directory
@@ -583,10 +599,6 @@ it asks.
   feeding the session input, a precise idle/working `status`, or the UI
   "stopped-up" case. Phase-1 launch confirmation is content-free and needs none
   of it.
-- **Lua bindings for the rest of the lifecycle.** `sys.luhmannLaunch` exists
-  (R3325) because the Launch button needed a door and the launch is
-  asynchronous; `attach`, `status`, and `stop` have none, and the UI reaches
-  status over HTTP instead. Bindings for those are a downstream `/ui-thorough`
-  slice, added when a view actually authors them. (This bullet said "no Lua API"
-  until 2026-07-30, which had been false since R3325 landed and contradicted
-  Launching from the UI above.)
+- **A Lua binding for attach.** `sys.luhmannLaunch`, `sys.luhmannStatus` and
+  `sys.luhmannStop` exist (see Launching from the UI above); `attach` has none,
+  because the terminal element attaches over the WebSocket directly.

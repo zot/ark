@@ -26,7 +26,18 @@ through ark's content routes:
   through the raw endpoint)
 - Relative link `href` ending in `.md` → `/content/BASEDIR/href`
   (navigates to another rendered markdown page)
-- Absolute paths and external URLs are left unchanged
+- A `file:` link `href` → its `/content` link, and a `file:` image `src`
+  → its `/raw` URL, by the one rule in
+  [content-fetching.md](content-fetching.md) ("One rule for a content
+  link"). The file on disk is untouched; only the rendered page changes. A
+  `file:` URL the rule refuses (another host, say) is not rewritten, and the
+  renderer, which does not trust the `file:` scheme, renders it as an empty
+  link. Before this rule every `file:` link rendered that way.
+- Other absolute paths and external URLs are left unchanged
+
+Org's `[[file:…]]` links are not rewritten: an `.org` file renders as plain
+text, and its links become live when it gets a renderer of its own (Bill,
+2026-11-12).
 
 BASEDIR is the directory portion of the requested file's path.
 

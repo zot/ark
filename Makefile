@@ -184,6 +184,7 @@ cache-clean:
 test:
 	go test $(BUILDFLAGS) $(GOTAGS) ./...
 	@$(MAKE) -C luhmann-terminal test
+	@$(MAKE) -C ark-search test
 
 clean:
 	rm -rf bin $(CACHE_DIR) $(RELEASE_DIR)

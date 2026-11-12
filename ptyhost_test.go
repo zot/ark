@@ -1018,3 +1018,47 @@ func TestClaudeProjectSlugMatchesClaudeCode(t *testing.T) {
 		}
 	}
 }
+
+// Test: StopAsync refuses synchronously when nothing is hosted, and otherwise
+// returns before the teardown, which then completes on its own goroutine (R3924).
+func TestPtyHostStopAsync(t *testing.T) {
+	if err := NewPtyHost(fakePtyEnv{}).StopAsync(); err == nil || err.Error() != ptyNoSessionMsg {
+		t.Fatalf("StopAsync with nothing hosted = %v, want %q", err, ptyNoSessionMsg)
+	}
+
+	// The teardown is held at the seat release, inside Stop, until the gate
+	// opens, so a StopAsync that waited for Stop would not return in time.
+	env := &gatedReleaseEnv{gate: make(chan struct{})}
+	h, _ := hostOnPipe(t, env, "sess-async")
+	returned := make(chan error, 1)
+	go func() { returned <- h.StopAsync() }()
+	select {
+	case err := <-returned:
+		if err != nil {
+			t.Fatalf("StopAsync with a hosted session: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		close(env.gate)
+		t.Fatal("StopAsync waited for the teardown; it must return at once")
+	}
+	close(env.gate)
+	waitFor(t, "the async stop to tear the session down", func() bool {
+		hosted, _ := h.Status()
+		return !hosted
+	})
+	if got := waitForExits(t, &env.recordingPtyEnv, 1); got[0] != "sess-async/"+ptyReasonStopped {
+		t.Errorf("recorded %q, want the stop reason", got[0])
+	}
+}
+
+// gatedReleaseEnv holds the seat release until its gate closes, so a test can
+// tell a caller that waits for the teardown from one that does not.
+type gatedReleaseEnv struct {
+	recordingPtyEnv
+	gate chan struct{}
+}
+
+func (e *gatedReleaseEnv) ReleaseSeat(session string) {
+	<-e.gate
+	e.recordingPtyEnv.ReleaseSeat(session)
+}

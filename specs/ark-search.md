@@ -58,8 +58,9 @@ a border, among the literal results rather than in a separate section. A
 candidate whose path a literal result already shows is dropped; the literal
 result takes precedence.
 
-**The bloodhound.** When `hunt` is supplied, the base query's mode menu
-gains `bloodhound`. A hunt takes a minute or two and spends a secretary's
+**The bloodhound.** When `hunt` is supplied and the host has not marked
+hunting unavailable (see "The hunt can come and go" below), the base query's
+mode menu gains `bloodhound`, first in the list. A hunt takes a minute or two and spends a secretary's
 work, so in this mode nothing fires as the user types: Enter submits the
 query as the hunt's clue. While it runs the results area says it is hunting,
 with the seconds elapsed. Its findings replace the results, one group per
@@ -70,6 +71,21 @@ and, for a missing Luhmann session, that the bloodhound needs one. A new
 submission, a change of mode, or an edit of the query abandons the pending
 hunt's display; the hunt itself runs to completion on the server. Filter
 rows and the related-tags row do not apply in this mode.
+
+**The hunt can come and go.** Only the host knows whether a Luhmann session is
+running, so the host says whether hunting is available, and the element
+re-reads it whenever it changes: the `bloodhound` choice appears when it becomes
+available and goes away when it stops. A host that never says leaves it
+available, which is how an element behaved before the setting existed. When it
+goes away while `bloodhound` is the selected mode, the element abandons any
+pending hunt's display and returns to **the mode the user had before**
+`bloodhound` was selected (Bill, 2026-11-12), or to its starting mode when
+`bloodhound` was the first mode it had.
+
+**The host can select a mode**, which is how the ark app selects `bloodhound`
+when the user starts Luhmann from the UI. Selecting a mode the menu does not
+offer (`bloodhound` while hunting is unavailable, or a name that is not a mode)
+changes nothing.
 
 Client-side merge: the literal results, related tags and candidates each
 arrive separately, and the element merges them as they come.
@@ -83,6 +99,12 @@ properties set by the host after creation:
 - `api: SearchAPI` — required, the server interface
 - `tag: string` — initial tag name (optional)
 - `value: string` — initial value filter (optional)
+- `huntAvailable: boolean` — whether the `bloodhound` mode is offered, when
+  `api` has `hunt`; true unless the host says otherwise. Also the `hunt`
+  attribute: `off` makes it false, anything else or no attribute makes it true,
+  so a Frictionless binding (`ui-attr-hunt`) can drive it.
+- `searchMode: string` — the selected mode; setting it selects that mode if
+  the menu offers it. Also the `mode` attribute, applied each time it changes.
 
 The host creates the element, sets properties, and appends it.
 The element initializes on `connectedCallback` if `api` is set,
@@ -145,8 +167,9 @@ rows. Each row narrows or excludes results from the base query.
   [+ add filter]
 ```
 
-The mode dropdown selects: contains, fuzzy, regex, and `bloodhound` when
-the host supplies `hunt` (see "The bloodhound" above). The base query
+The mode dropdown selects: `bloodhound` first when the host supplies `hunt`
+and hunting is available (see "The bloodhound" above), then contains, fuzzy,
+regex, and tag. The base query
 drives scoring and ranking.
 
 When opened from a tag click (tag/value properties set), the

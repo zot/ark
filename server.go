@@ -4742,6 +4742,7 @@ func (srv *Server) registerContentRoutes() {
 	srv.uiRuntime.UIHandleFunc("POST /file/save", srv.handleSave)
 	srv.uiRuntime.UIHandleFunc("POST /tags/set", srv.handleSetTags)
 	srv.uiRuntime.UIHandleFunc("POST /file/show", srv.handleShowInFolder)
+	srv.uiRuntime.UIHandleFunc("POST /content-links", handle(srv, contentLinksOp{})) // R3928
 	// The search component's related tags and bloodhound hunts, reached from
 	// the content pages' host object (crc-ContentHost.md). R3917, R3918
 	if srv.librarian != nil {
@@ -4792,6 +4793,66 @@ func filePathFromURL(p string) string {
 		return p[1:]
 	}
 	return p
+}
+
+// Route prefixes a file's link is built on (R3654).
+const (
+	contentRoute = "/content"
+	rawRoute     = "/raw"
+)
+
+// ContentURL is the one rule for a file's `/content` link (R3925): every builder
+// of one asks it — the markdown renderer's file: rewrite (R3926), the
+// mcp.contentURL facade (R3927), and POST /content-links (R3928) — so the rule
+// is written once. ref is an absolute path or a file: URL.
+// CRC: crc-Server.md | R3925
+func ContentURL(ref string) (string, error) {
+	return fileRouteURL(contentRoute, ref)
+}
+
+// fileRouteURL builds route + R3654's PATH form for ref, percent-encoded, with
+// a file: URL's fragment carried through unchanged (no line-range mapping yet,
+// R3925).
+// CRC: crc-Server.md | R3925
+func fileRouteURL(route, ref string) (string, error) {
+	path, fragment, err := fileRefPath(ref)
+	if err != nil {
+		return "", err
+	}
+	u := route + (&url.URL{Path: ContentURLPath(path)}).EscapedPath()
+	if fragment != "" {
+		u += "#" + fragment
+	}
+	return u, nil
+}
+
+// hasFileScheme reports whether s is a file: URL, case-insensitively.
+func hasFileScheme(s string) bool {
+	return len(s) >= len("file:") && strings.EqualFold(s[:len("file:")], "file:")
+}
+
+// fileRefPath turns a ref into a cleaned absolute file path and, for a file:
+// URL, its escaped fragment. A path must be absolute; a file: URL may name no
+// host or localhost, its percent-encoding is decoded, and a Windows URL's `/`
+// before the drive is dropped.
+// CRC: crc-Server.md | R3925
+func fileRefPath(ref string) (path, fragment string, err error) {
+	path = ref
+	if hasFileScheme(ref) {
+		u, err := url.Parse(ref)
+		if err != nil {
+			return "", "", fmt.Errorf("bad file URL %q: %v", ref, err)
+		}
+		if u.Host != "" && !strings.EqualFold(u.Host, "localhost") {
+			return "", "", fmt.Errorf("file URL %q names another host", ref)
+		}
+		path = filePathFromURL(u.Path)
+		fragment = u.EscapedFragment()
+	}
+	if path == "" || (path[0] != '/' && DriveLen(path) == 0) {
+		return "", "", fmt.Errorf("%q is not an absolute path or file: URL", ref)
+	}
+	return filepath.Clean(path), fragment, nil
 }
 
 // contentPath extracts and validates the file path from a content route URL.
@@ -5391,9 +5452,10 @@ func (srv *Server) handleContentRaw(w http.ResponseWriter, r *http.Request) {
 }
 
 // contentLinkRewriter rewrites relative links and images in goldmark AST.
-// Images: relative src → /raw/BASEDIR/src
-// Links: relative .md href → /content/BASEDIR/href
-// CRC: crc-Server.md | Seq: seq-content-fetching.md | R1170-R1173
+// Images: relative src → /raw/BASEDIR/src; file: src → its /raw URL
+// Links: relative .md href → /content/BASEDIR/href; file: href → ContentURL
+// A file: URL is checked first: isRelativeURL would take it for relative.
+// CRC: crc-Server.md | Seq: seq-content-fetching.md | R1170-R1173, R3926
 type contentLinkRewriter struct {
 	baseDir string
 }
@@ -5409,11 +5471,19 @@ func (lr *contentLinkRewriter) Transform(node *ast.Document, reader text.Reader,
 		}
 		switch v := n.(type) {
 		case *ast.Image:
-			if dest := string(v.Destination); isRelativeURL(dest) {
+			if dest := string(v.Destination); hasFileScheme(dest) {
+				if u, err := fileRouteURL(rawRoute, dest); err == nil { // R3926
+					v.Destination = []byte(u)
+				}
+			} else if isRelativeURL(dest) {
 				v.Destination = []byte("/raw" + ContentURLPath(lr.baseDir) + "/" + dest) // R3655
 			}
 		case *ast.Link:
-			if dest := string(v.Destination); isRelativeURL(dest) && strings.HasSuffix(dest, ".md") {
+			if dest := string(v.Destination); hasFileScheme(dest) {
+				if u, err := ContentURL(dest); err == nil { // R3926
+					v.Destination = []byte(u)
+				}
+			} else if isRelativeURL(dest) && strings.HasSuffix(dest, ".md") {
 				v.Destination = []byte("/content" + ContentURLPath(lr.baseDir) + "/" + dest) // R3655
 			}
 		}
@@ -5907,7 +5977,7 @@ func (srv *Server) registerLuaFunctions() {
 		L.SetField(sysTable, "luhmannLaunch", L.NewFunction(func(L *lua.LState) int {
 			if srv.ptyHost == nil {
 				L.Push(lua.LNil)
-				L.Push(lua.LString("no pty host"))
+				L.Push(lua.LString(ptyNoHostMsg))
 				return 2
 			}
 			bootstrap := L.OptString(1, "")
@@ -5948,6 +6018,41 @@ func (srv *Server) registerLuaFunctions() {
 					Logv(1, "luhmann: launch failed: %v", err)
 				}
 			}()
+			L.Push(lua.LTrue)
+			return 1
+		}))
+
+		// sys.luhmannStatus() — hosted, sessionID: whether a Luhmann session is
+		// hosted and its Claude Code id; false, "" when none is or there is no
+		// pty host. A cheap actor read, so a view binds a method that calls it
+		// and the per-cycle re-read keeps the control current with no polling.
+		// CRC: crc-Server.md | R3923
+		L.SetField(sysTable, "luhmannStatus", L.NewFunction(func(L *lua.LState) int {
+			hosted, sessionID := false, ""
+			if srv.ptyHost != nil {
+				hosted, sessionID = srv.ptyHost.Status()
+			}
+			L.Push(lua.LBool(hosted))
+			L.Push(lua.LString(sessionID))
+			return 2
+		}))
+
+		// sys.luhmannStop() — stop the hosted session and return at once: true
+		// when its teardown has started, (nil, errstring) when nothing is hosted.
+		// The teardown runs off this executor (PtyHost.StopAsync); the next
+		// sys.luhmannStatus() read shows it.
+		// CRC: crc-Server.md | R3924
+		L.SetField(sysTable, "luhmannStop", L.NewFunction(func(L *lua.LState) int {
+			if srv.ptyHost == nil {
+				L.Push(lua.LNil)
+				L.Push(lua.LString(ptyNoHostMsg))
+				return 2
+			}
+			if err := srv.ptyHost.StopAsync(); err != nil {
+				L.Push(lua.LNil)
+				L.Push(lua.LString(err.Error()))
+				return 2
+			}
 			L.Push(lua.LTrue)
 			return 1
 		}))
@@ -6575,6 +6680,19 @@ func (srv *Server) registerLuaFunctions() {
 				return 2
 			}
 			L.Push(lua.LTrue)
+			return 1
+		}))
+
+		// mcp.contentURL(ref) — a path or file: URL's /content link, or nil, err.
+		// CRC: crc-Server.md | R3927
+		L.SetField(tbl, "contentURL", L.NewFunction(func(L *lua.LState) int {
+			u, err := ContentURL(L.CheckString(1))
+			if err != nil {
+				L.Push(lua.LNil)
+				L.Push(lua.LString(err.Error()))
+				return 2
+			}
+			L.Push(lua.LString(u))
 			return 1
 		}))
 

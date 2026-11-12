@@ -198,6 +198,20 @@ covered by the self-exit and stop-race tests above, which drive the same
 **Expected:** the folder Claude Desktop made for the Windows cwd, and for the rest what node prints running Claude Code 2.1.311's functions verbatim: one `-` per UTF-16 unit outside `A-Za-z0-9`, and the long path cut to 200 plus `-szbxz9`.
 **Refs:** crc-PtyHost.md
 **Code:** ptyhost_test.go
+**Alarm:** 1
 **Fire alarm:** map only `/` and `.`, as before
 **Inject:** ptyhost.go:claudeProjectSlug
 **Pulled:** 2026-10-27 (local) — rang: `got "-home-u-my_proj dir-über"`, `want "-home-u-my-proj-dir--ber"`; the Windows cwd came back unchanged
+
+## Test: StopAsync refuses synchronously and otherwise returns before the teardown
+**Purpose:** R3924 — the binding must not hold the UI's Lua executor through the teardown, and its refusal must be a return value. "Returns at once" is invisible when violated (the stop still happens, just later than the caller), so the test holds the teardown open and asserts the call came back anyway.
+**Input:** a host with nothing hosted; then a host with a hosted session whose seat release, inside Stop, blocks on a gate.
+**Expected:** the first call returns the no-session error; the second returns nil while the gate is still shut, and after the gate opens the host reports nothing hosted and one exit is recorded with the stop reason.
+**Refs:** crc-PtyHost.md
+**Code:** ptyhost_test.go
+**Alarm:** 2
+**Fire alarm:** run Stop inline instead of on the goroutine; red is "StopAsync waited for the teardown; it must return at once" after the 2s guard.
+**Inject:** ptyhost.go:StopAsync
+@alarm-hash: eec53d8e8e3645e5
+**Pulled:** 2026-11-12 — rang: "StopAsync waited for the teardown; it must return at once" after the 2s guard (StopAsync's goroutine made an inline call).
+

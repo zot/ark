@@ -12,9 +12,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -83,6 +85,14 @@ const (
 	// seat has no id and can have stood up no secretaries; it is named so the
 	// third teardown path states its cause rather than borrowing another's.
 	ptyReasonLaunchFailed = "luhmann-launch-failed"
+
+	// ptyNoSessionMsg is the refusal every stop- or attach-shaped request gets
+	// when nothing is hosted, whichever door it came through (HTTP, WebSocket,
+	// Lua).
+	ptyNoSessionMsg = "no Luhmann session is hosted"
+	// ptyNoHostMsg is the Lua bindings' refusal when the server has no pty
+	// host at all.
+	ptyNoHostMsg = "no pty host"
 
 	// ptyTrustTimeout bounds how long a new-project launch waits for the "trust
 	// this folder" dialog to be accepted before sending the bootstrap (R3128).
@@ -645,7 +655,7 @@ func (h *PtyHost) Attach(c PtyClient, size PtyWinsize) (*ptyClientReg, error) {
 	var reg *ptyClientReg
 	err := svcSyncVoid(h.jobs, func() error {
 		if h.master == nil {
-			return errors.New("no Luhmann session is hosted")
+			return errors.New(ptyNoSessionMsg)
 		}
 		// Both buffers up front, so `spare` is non-nil whenever no writer holds
 		// it and the ordinary case never reallocates (R3336).
@@ -794,11 +804,39 @@ func (h *PtyHost) Stop() error {
 		return nil
 	})
 	if m == nil {
-		return errors.New("no Luhmann session is hosted")
+		return errors.New(ptyNoSessionMsg)
 	}
 	// Idempotent with the reader's finalize on the resulting EOF. Synchronous, so
 	// status reflects the teardown the moment Stop returns.
 	h.finalize(m, ptyReasonStopped)
+	return nil
+}
+
+// StopAsync is Stop for a caller that must not wait through the teardown: the
+// sys.luhmannStop Lua binding, whose UI session's executor would otherwise sit
+// through the graceful signal and the transcript flush (R3924). The refusal is
+// decided here, synchronously, so "nothing hosted" is a return value rather
+// than an error lost inside the goroutine. A stop racing the child's own exit
+// between the check and the goroutine is harmless: finalize is idempotent and
+// Stop then reports nothing hosted to nobody.
+//
+// The goroutine carries its own recover, since it is outside any request
+// goroutine's panic containment and a panic here would take the server down.
+// CRC: crc-PtyHost.md | R3924
+func (h *PtyHost) StopAsync() error {
+	if hosted, _ := h.Status(); !hosted {
+		return errors.New(ptyNoSessionMsg)
+	}
+	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				log.Printf("luhmann: stop panicked: %v\n%s", r, debug.Stack())
+			}
+		}()
+		if err := h.Stop(); err != nil {
+			Logv(1, "luhmann: stop: %v", err)
+		}
+	}()
 	return nil
 }
 

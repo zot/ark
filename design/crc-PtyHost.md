@@ -1,5 +1,5 @@
 # PtyHost
-**Requirements:** R3114-3122, R3124-3128, R3136, R3139, R3323, R3324, R3326, R3327, R3329, R3330, R3333-3343, R3447, R3448, R3450, R3644, R3845
+**Requirements:** R3114-3122, R3124-3128, R3136, R3139, R3323, R3324, R3326, R3327, R3329, R3330, R3333-3343, R3447, R3448, R3450, R3644, R3845, R3924
 
 The server-side owner of one hosted Claude Code pty session. Holds the pty
 master and the `claude` child, multiplexes the child's byte stream out to a set
@@ -33,6 +33,7 @@ through its channel, so no lock is held across pty I/O.
 - attach / detach: register / deregister a client; the session survives zero clients (R3121).
 - finalize / finalizeLocked: the single teardown chokepoint, idempotent on master identity, reached both from `stop` and from the read cycle's EOF when the child exits on its own. It comes in two halves because its second caller is now **already on the actor**: `finalizeLocked` is the in-actor body and returns the session it finalized (empty when another caller got there first), and `finalize` is the off-actor wrapper that enters the actor and then discharges the recording. `onRead` calls the locked form directly — calling the wrapper from inside a closure would post to the actor it is already running on and self-deadlock. The file already carries this convention (`recomputeSizeLocked`, `minSizeLocked`). It discharges **both** teardown obligations, so neither path can skip one (R3323): release the Luhmann seat lease, then record an exit for every pool secretary the session was running, so the monitoring log shows no ghosts. The recording runs **off** the actor (the appends are DB writes) and **after** the release, which additionally makes a requeue-driven `pumpCuration` a no-op instead of standing a fresh secretary up into a session being torn down. The caller's reason is carried into the records (R3324). Then clear the actor state, close the clients, and hand the child + master to an off-actor graceful shutdown, which drives the backend stop primitives: the graceful signal then kill on Unix, `TerminateProcess` on Windows (R3114, R3116, R3125, R3450).
 - stop: the graceful-teardown entry point, not a bare kill — ask the child to exit and let it flush its transcript before the kill, and name the reason as ark's own. The obligations themselves belong to finalize (R3125, R3323, R3324).
+- stopAsync: stop for a caller that must not wait through the teardown, the `sys.luhmannStop` binding (R3924). Decides the "nothing hosted" refusal synchronously, so it is a return value, then runs stop on its own goroutine with its own panic recovery and returns at once.
 - status: report whether a session is hosted (master non-nil) plus the pool-secretary roster count from the supervisor state (R3124).
 
 ## Collaborators

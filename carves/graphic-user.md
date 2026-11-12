@@ -28,13 +28,13 @@ Opened by Bill, 2026-11-03.
       control.**~~ **LANDED (2026-11-12 — `#237`.)** `/ui-fast`. A bug. See Item 8.
 - **Item 9 — a `bloodhound` search choice while Luhmann runs.** #233 added the
       mode; what is left splits in two (Bill, 2026-11-12). See Item 9.
-  - [ ] **9.1 — the element: a live bloodhound mode.** **OPEN (not queued.)**
+  - [x] ~~**9.1 — the element: a live bloodhound mode.**~~ **LANDED (2026-11-12 — `#243`.)**
         `/mini-spec`.
-  - [ ] **9.2 — the app drives it from Luhmann's state.** **OPEN (not queued.)**
+  - [ ] **9.2 — the app drives it from Luhmann's state.** **OPEN (#246.)**
         `/ui-thorough`. Needs 9.1 and Item 7.
 - [x] ~~**Item 10 — ship ark's defaults, not a home directory.**~~ **LANDED (2026-11-03 — `#203`.)** `/mini-spec`. See Item 10.
 - [ ] **Item 11 — bring the first-run tutorial up to date.** **OPEN (not
-      queued.)** `/ui-fast`. See Item 11.
+      queued.)** `/ui-thorough`. See Item 11.
 - **Item 12 — remove the claude-panel app.** See Item 12.
   - [x] ~~**12.1 — remove it from Bill's install.**~~ **LANDED (2026-11-12.)** Bill, by hand.
   - [x] ~~**12.2 — drop it from the bundle.**~~ **LANDED (2026-11-12.)** A Makefile
@@ -53,12 +53,11 @@ Opened by Bill, 2026-11-03.
 - [ ] **Item 18 — trace the view-list error on every page load.** **OPEN (not
       queued.)** `/mini-spec` (Bill, 2026-11-12). See Item 18.
 - [x] ~~**Item 19 — clicking a file in the source view opens it.**~~ **LANDED (2026-11-12 — `#239`.)** `/ui-fast`. See Item 19.
-- [ ] **Item 20 — one Go rule for `/content` links: Lua facade, HTTP endpoint,
-      and `file://` rewriting.** **OPEN (not queued.)** `/mini-spec`. See Item 20.
+- [x] ~~**Item 20 — one Go rule for `/content` links: Lua facade, HTTP endpoint,
+      and `file://` rewriting.**~~ **LANDED (2026-11-12 — `#242`.)** `/mini-spec`. See Item 20.
 - [ ] **Item 21 — the `<ark-link>` component.** **OPEN (not queued.)**
       `/mini-spec`. Needs Item 20. See Item 21.
-- [ ] **Item 22 — Lua uses the facade; `contentURLPath` goes.** **OPEN (not
-      queued.)** `/ui-fast`. Needs Item 20. See Item 22.
+- [ ] **Item 22 — Lua uses the facade; `contentURLPath` goes.** **OPEN (#245.)** `/ui-thorough`. Needs Item 20. See Item 22.
 - [ ] **Item 23 — `/content` shows a run of chunks: `range=` … `&end=`.**
       **OPEN (not queued.)** `/mini-spec`. See Item 23.
 - [x] ~~**Item 24 — a regression test for ui-engine's Shutdown double-cancel.**~~ **LANDED (2026-11-04 — `#210`.)**
@@ -71,9 +70,11 @@ Opened by Bill, 2026-11-03.
       `/ui-fast`. Gap O273. See Item 27.
 - [ ] **Item 28 — ink-mde editors are light-on-light in dark themes.** **OPEN (#236.)**
       `/mini-spec`. Gap O277. See Item 28.
-- [ ] **Item 29 — `sys.luhmannStatus()` and `sys.luhmannStop()` in Go.** **OPEN (not queued.)**
-      `/mini-spec`. The app's Luhmann controls (Items 7, 8) run on a Lua stand-in
-      until it lands. See Item 29.
+- **Item 29 — `sys.luhmannStatus()` and `sys.luhmannStop()` in Go.** The app's
+      Luhmann controls (Items 7, 8) run on Lua stand-ins until it lands. See Item 29.
+  - [x] ~~**29.1 — the Go methods.**~~ **LANDED (2026-11-12 — `#241`.)** `/mini-spec`.
+  - [ ] **29.2 — the app drops its stand-ins.** **OPEN (#244.)** `/ui-thorough`.
+        Needs 29.1.
 - [ ] **Item 30 — an open button on `/content` pages.** **OPEN (not queued.)**
       `/mini-spec`. See Item 30.
 
@@ -257,8 +258,8 @@ it without leaving the page.
     init and lists bloodhound last. It needs a live "hunt available" property it
     re-reads, so the mode can come and go; the bloodhound choice first in the
     list; a way for the host to select a mode; and a fallback when bloodhound
-    disappears while selected (the mode the user had before is the natural
-    default; still open).
+    disappears while selected. DECIDED (Bill, 2026-11-12): the fallback is
+    the mode the user had before bloodhound was selected.
   - **9.2, the app (`/ui-thorough`).** Only the app knows Luhmann's state. It sets
     the element's availability property as Luhmann starts and stops, and selects
     bloodhound when the launch came from the UI. It rides on the reactive Luhmann
@@ -475,9 +476,15 @@ Items 10 to 14 came out of Item 2's first run; Bill's calls on each,
     each entry in order, a failed entry failing alone, and able to say whether
     the file is indexed. Today the rule is written twice (Go, and Lua's
     `contentURLPath` in `apps/ark/curation.lua`); this leaves one. Go already
-    has a `ContentURLPath` (`server.go`), which is the natural home. Open: a
+    has a `ContentURLPath` (`server.go`), which is the natural home. ~~Open: a
     line-range convention (`#L10-20` to the content route's range), and
-    whether org's `[[file:…]]` links are rewritten in `.org` content too.
+    whether org's `[[file:…]]` links are rewritten in `.org` content too.~~
+    DECIDED (Bill, 2026-11-12): a fragment such as `#L10-20` passes through
+    unchanged, with no range mapping until Item 23's span exists; org
+    `[[file:…]]` links are not rewritten, since `.org` renders as plain text
+    today. Landed as R3925 to R3928 (`specs/content-fetching.md`, "One rule for
+    a content link"); the facade is `mcp.contentURL` (ark's `mcp` methods are
+    dot-called) and the endpoint `POST /content-links`.
 
     Measured 2026-11-03 on the running server: `/content`'s `?range=` takes
     **one chunk's exact range** only. `range=1379-1379` on a chat transcript

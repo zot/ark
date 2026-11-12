@@ -1,6 +1,6 @@
 # Sequence: Bloodhound Hunt from the Search Component
 
-**Requirements:** R3901, R3907-R3913, R3918, R3920
+**Requirements:** R3901, R3907-3913, R3918, R3920, R3929
 
 ```
 user           ark-search                 Host page                     Server

@@ -1,6 +1,15 @@
 // CRC: crc-ArkSearchElement.md | Seq: seq-tag-click.md
 // R1356-R1367, R1372, R1377, R1386, R1390-R1393, R1406-R1422, R1435, R1436, R1438-R1453, R3903-R3916
 
+import {
+  BLOODHOUND,
+  huntAttrAvailable,
+  modeAfterOffer,
+  offeredModes,
+  rememberBefore,
+  selectableMode,
+  type SearchMode,
+} from "./mode-menu";
 import type {
   SearchAPI,
   SearchResultGroup,
@@ -64,10 +73,8 @@ interface SourceToggle {
   active: boolean;
 }
 
-const SEARCH_MODES = ["contains", "fuzzy", "regex", "tag", "bloodhound"] as const;
 /** The literal modes, the only ones related tags accompany. R3903 */
 const LITERAL_MODES: ReadonlySet<string> = new Set(["contains", "fuzzy", "regex"]);
-type SearchMode = (typeof SEARCH_MODES)[number];
 const FILTER_MODES: FilterMode[] = ["contains", "fuzzy", "regex", "tag", "file-tag", "files", "about"];
 const TAG_MATCH_LABELS: Record<TagMatchMode, string> = { exact: "Aa", regex: ".*", fuzzy: "~" };
 const TAG_MATCH_CYCLE: TagMatchMode[] = ["exact", "regex", "fuzzy"];
@@ -201,6 +208,12 @@ export class ArkSearchElement extends HTMLElement {
   private modeSelect!: HTMLSelectElement;
   private barInputs!: HTMLElement;
   private _searchMode: SearchMode = "contains";
+  /** Whether the host says hunting is available. R3930 */
+  private _huntAvailable = true;
+  /** The mode to return to when the bloodhound goes away. R3931 */
+  private _modeBefore: SearchMode = "contains";
+  /** A mode the host selected before init, applied at init. R3932 */
+  private _pendingMode = "";
 
   // Base tag mode state (when _searchMode === "tag")
   private _baseTagName = "";
@@ -261,6 +274,33 @@ export class ArkSearchElement extends HTMLElement {
   set api(v: SearchAPI | null) {
     this._api = v;
     if (v && this.isConnected && !this._initialized) this.init();
+    else if (this._initialized) this.refreshModeMenu();
+  }
+
+  static get observedAttributes(): string[] { return ["hunt", "mode"]; }
+
+  // R3930, R3932: the attributes are the Frictionless door (ui-attr-hunt,
+  // ui-attr-mode) to the huntAvailable and searchMode properties.
+  attributeChangedCallback(name: string, _old: string | null, value: string | null): void {
+    if (name === "hunt") this.huntAvailable = huntAttrAvailable(value);
+    else if (name === "mode" && value) this.searchMode = value;
+  }
+
+  get huntAvailable(): boolean { return this._huntAvailable; }
+  set huntAvailable(v: boolean) {
+    if (v === this._huntAvailable) return;
+    this._huntAvailable = v;
+    if (this._initialized) this.refreshModeMenu();
+  }
+
+  get searchMode(): string { return this._searchMode; }
+  set searchMode(v: string) {
+    if (!this._initialized) {
+      this._pendingMode = v;
+      return;
+    }
+    const m = selectableMode(v, this.offered());
+    if (m && m !== this._searchMode) this.selectMode(m);
   }
 
   get query(): string { return this._query; }
@@ -358,18 +398,9 @@ export class ArkSearchElement extends HTMLElement {
     // Mode dropdown
     this.modeSelect = document.createElement("select");
     this.modeSelect.className = "ark-search-mode";
-    for (const m of SEARCH_MODES) {
-      if (m === "bloodhound" && !this._api?.hunt) continue; // R3907
-      const opt = document.createElement("option");
-      opt.value = m;
-      opt.textContent = m;
-      this.modeSelect.appendChild(opt);
-    }
+    this.renderModeOptions();
     this.modeSelect.addEventListener("change", () => {
-      this._searchMode = this.modeSelect.value as SearchMode;
-      this.renderBarInputs();
-      this.applyModeVisibility();
-      this.debouncedSearch();
+      this.selectMode(this.modeSelect.value as SearchMode);
     });
 
     // Swappable inputs area — structured tag fields OR single text input
@@ -395,6 +426,15 @@ export class ArkSearchElement extends HTMLElement {
       this._baseTagName = this._tag;
       this._baseTagValue = this._value;
     }
+
+    // R3931: the starting mode is the fallback until bloodhound is entered.
+    this._modeBefore = this._searchMode;
+    const pending = selectableMode(this._pendingMode, this.offered()); // R3932
+    if (pending) {
+      this._modeBefore = rememberBefore(this._searchMode, pending, this._modeBefore);
+      this._searchMode = pending;
+    }
+    this._pendingMode = "";
 
     this.modeSelect.value = this._searchMode;
     this.renderBarInputs();
@@ -1268,7 +1308,45 @@ export class ArkSearchElement extends HTMLElement {
     this.doSearch();
   }
 
-  // === The bloodhound R3907-R3913 ===
+  // === The bloodhound R3908-R3913, R3929-R3932 ===
+
+  private offered(): SearchMode[] {
+    return offeredModes(!!this._api?.hunt, this._huntAvailable);
+  }
+
+  /** Rebuild the menu's options from the offered modes. R3929 */
+  private renderModeOptions(): void {
+    this.modeSelect.replaceChildren(...this.offered().map((m) => {
+      const opt = document.createElement("option");
+      opt.value = m;
+      opt.textContent = m;
+      return opt;
+    }));
+  }
+
+  /** Change the selected mode, remembering the one before bloodhound. */
+  private selectMode(next: SearchMode): void {
+    this._modeBefore = rememberBefore(this._searchMode, next, this._modeBefore); // R3931
+    this._searchMode = next;
+    this.modeSelect.value = next;
+    this.renderBarInputs();
+    this.applyModeVisibility();
+    this.debouncedSearch();
+  }
+
+  /** Hunting came or went: re-offer the modes, and leave bloodhound for the
+   *  mode before it when it is no longer offered. R3929-R3931 */
+  private refreshModeMenu(): void {
+    const offered = this.offered();
+    this.renderModeOptions();
+    const next = modeAfterOffer(this._searchMode, this._modeBefore, offered);
+    if (next === this._searchMode) {
+      this.modeSelect.value = next;
+      return;
+    }
+    if (this._searchMode === BLOODHOUND) this.abandonHunt();
+    this.selectMode(next);
+  }
 
   /** Filter rows and the related row do not apply in bloodhound mode. */
   private applyModeVisibility(): void {

@@ -226,7 +226,7 @@ func (srv *Server) handleLuhmannAttach(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if hosted, _ := srv.ptyHost.Status(); !hosted {
-		http.Error(w, "no Luhmann session is hosted", http.StatusConflict)
+		http.Error(w, ptyNoSessionMsg, http.StatusConflict)
 		return
 	}
 	conn, bufrw, err := hj.Hijack()

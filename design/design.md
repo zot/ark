@@ -240,7 +240,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] crc-Patterns.md → `patterns.go`
 - [ ] crc-ExtMap.md → `extmap.go`
 - [x] crc-Searcher.md → `search.go`, `shellterms.go`
-- [x] crc-Server.md → `server.go`, `watcher.go`, `recall.go`, `embed_debounce.go`
+- [x] crc-Server.md → `server.go`, `watcher.go`, `recall.go`, `embed_debounce.go`, `contentlinks.go`
 - [x] crc-ChatVoice.md → `chatvoice.go`, `install/html/ark-content.css`, `theme-patches/base-patch.css`
 - [x] crc-HTTPOperation.md → `httpop.go`
 - [x] crc-CLI.md → `cmd/ark/main.go`, `cmd/ark/configcheck.go`, `cmd/ark/bundlecheck.go`, `dm.go`, `verbose.go`, `cmd/ark/chats.go`, `chats.go`, `cmd/ark/flat_cli.go`, `connections_doc.go`, `cmd/ark/stop_fallback_unix.go`, `cmd/ark/stop_fallback_windows.go`, `cmd/ark/detach_windows.go`, `cmd/ark/detach_other.go`, `cmd/ark/message_cli.go`, `.claude/skills/ark/hermes-messaging.md`, `.claude/agents/ark-messenger.md`, `cmd/ark/check_index_cli.go`, `cmd/ark/emptied_dialog.go`, `cmd/ark/emptied_dialog_windows.go`, `cmd/ark/emptied_dialog_linux.go`, `cmd/ark/emptied_dialog_other.go`
@@ -382,7 +382,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 
 ### CRC Cards (TypeScript — Ark Search Component)
 - [x] crc-SearchAPI.md → `ark-search/src/search-api.ts`
-- [x] crc-ArkSearchElement.md → `ark-search/src/ark-search-element.ts`, `pdf-chunk/src/pdf-host.ts`
+- [x] crc-ArkSearchElement.md → `ark-search/src/ark-search-element.ts`, `ark-search/src/mode-menu.ts`, `pdf-chunk/src/pdf-host.ts`
 - [x] crc-ContentHost.md → `install/html/content-markdown.html`, `install/html/content-plain.html`
 - [x] crc-ArkTagElement.md → `install/html/content-markdown.html`, `install/html/content-plain.html`
 - [ ] crc-CuratePinButton.md → `install/html/content-markdown.html`, `install/html/content-plain.html`
@@ -521,6 +521,8 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] test-ConfigClone.md → `config_clone_test.go`
 - [x] test-ConfigAnnounce.md → `config_announce_test.go`
 - [x] test-ConfigFeedback.md → `config_defaults_test.go`, `cmd/ark/config_feedback_test.go`
+- [x] test-ModeMenu.md → `ark-search/src/mode-menu.test.ts`
+- [x] test-ContentLinks.md → `contentlinks_test.go`
 - [x] test-FilenameCase.md → `pathcase_test.go`, `pathcase_windows_test.go`, `drive_windows_test.go`, `cmd/ark/locator_windows_test.go`, `contentview_test.go`, `contenturl_test.go`
 - [x] test-FileEncoding.md → `encoding_test.go`
 - [x] test-StatusDBLabels.md → `status_db_labels_test.go`
@@ -1464,3 +1466,4 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [ ] O275: Startup memory spike (DECIDED to work it, Bill, 2026-11-12): `ark serve` peaks ~4.4 GB in its first ~30s and settles ~1.9 GB, mostly heap. On 2026-10-21 earlyoom TERMed it three times at startup while Brave held ~6 GB, which was the "shuts down with no log" symptom (`journalctl | grep earlyoom`). First step: a heap profile of a startup to see what holds the peak. A `/mini-spec` item; `carves/chat-embeddings.md` cites the same peak.
 - [ ] O276: The related-tags row (`/search/related`, R3900) offers long prose tag values as related "tags": `@trigger:` and `@connection:` values run to a sentence or a paragraph, and `@pushname: .` is noise, so on the live corpus the row for "religion" (2026-11-12) is stretched by them. `@tag:` definitions are already excluded (R3922); the test corpus also showed `@config-changed: 2`. A Go-side filter (value length, a tag deny-list, or both) is a `/mini-spec` decision, not a UI pass.
 - [ ] O277: ink-mde editors render light-on-light in ark's dark themes: `createInkArkEditor` (`markdown-editor/src/ink-spike.ts`) passes `appearance: "auto"`, so ink follows `prefers-color-scheme`, which inside the chunk iframes reports light (the iframe inherits the embedding page's color scheme, and none is declared) even when the browser prefers dark. Ink then uses its light palette (`--ink-internal-block-background-color: #f5f5f5` on blockquotes and code blocks) while the text inherits ark's light theme color (`rgb(224,224,232)`), readable only when selected. Measured live 2026-11-12. Proposed: derive appearance from the host element's computed text color (light text → "dark"), covering the content pages and the Curation pin editor in every theme. No requirement covers appearance yet.
+- T381: R3907 retired by R3929 (2026-11-12 graphic-user 9.1: bloodhound listed only while hunting is available, first)

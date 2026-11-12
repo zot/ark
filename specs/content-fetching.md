@@ -29,6 +29,45 @@ route matches. A content page reads its own file path back from its URL with
 the inverse rule, since saving and tagging need the file's path, not its URL
 form.
 
+### One rule for a content link
+
+ark keeps the PATH rule above in one Go function, and everything that turns a
+file into a `/content` link asks it rather than spelling the rule again: the
+markdown renderer, the ark app's Lua (through `mcp.contentURL`), and browser
+code (through `POST /content-links`). A writer of a document, Luhmann
+included, therefore never needs to know ark's URL scheme: it writes an
+ordinary `file://` link, and ark turns it into a `/content` link where it is
+shown.
+
+The function takes either an absolute path or a `file:` URL:
+
+- **A path** must be absolute: starting with `/`, or with a drive on Windows.
+  A relative path is an error, since nothing says what it is relative to.
+- **A `file:` URL** may name no host or `localhost` (`file:///home/me/x.md`,
+  `file://localhost/home/me/x.md`); any other host is an error, because ark
+  serves only its own machine's files. Percent-encoding is decoded, and a
+  Windows URL's `/` in front of the drive (`file:///C:/Users/me/x.md`) is
+  dropped to give the path. Any other scheme is an error.
+
+The answer is `/content` and the PATH form above, percent-encoded so a name
+holding a space, `#` or `?` survives the trip. A **fragment passes through
+unchanged** (`file:///home/me/x.md#L10-20` keeps `#L10-20`). There is no
+line-range convention yet: `?range=` resolves only one chunk's exact range,
+and a span needs `/content`'s start-and-end form, so the mapping waits for that
+(Bill, 2026-11-12).
+
+**`mcp.contentURL(ref)`** returns the link, or `nil, err` for a ref the rule
+refuses.
+
+**`POST /content-links`**, on the UI port, converts many at once, so a page
+holding many file links asks once rather than once per link. The body is a JSON
+array of strings, each a path or a `file:` URL, and the answer is an array in
+the same order, one object per entry: `url` (the `/content` link, empty when the
+entry failed), `indexed` (whether ark has the file indexed), and `error` (why
+the entry failed, absent when it did not). A failed entry fails alone; the rest
+are answered. Only a body that is not a JSON array of strings fails the
+request as a whole.
+
 ## `/fetch/PATH` — JSON content retrieval
 
 Returns file content as JSON, same as the existing `POST /fetch`

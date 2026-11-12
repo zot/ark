@@ -82,7 +82,7 @@ func parsePtyControl(msg []byte) (ptyControl, error) {
 // CRC: crc-PtyBrowser.md | Seq: seq-pty-attach.md#1.1 | R3141, R3142, R3143, R3144
 func (srv *Server) handleLuhmannPty(w http.ResponseWriter, r *http.Request) {
 	if hosted, _ := srv.ptyHost.Status(); !hosted {
-		http.Error(w, "no Luhmann session is hosted", http.StatusConflict)
+		http.Error(w, ptyNoSessionMsg, http.StatusConflict)
 		return
 	}
 	conn, err := ptyWSUpgrader.Upgrade(w, r, nil)
