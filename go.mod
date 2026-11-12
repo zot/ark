@@ -11,6 +11,9 @@ require (
 	github.com/gorilla/websocket v1.5.3
 	github.com/hybridgroup/yzma v1.16.1
 	github.com/itlightning/dateparse v0.2.1
+	// v0.8.0 is a floor, not yzma's choice: earlier versions let the GC free
+	// a libffi call's argument types (JupiterRider/ffi#19). R3881, specs/llama-libs.md
+	github.com/jupiterrider/ffi v0.8.0
 	github.com/urfave/cli/v3 v3.9.0
 	github.com/yuin/goldmark v1.7.16
 	github.com/yuin/gopher-lua v1.1.1
@@ -32,7 +35,6 @@ require (
 	github.com/google/codesearch v1.2.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/invopop/jsonschema v0.13.0 // indirect
-	github.com/jupiterrider/ffi v0.6.0 // indirect
 	github.com/layeh/gopher-json v0.0.0-20201124131017-552bb3c4c3bf // indirect
 	github.com/mailru/easyjson v0.7.7 // indirect
 	github.com/mark3labs/mcp-go v0.43.2 // indirect

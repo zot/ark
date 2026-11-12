@@ -5067,6 +5067,7 @@ reason.
 - **R3491:** When the driver supports none of the CUDA builds, or `nvidia-smi` reports no CUDA version, CUDA provisioning fails with an error naming the driver's CUDA version (or its absence), the minimum CUDA version a build needs, and the alternative `backend = "vulkan"`.
 - **R3492:** The CUDA build table is written for the pinned llama.cpp release; a different `llama_version` uses the same asset names, and when that build publishes different ones the download fails with an error naming the URL it tried.
 - **R3493:** On Windows with `backend = "cuda"`, a lib dir counts as provisioned only when it also holds the CUDA runtime of the build the driver selects (`cudart64_<major>.dll`); a lib dir with the llama.cpp libs but no matching runtime is provisioned again.
+- **R3881:** ark requires `github.com/jupiterrider/ffi` at v0.8.0 or later in its own `go.mod`, whatever version yzma asks for: preparing a libffi call descriptor while the collector is marking must not lose the descriptor's argument-type array (JupiterRider/ffi#19).
 
 ## Feature: Pure-Go build & cross-platform release
 **Source:** specs/migrations/yzma-embedding.md

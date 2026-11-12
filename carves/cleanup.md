@@ -35,8 +35,7 @@ that belong to no other carve, so they are not lost before someone takes them up
 - [x] ~~**Item 6 — crash output reaches ark.log.**~~ **LANDED (2026-11-10 — `#224`.)**
       `/mini-spec`. A runtime fatal error goes to stderr only (gap O258). See
       Item 6.
-- [ ] **Item 7 — the 2026-11-09 heap-corruption crash.** **OPEN (not
-      queued.)** Cause unknown; what is ruled out is in gap O259. See Item 7.
+- [x] ~~**Item 7 — the 2026-11-09 heap-corruption crash.**~~ **LANDED (2026-11-11 — `#231`.)** `/mini-spec`. ffi v0.6.0 let the GC free libffi argument types; ark requires v0.8.0. Gap O259. See Item 7.
 - [x] ~~**Item 8 — the config swap races the watcher.**~~ **LANDED (2026-11-11 — `#228`.)**
       `/mini-spec`. Gap O260. See Item 8.
 - [x] ~~**Item 9 — DB.Close races the embedding pass.**~~ **LANDED (2026-11-11 — `#229`.)**
@@ -300,6 +299,32 @@ Running since 2026-11-10 09:21: the server was restarted on a binary carrying
 its clean stop at 23:00 that night. Restarted the same way 2026-11-11 12:45 on
 a binary carrying #225 to #229. Watch `ark.log` for a
 `fatal error`; a run that never crashes is evidence too, if a weak one.
+
+**Found 2026-11-11, by a rig rather than by waiting.** The rig starts and stops
+a throwaway server on a copy of the PDFs that were being scanned at the crash,
+touching them first so each start rescans them while the model loads, with
+`GOGC=10` and `GODEBUG=clobberfree=1,gccheckmark=1`. `gccheckmark` re-marks
+with the world stopped and throws on any reachable object the concurrent mark
+missed, so it catches the lost pointer in the cycle it is lost rather than one
+cycle later in the sweeper. The first start died. The holder was a 32-byte
+libffi call descriptor (`ffi.Cif`) and the missed object its argument-type
+array. jupiterrider/ffi v0.6.0's `Lib.Prep` allocates the `Cif` with `new` and
+hands it and the Go-allocated argument array to libffi's C `ffi_prep_cif`,
+which stores the array into the `Cif` with no write barrier. An object allocated
+during a mark is born marked and never scanned in that cycle, so the array goes
+unseen and is freed once `Prep` returns. The next cycle finds the `Cif` pointing
+at a free slot: the 11-09 `found pointer to free object`, and two of the four
+rig crashes were in 64-byte spans like that one (seven- and eight-argument
+llama.cpp functions). yzma prepares every llama.cpp function at library load,
+which is why the crash lands at the model load, and only when a collection is
+marking then, which the startup PDF scans make likely. Upstream fixed it in
+ffi v0.8.0 (JupiterRider/ffi#19); yzma v1.16.1 still asks for v0.6.0.
+
+Measured: a v0.6.0 server died in 4 of 31 rig starts, every time on a `Cif`;
+a v0.8.0 server ran 80 starts clean (at the v0.6.0 rate, about 1 chance in 60,000).
+A small program preparing descriptors under a busy collector died on every run
+on v0.6.0 and never on v0.8.0, and is now `ffi_floor_test.go`. The rig and its
+reasons are `.scratch/crash-20261109/heap-cycles.sh`.
 
 <a id="8"></a>
 ## Item 8

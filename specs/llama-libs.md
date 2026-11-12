@@ -87,6 +87,22 @@ The user downloads one binary; ark assembles the rest.
 - `[embedding] llama_version` names the llama.cpp release build to provision
   (e.g. `b9592`), kept within yzma's tested range so the loaded ABI matches.
   Pinning (vs. always-latest) keeps release builds reproducible.
+- The Go binding yzma calls libffi through, `github.com/jupiterrider/ffi`, is
+  required at **v0.8.0 or later**, which ark's `go.mod` states itself rather than
+  leaving it to whatever yzma asks for (yzma v1.16.1 asks for v0.6.0). Earlier
+  versions hand a Go-allocated argument-type array to libffi's C `ffi_prep_cif`,
+  which stores it into the Go-allocated call descriptor with no write barrier.
+  When a collection is marking at that moment, it never sees the array, frees
+  it, and the descriptor keeps pointing at freed memory. The process later dies
+  with `fatal error: found pointer to free object`, or a call reads its argument
+  types from reused memory. Every library load prepares one descriptor per
+  llama.cpp function, so a load that overlaps a busy collector (startup, with
+  file scans allocating) is exposed. Measured 2026-11-11 with
+  `GODEBUG=gccheckmark=1`: a server built on v0.6.0 died in 4 of 31 starts, each
+  time on a call descriptor whose argument-type array the mark had missed, while
+  a small program preparing descriptors under a busy collector died on every run
+  in under a tenth of a second and ran clean on v0.8.0 (upstream issue
+  JupiterRider/ffi#19).
 
 ### Provisioning
 - A provisioning step downloads the libs for `(platform, backend, version)`

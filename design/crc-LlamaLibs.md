@@ -1,5 +1,5 @@
 # LlamaLibs
-**Requirements:** R2966, R2968-2970, R3485-3493
+**Requirements:** R2966, R2968-2970, R3485-3493, R3881
 
 Provisions the llama.cpp shared libraries the yzma engine `dlopen`s at
 runtime. Selects the backend, downloads the matching prebuilt release into the
@@ -18,6 +18,11 @@ lib directory beside the database, and reports clearly when libs are missing.
   (hybridgroup builder): `cuda-13` (13.0), `cuda` (12.0). Written for
   `defaultLlamaVersion`; another `llama_version` reuses the names (R3489,
   R3490, R3492)
+
+- ffi floor (go.mod): the libffi binding yzma calls through is required at
+  v0.8.0 or later in ark's own `go.mod`, above yzma's v0.6.0. Older versions
+  let the collector free a call descriptor's argument types when the library
+  load overlaps a mark (JupiterRider/ffi#19); ffi_floor_test.go guards it (R3881)
 
 Implemented with a **slim, dependency-free downloader** (a plain `net/http`
 fetch + stdlib `archive/tar`/`archive/zip` extraction), **not** yzma's
