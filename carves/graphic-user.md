@@ -37,7 +37,9 @@ Opened by Bill, 2026-11-03.
       queued.)** `/ui-fast`. See Item 11.
 - **Item 12 — remove the claude-panel app.** See Item 12.
   - [x] ~~**12.1 — remove it from Bill's install.**~~ **LANDED (2026-11-12.)** Bill, by hand.
-  - [ ] **12.2 — drop it from the bundle.** **OPEN (not queued.)** `/mini-spec`.
+  - [x] ~~**12.2 — drop it from the bundle.**~~ **LANDED (2026-11-12.)** A Makefile
+        line after the extract and a step in `specs/bundle-assets.md`; no full
+        mini-spec pass needed (Bill).
 - [ ] **Item 13 — documentation links use the UI port.** **OPEN (not
       queued.)** See Item 13.
 - [x] ~~**Item 14 — `compressPath` handles Windows paths.**~~ **LANDED (2026-11-12 — `#240`.)** `/ui-fast`. Traced; the repair is left. See Item 14.

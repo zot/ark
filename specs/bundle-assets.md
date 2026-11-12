@@ -82,7 +82,9 @@ Two functions need to be re-exported from ui-engine for ark's use:
 The build pipeline layers assets from three sources:
 
 1. Build frictionless (which already bundles ui-engine assets)
-2. Use frictionless's `cp` command to extract its assets into a cache
+2. Use frictionless's `cp` command to extract its assets into a cache, then
+   remove the apps ark does not ship: `claude-panel` (outdated; Bill,
+   2026-11-12)
 3. Layer ark's own assets (apps/ark/) on top, then delete every symlink
    from the cache (the frictionless image ships activation links; ark makes
    its own at install time)

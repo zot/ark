@@ -137,6 +137,9 @@ CACHE_SRC := \
 $(CACHE_DIR)/.cached: $(FRICTIONLESS_BIN) $(CACHE_SRC)
 	@echo "Extracting frictionless assets..."
 	$(FRICTIONLESS_BIN) extract $(CACHE_DIR)
+	@# Frictionless ships claude-panel (from its install/apps/); ark does not
+	@# bundle it (graphic-user Item 12.2, specs/bundle-assets.md).
+	rm -rf $(CACHE_DIR)/apps/claude-panel
 	@echo "Layering ark app..."
 	@mkdir -p $(CACHE_DIR)/apps/ark
 	cp -r apps/ark/* $(CACHE_DIR)/apps/ark/
