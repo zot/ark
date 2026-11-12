@@ -17,9 +17,9 @@ that belong to no other carve, so they are not lost before someone takes them up
 
 - [ ] **Item 1 — retire the dead sidecars' LLM steps.** **OPEN (#26.)** A
       migration, not a teardown (Bill, 2026-11-08): spectral's role becomes a
-      Go-only related-tags lookup plus bloodhound hunts, and Find Connections
-      turbo becomes pool work or is dropped. Turbo waits on a generic pool
-      (each class names its secretaries' skill). Item 2 folded in 2026-11-08.
+      Go-only related-tags lookup plus bloodhound hunts. Find Connections
+      turbo moved to [forge-turbo](forge-turbo.md) (Bill, 2026-11-12), so
+      this no longer waits on a generic pool. Item 2 folded in 2026-11-08.
 - [x] ~~**Item 2 — the `ark-connections` sidecar.**~~ **FOLDED into Item 1 (Bill,
       2026-11-08.)** See Item 2.
 - [ ] **Item 3 — trajectory validation debt.** **OPEN (not queued.)**
@@ -122,6 +122,12 @@ differ only in what the watcher routes to their tubes (the `/luhmann` skill's
 stand-up directive says so), so a turbo class could not be stood up without
 this. How a class names its skill, and who hands it to the secretary, stays
 blurry until that class is built.
+
+DECIDED (Bill, 2026-11-12): **turbo is deferred to its own carve,
+[forge-turbo](forge-turbo.md).** The Tag Forge has never been used in earnest,
+so whether turbo becomes a forge-side hunt, its own class, or nothing is a call
+to make after using it. This item now retires spectral's LLM steps only, and the
+generic pool above is turbo's concern, not this item's.
 
 <a id="2"></a>
 ## Item 2
