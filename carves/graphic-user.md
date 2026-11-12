@@ -35,11 +35,12 @@ Opened by Bill, 2026-11-03.
 - [x] ~~**Item 10 — ship ark's defaults, not a home directory.**~~ **LANDED (2026-11-03 — `#203`.)** `/mini-spec`. See Item 10.
 - [ ] **Item 11 — bring the first-run tutorial up to date.** **OPEN (not
       queued.)** `/ui-fast`. See Item 11.
-- [ ] **Item 12 — remove the claude-panel app.** **OPEN (not queued.)** See
-      Item 12.
+- **Item 12 — remove the claude-panel app.** See Item 12.
+  - [x] ~~**12.1 — remove it from Bill's install.**~~ **LANDED (2026-11-12.)** Bill, by hand.
+  - [ ] **12.2 — drop it from the bundle.** **OPEN (not queued.)** `/mini-spec`.
 - [ ] **Item 13 — documentation links use the UI port.** **OPEN (not
       queued.)** See Item 13.
-- [ ] **Item 14 — `compressPath` handles Windows paths.** **OPEN (#240.)** `/ui-fast`. Traced; the repair is left. See Item 14.
+- [x] ~~**Item 14 — `compressPath` handles Windows paths.**~~ **LANDED (2026-11-12 — `#240`.)** `/ui-fast`. Traced; the repair is left. See Item 14.
 - [ ] **Item 15 — Luhmann's setup page: find or install the CLI, then sign in.**
       **OPEN (not queued.)** `/mini-spec`. See Item 15.
 - [x] ~~**Item 16 — reuse the Claude desktop app's copy of the CLI.**~~ **LANDED
@@ -48,7 +49,7 @@ Opened by Bill, 2026-11-03.
 - [ ] **Item 17 — send Frictionless its Windows fixes.** **OPEN (not queued.)**
       A `requests/` message to the frictionless project. See Item 17.
 - [ ] **Item 18 — trace the view-list error on every page load.** **OPEN (not
-      queued.)** See Item 18.
+      queued.)** `/mini-spec` (Bill, 2026-11-12). See Item 18.
 - [x] ~~**Item 19 — clicking a file in the source view opens it.**~~ **LANDED (2026-11-12 — `#239`.)** `/ui-fast`. See Item 19.
 - [ ] **Item 20 — one Go rule for `/content` links: Lua facade, HTTP endpoint,
       and `file://` rewriting.** **OPEN (not queued.)** `/mini-spec`. See Item 20.
@@ -71,6 +72,8 @@ Opened by Bill, 2026-11-03.
 - [ ] **Item 29 — `sys.luhmannStatus()` and `sys.luhmannStop()` in Go.** **OPEN (not queued.)**
       `/mini-spec`. The app's Luhmann controls (Items 7, 8) run on a Lua stand-in
       until it lands. See Item 29.
+- [ ] **Item 30 — an open button on `/content` pages.** **OPEN (not queued.)**
+      `/mini-spec`. See Item 30.
 
 ## What prompted it
 
@@ -282,6 +285,18 @@ Items 10 to 14 came out of Item 2's first run; Bill's calls on each,
 - **Item 12.** First-run finding 3, in part. claude-panel is outdated and
   should go. Its absence from the App Console on Windows is the shell-call
   problem, which stays with Frictionless.
+
+  Split 2026-11-12. It is not local-only: ark's bundle gets it from
+  `frictionless extract` in the Makefile's cache step (`cache/apps/claude-panel`),
+  so every fresh install has it. 12.1, Bill's own install, he removed by hand
+  (the files show MISSING in `~/.ark`'s fossil until its next checkpoint runs
+  `fossil rm`). 12.2 drops it from the bundle. DECIDED (Bill, 2026-11-12): ark
+  removes it from the extract before re-bundling (Frictionless ships it from its
+  `install/apps/`, not `apps/`, so it stays upstream): an `rm -rf
+  $(CACHE_DIR)/apps/claude-panel` after `frictionless extract`, a line in
+  `specs/bundle-assets.md`, and a decision on whether `ark update` removes it
+  from existing installs (today an update never deletes an app). Nothing in
+  ark's apps, specs or design refers to it.
 
 - **Item 13.** First-run finding 4. The Documentation link points at
   `http://localhost:0/api/resource/`. Those links should use the UI port.
@@ -615,6 +630,18 @@ Items 10 to 14 came out of Item 2's first run; Bill's calls on each,
   `sys.luhmannStatus` that returns `sys._fakeLuhmannStatus` and
   `sys._fakeLuhmannSession`, which a test sets by hand; delete the stand-in when
   the Go method exists. `specs/lua-api.md` gains both rows.
+
+- **Item 30.** Bill, 2026-11-12, after #239 changed the source tree's file links
+  from a native open (`mcp.open`, `OpenExternal`) to the file's `/content` page.
+  The native open is still wanted, from the content page: an **open** button
+  beside the pencil (`#toggle-btn` in `install/html/content-markdown.html`,
+  and `content-plain.html` if it shows one) that opens the file in the system's
+  viewer, as the source tree did before. Needs a UI-port endpoint, e.g.
+  `POST /file/open` beside `/file/save` and `/file/show` (`server.go`), that
+  serves indexed files only and calls `OpenExternal` (R3781), the same rule as
+  `mcp.open`. Open: whether the button shows on every content page or only where
+  the opener is meaningful (a remote browser opens the file on the server's
+  machine, not the viewer's), and its icon.
 
 ## Related
 

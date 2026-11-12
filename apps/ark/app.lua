@@ -9,23 +9,32 @@ local DB_PATH = HOME .. "/.ark"
 -- Display helper: compress long paths for UI display
 -- Full path is always preserved for functional use; this is display-only
 local COMPRESS_THRESHOLD = 30
-local CLAUDE_PROJECTS_PREFIX = HOME .. "/.claude/projects/"
+local CLAUDE_PROJECTS_SUFFIX = "/.claude/projects/"
 
-function compressPath(fullPath)
-    if not fullPath or fullPath == "" then return "" end
+-- Windows path rules apply only when running on Windows (graphic-user
+-- Item 14); elsewhere a backslash is an ordinary character in a name.
+local IS_WINDOWS = false
+do
+    local ok, p = pcall(function() return ui.platform() end)
+    IS_WINDOWS = ok and type(p) == "table" and p.os == "windows"
+end
 
-    -- Step 1: substitute HOME with ~
+-- The rules, on a path whose separator is "/". home is in the same form.
+local function compressSlashed(fullPath, home)
+    -- Step 1: substitute home with ~
     local display = fullPath
-    if fullPath:sub(1, #HOME) == HOME then
-        display = "~" .. fullPath:sub(#HOME + 1)
+    local underHome = home ~= "" and fullPath:sub(1, #home) == home
+    if underHome then
+        display = "~" .. fullPath:sub(#home + 1)
     end
 
     -- Short enough already? Return the ~ form
     if #display <= COMPRESS_THRESHOLD then return display end
 
     -- Rule 1: Claude project paths ~/.claude/projects/SLUG/... or glob ~/.claude/projects/*
-    if fullPath:sub(1, #CLAUDE_PROJECTS_PREFIX) == CLAUDE_PROJECTS_PREFIX then
-        local rest = fullPath:sub(#CLAUDE_PROJECTS_PREFIX + 1)
+    local projectsPrefix = home .. CLAUDE_PROJECTS_SUFFIX
+    if fullPath:sub(1, #projectsPrefix) == projectsPrefix then
+        local rest = fullPath:sub(#projectsPrefix + 1)
         -- Glob source: rest is "*" or "*/memory" etc
         if rest == "*" then
             return "Claude Projects (glob)"
@@ -45,16 +54,16 @@ function compressPath(fullPath)
         end
     end
 
+    local lastName = fullPath:match("([^/]+)$") or fullPath
+
     -- Rule 2: Home paths ~/very/long/path/dirname
-    if fullPath:sub(1, #HOME) == HOME then
-        local lastName = fullPath:match("([^/]+)$") or fullPath
+    if underHome then
         return "~/…" .. lastName
     end
 
     -- Rule 3: Other user paths /home/otheruser/...
     local otherUser, otherRest = fullPath:match("^/home/([^/]+)(.*)")
     if otherUser then
-        local lastName = fullPath:match("([^/]+)$") or fullPath
         if otherRest and #otherRest > 1 then
             return "~" .. otherUser .. "/…" .. lastName
         else
@@ -63,14 +72,29 @@ function compressPath(fullPath)
     end
 
     -- Rule 4: Other absolute paths /usr/share/long/path/dirname
-    local firstComp = fullPath:match("^/([^/]+)")
-    local lastName = fullPath:match("([^/]+)$") or fullPath
+    -- (or, on Windows, C:/long/path/dirname)
+    local root, firstComp = fullPath:match("^(/)([^/]+)")
+    if not root then root, firstComp = fullPath:match("^(%a:/)([^/]+)") end
     if firstComp and firstComp ~= lastName then
-        return "/" .. firstComp .. "/…" .. lastName
+        return root .. firstComp .. "/…" .. lastName
     end
 
     return display
 end
+
+-- Pure, so a test can run the Windows branch on any platform.
+function compressPathFor(fullPath, home, windows)
+    if not fullPath or fullPath == "" then return "" end
+    if not windows then return compressSlashed(fullPath, home or "") end
+    local slashed = (fullPath:gsub("\\", "/"))
+    local label = compressSlashed(slashed, ((home or ""):gsub("\\", "/")))
+    return (label:gsub("/", "\\"))
+end
+
+function compressPath(fullPath)
+    return compressPathFor(fullPath, HOME, IS_WINDOWS)
+end
+
 -- Forward declarations
 -- searching: child types (Source, Project, etc.) reference the
 -- searching view via this local. Assigned during instance creation.

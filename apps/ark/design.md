@@ -506,6 +506,16 @@ silent.
 | openStopConfirm() / cancelStop() | Stop dialog open/close |
 | confirmStop() | Close dialog, call `sys.luhmannStop()` (`syncHosted()` wakes the terminal when the state flips) |
 
+### Path labels (app.lua globals)
+
+| Function | Description |
+|----------|-------------|
+| compressPath(path) | Display label for a source path: `compressPathFor(path, HOME, IS_WINDOWS)` |
+| compressPathFor(path, home, windows) | The rules, pure so a test can run the Windows branch anywhere. With `windows`, path and home are compared with `\` turned to `/`, a leading drive (`C:`) is the first component, and the result is turned back to `\`; without it, `\` is an ordinary character |
+
+`IS_WINDOWS` is `ui.platform().os == "windows"`, read once at load (false if
+`ui.platform` is missing).
+
 ### Ark.Node (file tree row) — additions
 
 | Method | Description |

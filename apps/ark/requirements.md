@@ -29,6 +29,14 @@ discarding stderr. Directory listings and is-directory tests use
 `ui.listDir` / `ui.isDir`; a link to a directory counts as a directory.
 The home directory is `HOME`, falling back to `USERPROFILE`.
 
+**Path labels.** Long source paths are shortened for display
+(`compressPath`): home becomes `~`, Claude project directories become
+`Project: name`, and other long paths keep their first and last
+components around `…`. On Windows (`ui.platform().os == "windows"`),
+and only there, `\` is a separator too, a drive letter counts as the
+path's first component (`C:\first\…\last`), and the label is joined
+with `\`. Elsewhere a backslash is an ordinary character in a name.
+
 If we discover missing CLI support during development, that's the app
 doing its job — we go add it to ark.
 
