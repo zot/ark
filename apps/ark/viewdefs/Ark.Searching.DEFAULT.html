@@ -235,6 +235,71 @@
           // R3655: the drive stays behind a slash (`/content/C:/…`).
           window.open('/content' + (path.startsWith('/') ? path : '/' + path), '_blank');
         },
+        // The related-tags row (R3900); an error answer means no related tags.
+        relatedTags: function(query, k) {
+          return fetch('/search/related', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({query: query, k: k}),
+          }).then(function(r) { return r.ok ? r.json() : []; });
+        },
+        // A related tag's files. The endpoint takes no file filters, so the
+        // sidebar's do not scope it (as on the content pages).
+        tagFiles: function(tags) {
+          return fetch('/search/related/files', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(tags),
+          }).then(function(r) { return r.ok ? r.json() : []; })
+            .then(function(rs) {
+              var groups = [];
+              (rs || []).forEach(function(r) { groups = groups.concat(r.groups || []); });
+              return groups;
+            });
+        },
+        // A bloodhound hunt (R3900, R3901): the clue alone, so the hunt runs
+        // with its defaults. 503 = no Luhmann, 429 = pool busy, and the
+        // result's X-Bloodhound-Timeout header = timed out.
+        hunt: function(clue) {
+          function fail(kind, r, fallback) {
+            return r.text().then(function(t) {
+              return {failure: kind, message: (t || '').trim() || fallback};
+            });
+          }
+          return fetch('/bloodhound/search', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({payload: clue}),
+          }).then(function(sub) {
+            if (sub.status === 503) return fail('no-luhmann', sub, 'Luhmann is not running.');
+            if (sub.status === 429) return {failure: 'busy', message: 'The bloodhound pool is busy; try again shortly.'};
+            if (!sub.ok) return fail('error', sub, sub.statusText);
+            return sub.json().then(function(j) {
+              return fetch('/bloodhound/result?id=' + encodeURIComponent(j.id));
+            }).then(function(res) {
+              if (res.headers.get('X-Bloodhound-Timeout') === '1') return {failure: 'timeout', message: 'The hunt timed out.'};
+              if (!res.ok) return fail('error', res, res.statusText);
+              return res.text().then(function(body) {
+                var findings = body.split('\n')
+                  .filter(function(l) { return l.trim(); })
+                  .map(function(l) {
+                    var f = JSON.parse(l);
+                    return {path: f.path, range: f.range, note: f.note || ''};
+                  });
+                return {findings: findings};
+              });
+            });
+          }).catch(function(err) {
+            return {failure: 'error', message: String(err && err.message || err)};
+          });
+        },
+        showInFolder: function(path) {
+          return fetch('/file/show', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({path: path}),
+          }).then(function() {});
+        },
       };
 
       // Retry until the element is defined and ready
@@ -727,6 +792,8 @@
     }
     /* Hide source toggle bar — sidebar handles source filtering */
     #ark-search-el .ark-search-source-bar { display: none; }
+    /* The view is the whole screen; there is nothing for the element's ✕ to close */
+    #ark-search-el .ark-tag-search-close { display: none; }
 
     /* Filter bar */
     .ark-filter-bar {

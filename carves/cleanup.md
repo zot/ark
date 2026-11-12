@@ -42,6 +42,10 @@ that belong to no other carve, so they are not lost before someone takes them up
 - [x] ~~**Item 10 — display-time tag extraction ignores tagless chunkers.**~~ **LANDED (2026-11-10 — `#226`.)**
       **OPEN (not queued.)** `/mini-spec`. Gap O262, with O110. See Item 10.
 - [x] ~~**Item 11 — tmp:// documents extract tags with no strategy.**~~ **LANDED (2026-11-10 — `#225`.)** `/mini-spec`. Gap O263. See Item 11.
+- [ ] **Item 12 — the component stylesheet lives only in build output.** **OPEN (not queued.)**
+      Gap O271. See Item 12.
+- [ ] **Item 13 — the Makefile bundles the previous build's web components.** **OPEN (not queued.)**
+      Gap O272. See Item 13.
 
 Not a defect, recorded so nobody repairs it: ark's vendored `mini-spec` and
 `minimap` skills are deliberate copies. See [below](#vendored).
@@ -387,3 +391,26 @@ without the markdown-only mention rules (fences, indentation) even when it is
 chunked as markdown. It predates #223. The repair is to pass the strategy those
 functions already receive.
 
+<a id="12"></a>
+## Item 12
+
+Gap O271. Found 2026-11-12 in #26, adding the related-row and hunt styles.
+`ark-search/dist/ark-search-element.css` is hand-written and ships in the bundle
+(the Makefile's cache step copies `ark-search/dist/*`), but `ark-search/dist/` is
+gitignored and fossil does not track it either. The only copy of the component's
+stylesheet is therefore an untracked build-output directory that
+`make -C ark-search clean` deletes. The repair is to move it to a tracked source
+path that the build copies into `dist/`.
+
+<a id="13"></a>
+## Item 13
+
+Gap O272. Found 2026-11-12 in #26. The Makefile's `all` runs `cache` before
+`markdown-editor`, `ark-search`, `pdf-chunk`, `tag-overview` and
+`luhmann-terminal`, so `cache/html` (and the bundled binary, and every
+`~/.ark/html` it seeds) carries the web components from the previous build. One
+part is measured but not diagnosed: after a second `make` the bundle still lacked
+the new code, with `cache/.cached` stamped later than `dist/`, which the ordering
+alone does not explain; a separate `make cache` copied it. On 2026-11-12 Bill's
+two `make` runs did produce a correct bundle, so the second-run failure does not
+reproduce every time.

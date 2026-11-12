@@ -62,6 +62,10 @@ Opened by Bill, 2026-11-03.
       **OPEN (not queued.)** Seen once, not reproduced. See Item 25.
 - [ ] **Item 26 — a standard UI port, set in ark.toml.** **OPEN (not queued.)**
       `/mini-spec`. Proposed, not decided. See Item 26.
+- [x] ~~**Item 27 — the search view catches up with `<ark-search>`.**~~ **LANDED (2026-11-12 — `#233`.)**
+      `/ui-fast`. Gap O273. See Item 27.
+- [ ] **Item 28 — ink-mde editors are light-on-light in dark themes.** **OPEN (#236.)**
+      `/mini-spec`. Gap O277. See Item 28.
 
 ## What prompted it
 
@@ -526,6 +530,48 @@ Items 10 to 14 came out of Item 2's first run; Bill's calls on each,
   port after a clean `ark stop` succeeds before choosing the default. Open:
   key names and table, both defaults (Bill's call), and how this meets
   Item 6. The keys go in `specs/config.md`.
+- **Item 27.** Opened 2026-11-12 from #26 (`b622c57`), gap O273. `<ark-search>`
+  now shows a related-tags row with candidate results beneath it, and offers a
+  `bloodhound` mode that runs a hunt when the user presses Enter, but only when
+  its host supplies three optional methods: `relatedTags(query, k)`,
+  `tagFiles(tags)` and `hunt(clue)` (`specs/ark-search.md`, "Related Tags and
+  the Bloodhound"). The content pages supply them; the Frictionless search
+  view, `apps/ark/viewdefs/Ark.Searching.DEFAULT.html`, builds its own `api`
+  object (`wireArkSearch`) and does not yet, so the main search screen has
+  neither. The Go side is done: `POST /search/related`, `POST
+  /search/related/files`, `POST /bloodhound/search` and `GET
+  /bloodhound/result` are all reachable on the UI port. The work is adding the
+  three methods to that `api` object, modelled on the content pages' versions
+  (`install/html/content-markdown.html`, search `relatedTags:`), in the view's
+  ES5 style, and deciding whether the sidebar's file filters should scope the
+  related lookup (the content pages pass none). Whether the bloodhound mode
+  offers itself depends on `hunt` being present when the element initializes,
+  which it is if `api` carries it before `el.api` is set.
+
+  Widened the same day (Bill): bring the search view fully up to date with the
+  element, not only the three new methods. Measured 2026-11-12 against
+  `ark-search/src/search-api.ts`: the element's SearchAPI has nine methods, and
+  the view supplies five (`search`, `searchFiltered`, `tagComplete`,
+  `tagValueComplete`, `navigate`). Missing are `relatedTags`, `tagFiles`, `hunt`
+  and `showInFolder`, which the content pages have (`POST /file/show`, also on
+  the UI port). The element's other surface, the `query`, `hideBar`, `tag` and
+  `value` properties and its `close` event, is unused by the view, and whether
+  any of it belongs there is part of the item. So is the stylesheet: the view
+  loads `/ark-search-element.css`, which gained the related-row, hunt-status and
+  finding-note styles in #26, so check those render in the view's theme.
+
+- **Item 28.** Opened 2026-11-12 from Bill's report while #233 was verified, gap
+  O277. A blockquote in a chunk preview was readable only when selected.
+  `createInkArkEditor` (`markdown-editor/src/ink-spike.ts`) passes
+  `appearance: "auto"`, and inside the chunk iframes `prefers-color-scheme`
+  reports light even when the browser prefers dark, because the iframe takes its
+  color scheme from the embedding page, which declares none. Measured live: ink's
+  `--ink-internal-block-background-color` was `#f5f5f5` while the text inherited
+  ark's `rgb(224,224,232)`. The proposed repair derives the appearance from the
+  host element's computed text color (light text means `"dark"`), which covers
+  the content pages and the Curation pin editor in every theme without
+  per-page `color-scheme` declarations. A new requirement, so `/mini-spec`, kept
+  out of the Frictionless stream (Bill).
 
 ## Related
 
