@@ -4865,8 +4865,6 @@ type StatusInfo struct {
 	UIRunning  bool `json:"uiRunning"`
 	UIPort     int  `json:"uiPort,omitempty"`
 	UIIndexing bool `json:"uiIndexing"`
-	// R1249: spectral search availability
-	Spectral bool `json:"spectral"`
 	// ReconcileAt is the wall-clock time the last reconcile computed the
 	// Stale/Missing/Unresolved counts above (R3435). Zero means no reconcile has
 	// completed in this process, which `ark status` renders as `-`. Status never
@@ -4931,6 +4929,7 @@ var arkLabels = map[string]string{
 	"X":  "ext-routings",
 	"E:": "errors",
 	"EV": "tag-value-embeds",
+	"EW": "tag-term-embeds", // R3898
 	"EC": "chunk-embeds",
 	"EF": "file-centroids",
 	"ED": "tag-def-embeds", // R2162

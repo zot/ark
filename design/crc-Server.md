@@ -1,5 +1,5 @@
 # Server
-**Requirements:** R4, R61-70, R89-97, R100-102, R132-134, R152-156, R160, R164, R165, R170, R171, R175-177, R202, R204, R210-213, R229, R257, R261-272, R338, R339, R342-359, R387-391, R393-395, R410-412, R414-417, R419, R420, R437-441, R541-546, R563-571, R620, R623, R641, R648, R657-662, R685-691, R735-737, R748-750, R758-764, R767-777, R789, R790, R799, R804, R805, R812, R813, R835-842, R845-848, R893-898, R914, R917, R919-921, R923, R927-932, R961-963, R975, R990-992, R994, R1014, R1015, R1069-1093, R1098, R1111, R1112, R1151-1199, R1216-1221, R1225-1234, R1243, R1248, R1249, R1266, R1267, R1292, R1295, R1297, R1300, R1378, R1383, R1402-1405, R1423-1432, R1469, R1485-1489, R1495, R1496, R1499, R1501, R1504-1506, R1509-1513, R1556-1564, R1703, R1739, R1740, R1761, R1783-1785, R1859, R1860, R1889, R1979-1982, R2065, R2073-2076, R2078-2080, R2085, R2086, R2089, R2091, R2117, R2129, R2258-2270, R2277, R2280, R2282, R2288-2294, R2296-2301, R2305, R2308, R2313, R2322-2325, R2355, R2356, R2358, R2360, R2361, R2363, R2364, R2379, R2386, R2389-2391, R2393, R2395-2402, R2404-2406, R2408, R2410-2415, R2421, R2426, R2432-2456, R2472, R2480, R2628-2630, R2660, R2661, R2687, R2688, R2694, R2695, R2700, R2701, R2713-2715, R2780, R2787, R2788, R2794, R2795, R2805, R2842, R2843, R2955, R2984-2989, R2998-3001, R3049, R3057, R3077, R3094, R3165, R3231, R3246-3250, R3257, R3259-3262, R3291, R3325, R3329, R3332, R3366, R3370, R3371, R3378, R3379, R3390, R3393, R3395, R3397, R3399, R3414, R3416-3418, R3433, R3434, R3436, R3439, R3441, R3515, R3522, R3524, R3572, R3574, R3579, R3580, R3587, R3590, R3595, R3605, R3606, R3613, R3614, R3619, R3625, R3654, R3655, R3661-3663, R3665-3668, R3670-3673, R3724, R3765, R3776-3779, R3781, R3789, R3791, R3808, R3811-3813, R3817, R3860, R3863-3868, R3870, R3872, R3873, R3875
+**Requirements:** R4, R61-70, R89-97, R100-102, R132-134, R152-156, R160, R164, R165, R170, R171, R175-177, R202, R204, R210-213, R229, R257, R261-272, R338, R339, R342-359, R387-391, R393-395, R410-412, R414-417, R419, R420, R437-441, R541-546, R563-571, R620, R623, R641, R648, R657-662, R685-691, R735-737, R748-750, R758-764, R767-777, R789, R790, R799, R804, R805, R812, R813, R835-842, R845-848, R893-898, R914, R917, R919-921, R923, R927-932, R961-963, R975, R990-992, R994, R1014, R1015, R1069-1093, R1098, R1111, R1112, R1151-1199, R1216-1221, R1225-1234, R1243, R1292, R1295, R1402-1405, R1423-1432, R1469, R1485-1489, R1495, R1496, R1499, R1501, R1504-1506, R1509-1513, R1556-1564, R1703, R1739, R1740, R1761, R1783-1785, R1859, R1860, R1889, R1979-1982, R2065, R2073-2076, R2078-2080, R2085, R2086, R2089, R2091, R2117, R2129, R2258-2270, R2277, R2280, R2282, R2288-2294, R2296-2301, R2305, R2308, R2313, R2322-2325, R2355, R2356, R2358, R2360, R2361, R2363, R2364, R2379, R2386, R2389-2391, R2393, R2395-2402, R2404-2406, R2408, R2410-2415, R2421, R2426, R2432-2456, R2472, R2480, R2628-2630, R2660, R2661, R2687, R2688, R2694, R2695, R2700, R2701, R2713-2715, R2780, R2787, R2788, R2794, R2795, R2805, R2842, R2843, R2955, R2984-2989, R2998-3001, R3049, R3057, R3077, R3094, R3165, R3231, R3246-3250, R3257, R3259-3262, R3291, R3325, R3329, R3332, R3366, R3370, R3371, R3378, R3379, R3390, R3393, R3395, R3397, R3399, R3414, R3416-3418, R3433, R3434, R3436, R3439, R3441, R3515, R3522, R3524, R3572, R3574, R3579, R3580, R3587, R3590, R3595, R3605, R3606, R3613, R3614, R3619, R3625, R3654, R3655, R3661-3663, R3665-3668, R3670-3673, R3724, R3765, R3776-3779, R3781, R3789, R3791, R3808, R3811-3813, R3817, R3860, R3863-3868, R3870, R3872, R3873, R3875, R3893, R3894, R3899, R3917, R3918
 
 HTTP server on Unix domain socket. Highlander (one per database).
 Keeps embedding model warm. Runs reconciliation on startup and
@@ -23,7 +23,7 @@ Optionally starts the embedded ui-engine alongside.
 - sessions: map[string]*Session — named sessions, autocreated on demand (mutex-protected)
 - pubsub: *PubSub — subscription registry and notification delivery
 - scheduler: *EventScheduler — time-based event queue
-- librarian: *Librarian — sidecar expansion request queue for spectral search
+- librarian: *Librarian — local embedding work: tag and chunk embeddings, the related-tags lookup, recall
 - embedding: bool — re-entrancy guard for the post-reconcile embed pass; checked and set on the DB actor so only one pass runs at a time (R3416)
 - embedWait: embedDebounce — files stored since the last pass, awaiting a limited embed pass, with its quiet/max-wait timing; DB-actor state (R3579)
 - embedHeld: set — a due set that found a pass running, embedded when it ends; DB-actor state (R3580)
@@ -755,14 +755,14 @@ Optionally starts the embedded ui-engine alongside.
     header. (R1165-R1167)
   All three validate path is within a source dir (R1154-R1156). Registered on
   the UI server HTTP port only (R1151-R1153).
-- StartLibrarian(): check for a Claude Code CLI (ClaudeLocator's search),
-  create the Librarian. Called during Serve(); when available, the
-  server registers the Librarian's **sidecar** spectral endpoints
-  (`/search/curate*` queue + `/search/expand/*` match, owned by
-  crc-Librarian.md) — no bare `/search/expand` all-in-one, no 503
-  (the old co-process path is gone; unavailability just leaves the
-  endpoints unregistered). (R1248, R1379, R1380)
-  (R1248-R1250)
+- StartLibrarian(): create the Librarian during Serve() and register its
+  related-tags endpoints, `POST /search/related` and `POST
+  /search/related/files` (owned by crc-Librarian.md). No Claude Code CLI
+  is looked for (R3899, R3893, R3894)
+- registerContentRoutes also mirrors `POST /search/related`, `POST
+  /search/related/files`, `POST /bloodhound/search` and `GET
+  /bloodhound/result` onto the UI port, so the content pages' host object
+  can reach them from the browser (R3917, R3918)
 - EmbedAfterReconcile(): launch the post-reconcile embed pass
   (Librarian.BatchEmbed + BatchEmbedChunks) in a plain goroutine
   off the write slot, not inside one write closure — the GPU
@@ -787,10 +787,6 @@ Optionally starts the embedded ui-engine alongside.
   through the same guard. A set due while a pass runs is held
   (embedHeld); endEmbedPass starts the deferred full pass first, else
   the held files.
-- HandleEmbedMatch: POST /search/expand/embed — embedding
-  similarity search. Accepts {query, k}, delegates to
-  Librarian.EmbedSimilarTagValues. Returns 503 if embedding
-  not available. (R1297, R1300)
 - wrapTagElements(html, db): post-process rendered HTML to wrap `@tag: value`
   patterns in `<ark-tag><name>TAG</name> <value>VALUE</value></ark-tag>`
   elements. Matches tag names `[a-zA-Z][\w.-]*`, values to end of line
@@ -876,7 +872,7 @@ Optionally starts the embedded ui-engine alongside.
 - ChatVoice: chunkedBody / unchunkedBody render chat-jsonl chunk text by voice segment (R3619)
 - PubSub: subscription registry and notification delivery
 - EventScheduler: time-based event queue
-- Librarian: sidecar expansion request queue for spectral query expansion
+- Librarian: local embedding work and the related-tags endpoints
 - TagBlock: parse/set/render tag blocks for setTags and readMessage
 - goldmark: markdown→HTML rendering for readMessage body and /content/ view
 - ArkTagElement: server wraps tag patterns in `<ark-tag>` elements for content pages
@@ -891,6 +887,6 @@ Optionally starts the embedded ui-engine alongside.
 - seq-pubsub.md
 - seq-editor-endpoints.md
 - seq-content-fetching.md
-- seq-spectral-expand.md
+- seq-related-tags.md
 - seq-ark-tag-click.md
 - seq-recall-watcher.md

@@ -68,14 +68,14 @@ Examples:
 
 // searchCommand returns the `search` DSL node. SkipFlagParsing routes ALL
 // raw args to the unchanged cmdSearch (via flatDelegate, which passes
-// c.Args().Slice()), so parseFilterStack, the -parse short-circuit, and
-// the `expand` subcommand keep working exactly as before. Self-documents
+// c.Args().Slice()), so parseFilterStack and the -parse short-circuit
+// keep working exactly as before. Self-documents
 // via the single hand-written Description above.
 // CRC: crc-CLITree.md | Seq: seq-cli-urfave.md#2.1 | R2921, R2924, R2925
 func searchCommand() *ucli.Command {
 	return &ucli.Command{
 		Name:            "search",
-		Usage:           "search the index (filter-stack DSL; subcommand: expand)",
+		Usage:           "search the index (filter-stack DSL)",
 		ArgsUsage:       "[TERM...] [filters]",
 		Description:     searchHelp,
 		SkipFlagParsing: true,

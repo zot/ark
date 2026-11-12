@@ -71,7 +71,7 @@ The capabilities below serve that space in different ways:
 | CLI-first agent integration                 | shipping                                   | `cli-commands.md`, `VISION.md`                                                |
 | Cross-project messaging                     | shipping                                   | `ARK-MESSAGING.md`                                                            |
 | Messaging dashboard (kanban view)           | shipping                                   | `apps/ark/requirements.md` (Messaging Dashboard section)                      |
-| Sidecar agents (spectral, curation, recall) | spectral shipping; others growing          | `spectral-search.md`, `find-connections-substrate.md`                         |
+| Sidecar agents (curation, recall)           | turbo deferred; recall growing             | `find-connections-substrate.md`                                               |
 | Frictionless UI                             | shipping                                   | `ACCESSING-FRICTIONLESS.md`, `lua-api.md`                                     |
 | Bundle distribution                         | shipping                                   | `cli-commands.md` (bundle/setup commands)                                     |
 | Claude Code in WSL2 with ark on Windows     | verified 2026-10-05 on WSL2 (WSL 3.0.1, Ubuntu): `ark.exe` translates paths both ways when called from WSL; `ark wsl-init` sets up the Linux side | `wsl.md` |
@@ -268,8 +268,16 @@ filters. Filters stack: each row composes a polarizer; the result
 is a virtual hyperedge built on demand. Results stream back as
 chunk groups with relevance scores and highlighted previews.
 
-**Surface.** `ark search`, the `<ark-search>` web component, the
-search subcommands documented in `specs/cli-commands.md`.
+Alongside a literal search, the related-tags lookup shows the tag
+values and terms nearest the query in meaning, with no LLM: each value
+and each term of a list-shaped value has its own vector, so "religion"
+reaches `theology` and `judaeo-christian`. For the question a lookup
+cannot answer, a name the corpus coined, the search component can run a
+bloodhound hunt directly.
+
+**Surface.** `ark search`, `ark tag related`, the `<ark-search>` web
+component (related-tags row, candidates, `bloodhound` mode), the search
+subcommands documented in `specs/cli-commands.md`.
 
 ## Tag definitions (D records)
 
@@ -554,8 +562,8 @@ XR), not the Steam Deck's 7-inch panel.
 ## Sidecar agents
 
 **Motivation.** Some workloads need LLM intelligence but should not
-burden the user-facing session — spectral query expansion,
-connection refinement, ambient recall synthesis. Running these in
+burden the user-facing session — connection refinement,
+ambient recall synthesis. Running these in
 the same Claude context as the user would crowd the conversation
 and pay the full token cost for background work. A sidecar is a
 loop, an inbox, a cheaper model.
@@ -567,8 +575,11 @@ user-facing session stays uninterrupted; the work happens in
 parallel; weak models perform well because each iteration is a
 self-contained baby-food prompt.
 
-**Surface.** Spectral expansion sidecar (`ark search expand`),
-the find-connections refinement sidecar, the planned recall agent.
+**Surface.** The find-connections refinement sidecar (turbo mode,
+deferred until the Tag Forge has been used), the recall secretaries. A
+spectral query-expansion sidecar was retired 2026-11-12: its synonym
+guesses were blind to the corpus, and the related-tags lookup ranks the
+corpus's own terms instead.
 The pattern itself is documented in
 `~/.claude/personal/patterns/sidecar-agent.md` and
 `lotto-tube.md`.

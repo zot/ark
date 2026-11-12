@@ -15,6 +15,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"net/http"
@@ -36,7 +37,7 @@ func tagCommand() *ucli.Command {
 	// through a hand-written Description rather than generated flag help.
 	return &ucli.Command{
 		Name:  "tag",
-		Usage: "tag operations (list, counts, files, values, defs, set, get, chunk, check, verify, inspect)",
+		Usage: "tag operations (list, counts, files, values, related, defs, set, get, chunk, check, verify, inspect)",
 		Commands: []*ucli.Command{
 			{
 				Name:   "list",
@@ -131,8 +132,70 @@ func tagCommand() *ucli.Command {
 				},
 				Action: tagInspectAction,
 			},
+			{
+				Name:      "related",
+				Usage:     "tag values and terms nearest a query in meaning",
+				ArgsUsage: "QUERY...",
+				Description: "The related-tags lookup: the tag values, and the terms of list values,\n" +
+					"nearest the query in meaning, best first. Needs the server, which holds\n" +
+					"the warm embedding model.",
+				Flags: []ucli.Flag{
+					&ucli.IntFlag{Name: "k", Value: relatedTagsK, Usage: "how many entries"},
+					&ucli.BoolFlag{Name: "json", Usage: "print the lookup's JSON"},
+				},
+				Action: tagRelatedAction,
+			},
 		},
 	}
+}
+
+// relatedTagsK is `ark tag related`'s default list length. R3895
+const relatedTagsK = 20
+
+// tagRelatedAction proxies the related-tags lookup and prints it as markdown
+// bullets, or the raw JSON with --json. A server with no embedding model
+// answers 503, which fatal reports and exits 1 on.
+// CRC: crc-CLITree.md | Seq: seq-related-tags.md#2 | R3895, R3896
+func tagRelatedAction(_ context.Context, c *ucli.Command) error {
+	query := strings.TrimSpace(strings.Join(c.Args().Slice(), " "))
+	if query == "" {
+		fatal(fmt.Errorf("ark tag related: QUERY is required"))
+	}
+	client := requireServer("tag related")
+	data, err := proxyRaw(client, "POST", "/search/related", map[string]any{"query": query, "k": c.Int("k")})
+	if err != nil {
+		fatal(err)
+	}
+	if c.Bool("json") {
+		os.Stdout.Write(data)
+		fmt.Println()
+		return nil
+	}
+	var matches []ark.TagMatch
+	if err := json.Unmarshal(data, &matches); err != nil {
+		fatal(err)
+	}
+	fmt.Print(formatRelatedTags(matches))
+	return nil
+}
+
+// formatRelatedTags renders related-tags entries as markdown bullets, best
+// first as given: `- @tag: value (score)`, with the count of values carrying
+// it when more than one does.
+// CRC: crc-CLITree.md | Seq: seq-related-tags.md#2.1 | R3895
+func formatRelatedTags(matches []ark.TagMatch) string {
+	if len(matches) == 0 {
+		return "No related tags.\n"
+	}
+	var b strings.Builder
+	for _, m := range matches {
+		if m.Count > 1 {
+			fmt.Fprintf(&b, "- @%s: %s (%.2f, %d values)\n", m.Tag, m.Value, m.Score, m.Count)
+		} else {
+			fmt.Fprintf(&b, "- @%s: %s (%.2f)\n", m.Tag, m.Value, m.Score)
+		}
+	}
+	return b.String()
 }
 
 // CRC: crc-CLITree.md, crc-CLI.md | R122

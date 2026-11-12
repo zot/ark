@@ -395,8 +395,7 @@ func closeStop(rec *ConnectionsRecord) {
 	}
 }
 
-// CleanConnectionsResults caps the in-memory record map by age. Mirrors
-// CleanResults for spectral expand.
+// CleanConnectionsResults caps the in-memory record map by age.
 // CRC: crc-Librarian.md | R2321
 func (l *Librarian) CleanConnectionsResults() {
 	l.mu.Lock()

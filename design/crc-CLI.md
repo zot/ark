@@ -422,8 +422,7 @@ dispatches operations via proxy or cold-start.
   not bootstrapped (no html/ dir). --no-setup skips setup.
   --if-needed skips DB creation when index.db already exists.
   Without --if-needed, removes the existing index.db
-  before creating a fresh database. Creates ~/.ark/searching/
-  with default CLAUDE.md if not present. (R1252)
+  before creating a fresh database.
 - cmdUIInstall: single entry point for per-project setup. Runs
   init --if-needed internally. Starts server if not running.
   Creates .claude/skills/ and .claude/agents/ dirs if needed.

@@ -10,7 +10,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -421,49 +420,24 @@ func TestRecall_TaglessFilter(t *testing.T) {
 	}
 }
 
-// TestRecall_NewLibrarianWithoutClaude verifies the constructor returns
-// a usable Librarian even when claude is not on PATH; non-claude paths
-// (recall via trigram) still function, and that a CLI the locator finds
-// off the PATH counts as available.
-// Refs: R1248, R2642
+// TestRecall_NewLibrarianWithoutClaude verifies the Librarian needs no
+// Claude Code CLI: with none anywhere it is constructed and Recall works.
+// CRC: crc-Librarian.md | Test: test-Recall.md | R3899
 func TestRecall_NewLibrarianWithoutClaude(t *testing.T) {
 	idx, dir := testIndexer(t)
 	db := newTestDB(idx, dir)
 	db.config = &Config{} // newTestDB leaves config nil; NewLibrarian needs it.
 
-	// Hide claude from every place ClaudeLocator searches (R1248): the PATH,
-	// and a home with no native or desktop copy, for the duration of
-	// NewLibrarian.
-	origPath := os.Getenv("PATH")
+	// No claude anywhere: not on the PATH, and a home with no native or
+	// desktop copy. The Librarian neither looks for one nor needs one (R3899).
 	home := t.TempDir()
 	t.Setenv("PATH", "")
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 	t.Setenv("LOCALAPPDATA", filepath.Join(home, "lad"))
 	lib := NewLibrarian(db, dir)
-
-	// A native copy off the PATH still counts: availability is the
-	// locator's search, not exec.LookPath (R1248).
-	native := filepath.Join(home, ".local", "bin", "claude")
-	if runtime.GOOS == "windows" {
-		native += ".exe"
-	}
-	if err := os.MkdirAll(filepath.Dir(native), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(native, nil, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if !NewLibrarian(db, dir).Available() {
-		t.Errorf("Available() false with a native claude at %s off the PATH; want the locator's search (R1248)", native)
-	}
-	t.Setenv("PATH", origPath)
-
 	if lib == nil {
-		t.Fatal("NewLibrarian returned nil with claude not on PATH; should always return a Librarian")
-	}
-	if lib.Available() {
-		t.Errorf("Available() should be false when claude is not on PATH")
+		t.Fatal("NewLibrarian returned nil with no claude anywhere; it needs none (R3899)")
 	}
 
 	c1, _ := indexLine(t, db, "1.txt", "apple banana cherry")

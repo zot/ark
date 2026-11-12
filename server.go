@@ -65,7 +65,7 @@ type Server struct {
 	sessions           map[string]*Session // R641: named sessions, autocreated on demand
 	pubsub             *PubSub             // R799: subscription registry
 	scheduler          *EventScheduler     // R805: time-based event queue
-	librarian          *Librarian          // R1379: sidecar expansion request queue for spectral search
+	librarian          *Librarian          // local embedding work and the related-tags lookup
 	embedding          bool                // R3416: re-entrancy guard for the post-reconcile embed pass; read/set on the DB actor only
 	curation           *Curation           // R2355: Go-owned curation workshop state; sys.curation in Lua
 	recallWatcher      *RecallWatcher      // R2687: ambient simple-recall subsystem; nil when [recall].enabled is false
@@ -399,11 +399,8 @@ func Serve(dbPath string, opts ServeOpts) error {
 		log.Printf("chimes: ensure file failed: %v", err)
 	}
 
-	// R1248, R1379: Create librarian (sidecar expansion queue) for spectral search
+	// CRC: crc-Server.md | R3899: the librarian looks for no Claude Code CLI
 	lib := NewLibrarian(db, dbPath)
-	if lib.Available() {
-		log.Printf("spectral search: claude available, librarian started")
-	}
 
 	srv := &Server{
 		db:        db,
@@ -685,14 +682,9 @@ func Serve(dbPath string, opts ServeOpts) error {
 	mux.HandleFunc("POST /discussed/clear", srv.handleDiscussedClear)
 	mux.HandleFunc("POST /discussed/prune", srv.handleDiscussedPrune)
 	if srv.librarian != nil {
-		mux.HandleFunc("POST /search/curate", srv.librarian.HandleExpand)
-		mux.HandleFunc("GET /search/curate/wait", srv.librarian.HandleExpandWait)
-		mux.HandleFunc("POST /search/curate/result", srv.librarian.HandleExpandResult)
-		mux.HandleFunc("GET /search/curate/result/{id}", srv.librarian.HandleExpandGet)
-		// R1383: expansion/matching endpoints remain under /search/expand/
-		mux.HandleFunc("POST /search/expand/fuzzy", srv.librarian.HandleFuzzyMatch)
-		mux.HandleFunc("POST /search/expand/search", handle(srv, expandSearchOp{})) // R3167
-		mux.HandleFunc("POST /search/expand/embed", srv.librarian.HandleEmbedMatch)
+		// The related-tags lookup. CRC: crc-Server.md | R3893, R3894
+		mux.HandleFunc("POST /search/related", srv.librarian.HandleRelated)
+		mux.HandleFunc("POST /search/related/files", handle(srv, relatedFilesOp{})) // R3167
 		mux.HandleFunc("POST /sweep/correlations", srv.librarian.HandleSweepCorrelations)
 		// Find Connections (1G) — sidecar lotto-tube endpoints.
 		// CRC: crc-Server.md | Seq: seq-find-connections.md | R2315, R2316, R2317, R2318
@@ -1894,7 +1886,6 @@ func (o *statusOp) run() (any, error) {
 		result.status.UIPort = o.srv.uiPort
 	}
 	result.status.UIIndexing = len(o.srv.currentlyIndexing()) > 0
-	result.status.Spectral = o.srv.librarian.Available()
 	result.status.Memory = memoryStatus() // R3605
 	// R3613: the scan backlog lives on the DB actor.
 	result.status.Scans, _ = Sync(o.srv.db, func(db *DB) (*ScanBacklog, error) {
@@ -4751,6 +4742,14 @@ func (srv *Server) registerContentRoutes() {
 	srv.uiRuntime.UIHandleFunc("POST /file/save", srv.handleSave)
 	srv.uiRuntime.UIHandleFunc("POST /tags/set", srv.handleSetTags)
 	srv.uiRuntime.UIHandleFunc("POST /file/show", srv.handleShowInFolder)
+	// The search component's related tags and bloodhound hunts, reached from
+	// the content pages' host object (crc-ContentHost.md). R3917, R3918
+	if srv.librarian != nil {
+		srv.uiRuntime.UIHandleFunc("POST /search/related", srv.librarian.HandleRelated)
+		srv.uiRuntime.UIHandleFunc("POST /search/related/files", handle(srv, relatedFilesOp{}))
+	}
+	srv.uiRuntime.UIHandleFunc("POST /bloodhound/search", srv.handleBloodhoundSearch)
+	srv.uiRuntime.UIHandleFunc("GET /bloodhound/result", srv.handleBloodhoundResult)
 	// Curation endpoints — pin/dismiss/pinned are also registered on the
 	// unix-socket mux for CLI/test access; the UI mirrors here let the
 	// content-view inline JS reach them from the browser. R2411-R2414

@@ -26,35 +26,53 @@ interface — the search-relevant subset of HostAPI:
 HostAPI extends SearchAPI with CM6-specific methods (`save`,
 `setTags`). The search component depends only on SearchAPI.
 
-### Three-Phase Progressive Search Methods
+### Related Tags and the Bloodhound
 
-Optional methods on SearchAPI enable progressive search. If
-absent, the element falls back to trigram-only (phase 1).
+Optional methods on SearchAPI add two kinds of search beyond the literal
+one. Each is used only when the host supplies it; without them the element
+is literal search alone.
 
-- `embedMatch?(query, k?)` — embedding similarity search,
-  returns `TagMatch[]` (tag, value, count, score)
-- `expandSearch?(tags)` — search for file results matching
-  tag/value pairs, returns `SearchResultGroup[]`
-- `curateRequest?(tag, value, candidates)` — queue Haiku
-  curation of TagMatch candidates, returns requestId
-- `curateResult?(id)` — poll for curation result, returns
-  the curated TagMatch subset plus rejected list
+- `relatedTags?(query, k?)` — the tag values and terms nearest the query in
+  meaning, returns `TagMatch[]` (tag, value, count, score). Served by the
+  related-tags lookup ([tag-embeddings.md](tag-embeddings.md), "Related
+  Tags").
+- `tagFiles?(tags)` — the files carrying each of a list of tag/value pairs,
+  returns `SearchResultGroup[]`.
+- `hunt?(clue)` — a bloodhound hunt ([bloodhound.md](bloodhound.md)) for the
+  clue. Resolves to the hunt's findings, each a path, a line range and the
+  hunt's note on it, or to a failure the element can show: no Luhmann
+  session is running, the bloodhound pool is busy, or the hunt timed out.
 
-The element checks for method existence and activates phases
-accordingly:
-- Phase 1 (trigram): always — `search()` fires immediately
-- Phase 2 (embedding): if `embedMatch` and `expandSearch`
-  exist — fires in parallel with phase 1, results from
-  `expandSearch` shown muted/bordered
-- Phase 3 (curation): if `curateRequest` and `curateResult`
-  exist — fires after phase 2 completes, promotes chosen
-  results to full color, strikes through rejected ones
+**Related tags.** When `relatedTags` is supplied, each literal search
+(contains, fuzzy or regex mode) also asks it for the query's related tags,
+in parallel with the literal search. They appear as a single row above the
+results, `related: theology · judaeo-christian · lived-theology …`, each
+shown as `@tag: value` on hover, best first and at most eight. Clicking one
+replaces the base query with a search for that tag and value (the same
+search a tag click opens). The row is absent when there are no related tags,
+and a newer query replaces it.
 
-Client-side merge: each phase is a separate response. The
-element merges results progressively as they arrive. Phase 2
-results that duplicate phase 1 paths are deduplicated — the
-phase 1 result takes precedence for display, the phase 2
-result is dropped.
+**Candidates.** When `tagFiles` is supplied too, the files carrying the top
+related tags (at most five) join the results as candidates: shown muted with
+a border, among the literal results rather than in a separate section. A
+candidate whose path a literal result already shows is dropped; the literal
+result takes precedence.
+
+**The bloodhound.** When `hunt` is supplied, the base query's mode menu
+gains `bloodhound`. A hunt takes a minute or two and spends a secretary's
+work, so in this mode nothing fires as the user types: Enter submits the
+query as the hunt's clue. While it runs the results area says it is hunting,
+with the seconds elapsed. Its findings replace the results, one group per
+file, each finding a chunk at its range, shown as any result chunk is, with
+the hunt's note as a caption above it.
+A failure replaces the results with a one-line message saying what happened
+and, for a missing Luhmann session, that the bloodhound needs one. A new
+submission, a change of mode, or an edit of the query abandons the pending
+hunt's display; the hunt itself runs to completion on the server. Filter
+rows and the related-tags row do not apply in this mode.
+
+Client-side merge: the literal results, related tags and candidates each
+arrive separately, and the element merges them as they come.
 
 ## Custom Element
 
@@ -127,8 +145,9 @@ rows. Each row narrows or excludes results from the base query.
   [+ add filter]
 ```
 
-The mode dropdown selects: contains, fuzzy, regex. The base
-query drives scoring and ranking.
+The mode dropdown selects: contains, fuzzy, regex, and `bloodhound` when
+the host supplies `hunt` (see "The bloodhound" above). The base query
+drives scoring and ranking.
 
 When opened from a tag click (tag/value properties set), the
 base query is pre-filled as `@tag: value` in regex mode. The
@@ -173,13 +192,13 @@ OR group of concrete exact-match rows.
 
 ### Expand Mechanism
 
-- **tag/fuzzy mode**: calls `embedMatch` with the filter term,
+- **tag/fuzzy mode**: calls `relatedTags` with the filter term,
   gets back `TagMatch[]`, creates one exact-match row per result
 - **regex mode**: no expansion (already precise)
-- **contains mode**: deferred (needs Librarian/Haiku endpoint)
+- **contains mode**: no expansion
 - **files mode**: no expansion
 
-The expand button appears when `embedMatch` is available on the
+The expand button appears when `relatedTags` is available on the
 API. Otherwise hidden.
 
 ### OR Group Model

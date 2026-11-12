@@ -31,6 +31,10 @@ turned out to be a defect in how ark uses the model it already has.
       applicability and recall relevance, as a first pass ahead of the LLM.
       Benchmarked against Haiku, which judges relevance anyway and may make it
       moot (Bill, 2026-09-26).
+- [ ] **Item 6 — term vectors in the bloodhound's seed.** **OPEN (not queued.)**
+      Recall's tag axis reads whole-value vectors (`EV`); give it the per-term
+      vectors (`EW`) the search panel's related-tags lookup is getting in #26.
+      Waits on #26.
 
 <a id="findings"></a>
 ## What is known (2026-09-24)
@@ -102,6 +106,15 @@ matching rather than assume one. The point surfaced in a Gemini exchange,
 which suggested `search_document:` on both sides; nomic's own
 `classification:` prefix is the stronger candidate to test. This is independent of Item 3: a correctly prompted
 nomic is also the fair baseline jina has to beat.
+
+**A first data point (2026-11-12).** A probe for #26 embedded the corpus's
+`@topic:`, `@pattern:`, `@tag:` and `@subject:` vocabulary per term and ranked it
+against four queries. For the single word "religion", `clustering:` on both sides
+gave 8 of 8 relevant terms and the widest score gap; `search_query:` /
+`search_document:` barely moved the ranking from no prefix at all. For phrase
+queries every configuration did about equally. One run, relevance judged by eye,
+so it says which candidates the yardstick should include (term matching is a
+third use, beside search and tag matching), not which wins.
 
 <a id="3"></a>
 ## Item 3
@@ -355,3 +368,17 @@ Use code with caution.
 • Keep Nomic for Value Assignment: Continue using nomic-embed-text-v1.5 to find the values (e.g., matching the text chunk against a massive index of 500 different programming languages to find "C"). Vector embeddings excel at high-cardinality semantic searches. [1] (https://www.algolia.com/blog/ai/cosine-similarity-what-is-it-and-how-does-it-enable-effective-and-profitable-recommendations)
 • Use Laya for Metadata Discovery: Use Laya exclusively as a local gatekeeper to decide which downstream embedding lookups to trigger. If Laya answers True to "has_programming_language", your pipeline then routes that chunk to your Nomic vector search to pull out the exact language. This keeps your local inference pipeline extremely fast (~40ms per batch) while preventing token overflow. [1] (https://huggingface.co/convaiinnovations/laya), [2] (https://huggingface.co/convaiinnovations/laya/blob/main/README.md)
 Would you like help writing a routing script that uses Laya to identify the active structural categories, and then dynamically queries your Nomic vector index for the specific values?
+
+<a id="6"></a>
+## Item 6
+
+Opened 2026-11-12 (Bill) while designing #26. #26 adds an `EW` record: one
+vector per term of a list-shaped tag value (`theology, vele, cosmology, …` gives
+three terms, each embedded alone), because a whole list embedded as one vector
+dilutes every term in it. Measured that day on "religion": whole-value vectors
+put the theology value first but surrounded it with unrelated values, while
+per-term vectors returned theology, judaeo-christian, sanctification,
+lived-theology and mythology. Recall's tag axis, the seed every bloodhound hunt
+starts from, still reads only `EV`, so it has the diluted view. Giving it `EW`
+too should sharpen a hunt's seed in the same way, and the yardstick (Item 1) is
+how to tell whether it does rather than assuming it.

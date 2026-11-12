@@ -1,4 +1,4 @@
-// CRC: crc-SearchAPI.md | R1352-R1355, R1384, R1385
+// CRC: crc-SearchAPI.md | R1352-R1355, R3900-R3902
 
 /** A single chunk within a search result group. */
 export interface SearchChunk {
@@ -28,7 +28,7 @@ export interface TagValueCompletionItem {
   count?: number;
 }
 
-/** Tag match from fuzzy or embedding search. */
+/** A related-tags entry: a tag value, or a term of a list value, near a query. */
 export interface TagMatch {
   tag: string;
   value: string;
@@ -36,28 +36,31 @@ export interface TagMatch {
   score: number;
 }
 
-/** Tag/value pair for expansion search. */
+/** A tag/value pair. */
 export interface TagAlt {
   tag: string;
   value: string;
 }
 
-/** Result from curation polling. */
-export interface CurateResult {
-  id: string;
-  curated: TagMatch[];
-  rejected: TagMatch[];
-  done: boolean;
-  error?: string;
+/** One finding of a bloodhound hunt: a chunk and the hunt's note on it. */
+export interface HuntFinding {
+  path: string;
+  range: string;
+  note: string;
 }
+
+/** What a hunt resolves to: its findings, or why there are none. */
+export type HuntResult =
+  | { findings: HuntFinding[] }
+  | { failure: "no-luhmann" | "busy" | "timeout" | "error"; message: string };
 
 /**
  * Contract between the search component and the server.
  * The search-relevant subset of HostAPI — no CM6-specific
  * methods (save, setTags). HostAPI extends this interface.
  *
- * Optional methods enable three-phase progressive search.
- * If absent, the element falls back to trigram-only (phase 1).
+ * The optional methods add related tags, candidates and bloodhound
+ * hunts; without them the element is literal search alone. R3900, R3902
  */
 export interface SearchAPI {
   search(query: string, mode?: string): Promise<SearchResultGroup[]>;
@@ -66,14 +69,12 @@ export interface SearchAPI {
   navigate(path: string): void;
   showInFolder?(path: string): Promise<void>;
 
-  /** Phase 2: embedding similarity search → tag matches. */
-  embedMatch?(query: string, k?: number): Promise<TagMatch[]>;
-  /** Phase 2: search for file results matching tag/value pairs. */
-  expandSearch?(tags: TagAlt[]): Promise<SearchResultGroup[]>;
-  /** Phase 3: queue Haiku curation of candidates, returns requestId. */
-  curateRequest?(tag: string, value: string, candidates: TagMatch[]): Promise<string>;
-  /** Phase 3: poll for curation result. */
-  curateResult?(id: string): Promise<CurateResult>;
+  /** The tag values and terms nearest the query in meaning. R3900 */
+  relatedTags?(query: string, k?: number): Promise<TagMatch[]>;
+  /** The files carrying each tag/value pair. R3900 */
+  tagFiles?(tags: TagAlt[]): Promise<SearchResultGroup[]>;
+  /** A bloodhound hunt for the clue. R3900, R3901 */
+  hunt?(clue: string): Promise<HuntResult>;
 
   /** Extended search with chunk-level and file-level filters. R1416-R1418 */
   searchFiltered?(query: string, request: FilteredSearchRequest): Promise<SearchResultGroup[]>;

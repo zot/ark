@@ -51,7 +51,7 @@ racing the rebuild.
 
 The rebuild's server is the normal server with its **background
 subsystems switched off**: no filesystem watcher, no scheduler, no
-embedded UI engine, no recall watcher, no spectral-search librarian or
+embedded UI engine, no recall watcher, no librarian or
 pubsub reaper. Only the database, the coordination actor, and the
 read-only request handlers are active. The switches live in the serve
 options (alongside the existing no-scan / force / compact options), each

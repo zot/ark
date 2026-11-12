@@ -18,7 +18,6 @@ so a remembered path is a path that goes stale (R3845).
 
 ## Collaborators
 - LuhmannConfig: calls the locator only when no `command` override is set (R3330), so the override never pays for a search and is never second-guessed by one.
-- Librarian: runs the search once at construction to decide whether spectral search is available (R1248, R1250); it reports presence only and never runs the CLI.
 
 ## Sequences
 - seq-pty-launch.md

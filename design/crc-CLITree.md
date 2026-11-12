@@ -1,5 +1,5 @@
 # CLITree
-**Requirements:** R2916, R2917, R2918, R2919, R2920, R2921, R2922, R2923, R2924, R2925, R2926, R2927, R2928, R2929, R2931, R2932, R2953, R2956, R2957, R2960, R3010, R3021, R3022, R3027, R3029, R3033, R3037, R3038, R3040, R3046, R3048, R3056, R3077, R3084, R3085, R3086, R3087, R3088, R3089, R3094, R3105, R3129, R3133, R3191, R3204, R3205, R3206, R3246, R3256, R3258, R3270, R3312, R3313, R3314, R3315, R3316, R3317, R3318, R3319, R3320, R3322, R3439
+**Requirements:** R2916-2929, R2931, R2932, R2953, R2956, R2957, R2960, R3010, R3021, R3022, R3027, R3029, R3033, R3037, R3038, R3040, R3046, R3048, R3056, R3077, R3084-3089, R3094, R3105, R3129, R3133, R3191, R3204-3206, R3246, R3256, R3258, R3270, R3312-3320, R3322, R3439, R3895, R3896, R3921
 
 The `urfave/cli` v3 command-tree builder and router. Assembles ark's
 commands as a `*cli.Command` tree whose `--help` is generated from the
@@ -206,6 +206,13 @@ CLITree owns how those bodies are *reached* and how their help is
   composed in (R3088). Both index-backed forms dispatch through proxyOrLocal
   — the server `/tags/chunk` endpoint when one is running, else a cold DB
   (R3089).
+- `tag related` node (R3895, R3896): joins the QUERY words, proxies `POST
+  /search/related {query, k}` (requireServer — the warm model lives in the
+  server), and prints each entry as a `- @tag: value` bullet with its score
+  and, when count > 1, how many values carry it; `--json` prints the body
+  verbatim. A 503 (no model) prints the server's message and exits 1.
+  formatRelatedTags is the pure formatter. The `search expand` node and its
+  spectral system prompt are gone.
 - Flag surface frozen (R2932): the migration adds, removes, renames no
   flag and switches none to GNU-only `--long`; it only re-homes existing
   flags onto their nodes.

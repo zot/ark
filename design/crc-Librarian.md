@@ -1,18 +1,15 @@
 # Librarian
-**Requirements:** R1235-1254, R1268-1273, R1277-1279, R1292, R1293, R1295-1301, R1306-1308, R1315, R1316, R1378-1382, R1529, R1530, R1587, R1593, R1594, R1596, R1597, R1604, R1608-1617, R1621, R1622, R1830, R1831, R1846-1848, R1854, R1862-1864, R1913-1916, R1922, R1927-1931, R2158, R2163-2173, R2194-2225, R2228, R2230, R2232-2257, R2313-2321, R2324, R2326-2343, R2409, R2567-2599, R2603, R2609, R2617, R2618, R2620-2626, R2629, R2634, R2639-2644, R2647, R2655-2660, R2662, R2667, R2668, R2670-2674, R2676, R2677, R2681, R2684-2686, R2742, R2743, R2905-2913, R2961-2965, R2973, R2991, R2992, R3004, R3067, R3070, R3075, R3079-3082, R3163-3165, R3185-3187, R3192, R3195, R3414, R3415, R3570, R3573, R3575, R3577, R3579, R3580, R3585, R3587, R3588, R3591, R3592, R3604, R3611, R3752, R3753, R3758-3760, R3872
+**Requirements:** R1277-1279, R1292, R1293, R1295, R1296, R1306-1308, R1529, R1530, R1587, R1593, R1594, R1596, R1597, R1604, R1608-1617, R1621, R1622, R1830, R1831, R1846-1848, R1854, R1862-1864, R1913-1916, R1922, R1927-1931, R2158, R2163-2173, R2194-2225, R2228, R2230, R2232-2257, R2313-2321, R2324, R2326-2343, R2409, R2567-2599, R2603, R2609, R2617, R2618, R2620-2626, R2629, R2634, R2639-2641, R2643, R2644, R2647, R2655-2660, R2662, R2667, R2668, R2670-2674, R2676, R2677, R2681, R2684-2686, R2742, R2743, R2905-2913, R2961-2965, R2973, R2991, R2992, R3004, R3067, R3070, R3075, R3079-3082, R3163-3165, R3185-3187, R3192, R3195, R3414, R3415, R3570, R3573, R3575, R3577, R3579, R3580, R3585, R3587, R3588, R3591, R3592, R3604, R3611, R3752, R3753, R3758-3760, R3872, R3882-3894, R3897, R3899, R3922
 
-Manages spectral search: expansion request queue (lotto tube for
-sidecar agent) and tag value embeddings (local nomic model). The
-queue serializes access from concurrent HTTP handlers. The model
-loads on first embedding query and stays warm until TTL expiry.
+Owns ark's local embedding work: the nomic model, tag and chunk
+embeddings, the related-tags lookup, and the recall and
+find-connections substrates. It never looks for a Claude Code CLI;
+nothing it does needs one (R3899). The model loads on first embedding
+query and stays warm until TTL expiry.
 
 ## Knows
 - mu: sync.Mutex — protects all mutable state
-- available: bool — whether a Claude Code CLI was found at startup, by ClaudeLocator's search (R1248, R2642)
 - db: *DB — for V record queries, Store access, search
-- pending: []ExpandRequest — lotto tube request queue (spectral)
-- waiters: []chan struct{} — signaled when a request is queued
-- results: map[string]*ExpandResult — requestID → result (spectral)
 - model: *llama.Model — warm embedding model (nil when unloaded)
 - modelCtx: *llama.Context — default embedding context (2048/8, for tags/queries)
 - tierCtxs: []*llama.Context — per-tier contexts for chunk embedding (R1594)
@@ -24,7 +21,7 @@ loads on first embedding query and stays warm until TTL expiry.
 - connectionsWaiters: []chan struct{} — signaled when a connections request is queued (R2321)
 - connectionsResults: map[string]*ConnectionsRecord — requestID → in-flight record (chunkIDs, deadline, status, timer) (R2319, R2331)
 - connectionsLastWait: time.Time — last observed `ark connections --wait` consumer (R2320)
-- connectionsAvailWindow: time.Duration — availability window (config or constant; mirrors spectral) (R2320)
+- connectionsAvailWindow: time.Duration — availability window (config or constant) (R2320)
 - (substrate) `Librarian.modelCtx` is reused to embed bare-text inputs ad-hoc (R2572); no separate context.
 
 ## Does
@@ -41,34 +38,37 @@ loads on first embedding query and stays warm until TTL expiry.
   calls compute → forInput ×N. Embedding and the bbolt-only vector
   search (SearchChunks) stay on the live Librarian. (R2579, R2580, R2581, R3163)
 
-### Expansion Queue (Sidecar Pattern)
-- QueueExpand(tag, value) string: add request, signal waiters, return ID
-- DrainPending() []ExpandRequest: atomically drain the queue
-- WaitForRequest(timeout) bool: block until requests available
-- SetResult(id, results, error): store sidecar's result
-- WaitForResult(id, timeout) *ExpandResult: block until result ready
-- CleanResults(): cap result store size
-
-### Fuzzy Matching
-- FuzzyMatchTags(alternatives []TagAlt) []TagMatch: trigram/word
-  fuzzy match against V records, resolve paths, filter by
-  search_exclude. Returns (tag, value, count, score, paths).
-  resolveTagValuePaths drops fenced paths always (R3585) and noise paths
-  only for chunk IDs that are not in `ExtTagValueChunks(tag, value)`, so a
-  routed value keeps its path (R3587). Both lists come from the Config
-  accessors.
+### Tag-value paths
+- resolveTagValuePaths(tag, value): the files whose chunks carry a
+  (tag, value), for a related-tags entry. Drops fenced paths always
+  (R3585) and noise paths only for chunk IDs that are not in
+  `ExtTagValueChunks(tag, value)`, so a routed value keeps its path
+  (R3587). Both lists come from the Config accessors.
 
 ### Embeddings
 - EmbedQuery(text string) ([]float32, error): embed a query string
   using the warm model. Loads model on first call. Resets TTL.
 - EmbedBatch(texts []string) ([][]float32, error): embed multiple texts
   in one GPU dispatch. Used by BatchEmbed for efficiency. (R1295)
-- EmbedSimilarTagValues(query string, k int) ([]TagMatch, error):
-  two-step narrowing — (1) cosine scan T record embeddings (~270) to
-  find top-K tags, (2) cosine scan EV records only for those tags.
-  Single query embedding for both steps (hybrid approach). Multiply
-  tag × value scores. Returns top-K similar tag-value compounds.
-  Same result shape as FuzzyMatchTags. (R1297, R1315, R1316)
+- RelatedTagValues(query string, k int) ([]TagMatch, error): the related-tags
+  lookup. Embeds the query, then scores it by cosine against every live EV
+  vector and every live EW vector (R3889). Liveness and counts come from one
+  TvidMap snapshot: an EV is live when the map holds its tvid, an EW when a
+  current value of its tag yields the term under tagTerms (R3890). An entry is
+  (tag, value or term, count, score, paths), count the number of current
+  values of the tag carrying it (R3891); a term equal to a whole value of the
+  same tag merges into one entry at the better score (R3892). Best first, cut
+  to k. Errors when no model is configured (R3897).
+  Values of the tag `tag` (definitions) are skipped on both sides, by
+  liveTerms and by rankRelated's EV loop, so they yield no terms and no
+  entries (R3922); `tagDefTag` names it.
+- tagTerms(value string) []string: the terms one value contributes, a pure
+  function — a list-shaped value's comma-separated parts (trimmed, trailing
+  period dropped), any other value itself (R3882, R3883). isListShaped holds
+  the rule: at least one comma, every part non-empty, at most 40 characters,
+  and free of `.` `:` `;` `?` `!`, parentheses, backticks and quotes.
+- termEmbedText(term string) string: the term with hyphens converted to
+  spaces (R3884).
 - enqueueStoreWrite(write func()): route a store mutation from the
   off-slot embed goroutine back onto the write actor —
   `SyncVoid(db, func(db){ db.enqueueWrite(func(_){ write() }) })`.
@@ -84,6 +84,10 @@ loads on first embedding query and stays warm until TTL expiry.
   embedded text — see specs/tag-def-embeddings.md "What Gets Embedded").
   Runs in the off-slot embed goroutine launched post-reconcile (R3414).
   (R1292, R1293, R1295, R2158, R3414, R3415)
+  A fourth block embeds terms: MissingTermEmbeddings (Store) lists the
+  (tag, term) pairs of live values, by tagTerms, that have no EW record;
+  each is embedded as termEmbedText and written as an int8 EW record in the
+  same batched, write-actor-closure shape (R3882-R3886).
 - NewTokenizer() (*Tokenizer, error): load model, create minimal
   context (WithContext(64), no WithEmbeddings) for tokenization only.
   Returns a Tokenizer that wraps the context. Caller must Close().
@@ -221,7 +225,6 @@ loads on first embedding query and stays warm until TTL expiry.
   and all tier contexts. Start TTL timer. (R1593, R1594, R1595)
 - unloadModel(): close all tier contexts, default context, and model.
   Called on TTL expiry. (R1596)
-- Available() bool: whether a Claude Code CLI was found at startup (spectral search)
 - EmbeddingAvailable() bool: whether the [embedding] model is configured and
   the GGUF file exists
 
@@ -234,7 +237,7 @@ loads on first embedding query and stays warm until TTL expiry.
   R2326, R2327, R2331)
 - ConnectionsAvailable() bool: reports true when `ark connections
   --wait` has been observed within `connectionsAvailWindow`.
-  Mirrors `Available()` for spectral. (R2320)
+  (R2320)
 - QueueConnectionsRequest(req ConnectionsRequest): append to
   pendingConnections, signal connectionsWaiters. (R2321)
 - DrainPendingConnections() []ConnectionsRequest: atomically drain
@@ -323,13 +326,12 @@ loads on first embedding query and stays warm until TTL expiry.
   not check.
 
 ### HTTP Handlers
-- HandleExpand: POST /search/curate — queue request, return ID (R1378, R1379)
-- HandleExpandWait: GET /search/curate/wait — lotto tube (R1380)
-- HandleExpandResult: POST /search/curate/result — receive result (R1381)
-- HandleExpandGet: GET /search/curate/result/{id} — retrieve result (R1382)
-- HandleFuzzyMatch: POST /search/expand/fuzzy — trigram fuzzy match (R1383)
-- HandleExpandSearch: POST /search/expand/search — search curated tags (R1383)
-- HandleEmbedMatch: POST /search/expand/embed — embedding similarity (R1383)
+- HandleRelated: POST /search/related — `{query, k}` (k defaults to 20) →
+  RelatedTagValues entries; 503 when no model is configured (R3893, R3897)
+- relatedFilesOp: POST /search/related/files — for each `{tag, value}`, the
+  grouped search for chunks carrying that tag with a value containing it.
+  The off-actor operation object: its init binds one private fts.Copy() read
+  view for the whole loop (R3894, R3165)
 - HandleConnectionsWait: GET /connections/wait — lotto tube for find-connections sidecar (R2315, R2321)
 - HandleConnectionsFetch: GET /connections/fetch?id=... — returns BuildFetchPayload JSON (R2316)
 - HandleConnectionsResult: POST /connections/result — SetConnectionsResult with stdin JSON body (R2317)
@@ -340,7 +342,7 @@ loads on first embedding query and stays warm until TTL expiry.
 
 ### Recall (Phase 2B)
 - recallOp: the operation object (Monadic Wrapper) for one Recall computation, mirroring substrateOp. `newRecallOp` binds a DB read view to a private `fts.Copy()` (`l.db.withFTS`) as its sole fts door, so the pass's Go-side cache reads — `normalizeInputs`' `FileIDPaths`, the `FileInfoByID` behind `ChunkInfo`/`FileStrategy`/`resolveSearchEntryChunkID`, `SearchFuzzy`'s path resolution, and the `NewChunkCache` content reads (including the `chatFunnel` sub-chunk pass, an `op` method) — never race the write actor's `InvalidateCaches`. Embedding, the bbolt-only vector search (`SearchChunks`), and store (V/D/EC) reads stay on the live Librarian. `normalizeInputs` is a db-taking helper shared with `FindConnections`, which normalizes its enqueue-time inputs on a one-shot copy. (R995, R3163)
-- Recall(inputs []ConnectionsInput, opts RecallOpts) (*RecallResult, error): retrieves top-K chunks ranked by similarity (R2617). Normalizes inputs (R2618), runs Vector-EC and Trigram-EC (R2620) — Vector-EC via `(cos+1)/2` (R2586), Trigram-EC via Jaccard over trigram sets with a query-coverage floor (R2643, R2644) — merges via max across substrates and inputs (R2622), excludes self-chunks for any input that normalizes to a chunkID (R2623), resolves metadata and tags (R2624), reads content from cache if configured (R2625; a candidate whose content is requested but unavailable is dropped, R3573), sorts descending and returns top-K (R2626). Handles missing model gracefully by skipping Vector-EC and setting a warning (R2634). Rejects empty inputs (R2639) and unknown chunks (R2640). Clamps K option (R2641). Constructor `NewLibrarian` succeeds whether or not ClaudeLocator finds a CLI; `Available()` reports spectral-expansion capability (R2642). **Substrate v3 supersedes the scoring/ranking tail:** the 2-component max-merge → single-pool top-K (R2620/R2622/R2626) is replaced by the 4-component score (R2906) + tag axis (R2905) + 2×2 allocation (R2907/R2908) + chat funnel (R2910); the cross-input per-component max and a final K cap survive. See the "Recall — substrate v3" section below.
+- Recall(inputs []ConnectionsInput, opts RecallOpts) (*RecallResult, error): retrieves top-K chunks ranked by similarity (R2617). Normalizes inputs (R2618), runs Vector-EC and Trigram-EC (R2620) — Vector-EC via `(cos+1)/2` (R2586), Trigram-EC via Jaccard over trigram sets with a query-coverage floor (R2643, R2644) — merges via max across substrates and inputs (R2622), excludes self-chunks for any input that normalizes to a chunkID (R2623), resolves metadata and tags (R2624), reads content from cache if configured (R2625; a candidate whose content is requested but unavailable is dropped, R3573), sorts descending and returns top-K (R2626). Handles missing model gracefully by skipping Vector-EC and setting a warning (R2634). Rejects empty inputs (R2639) and unknown chunks (R2640). Clamps K option (R2641). Constructor `NewLibrarian` never looks for a Claude Code CLI; Recall needs only the embedding model (R3899). **Substrate v3 supersedes the scoring/ranking tail:** the 2-component max-merge → single-pool top-K (R2620/R2622/R2626) is replaced by the 4-component score (R2906) + tag axis (R2905) + 2×2 allocation (R2907/R2908) + chat funnel (R2910); the cross-input per-component max and a final K cap survive. See the "Recall — substrate v3" section below.
 - Recall with `opts.Propose=true` runs the **compute-for-display** derivation pass on the substrate's full scored chunk set — internally retaining tagless chunks for derivation (forcing `KeepTagless=true` for the derivation chunk set, R2668) while still applying the caller's effective `KeepTagless` to the surfaced result. **Compute-only (R3079):** the pass computes candidates and returns them transiently for this call; it authors no `@ext-candidate`, writes no RC/RF records, and runs no synchronous materialization. The **calling agent** is the sole author of durable candidates, via `ark ext candidate` (R3081); the pass surfaces proposals for it to author. The caller's surfacing is unaffected — `--propose` does not change which chunks appear in the result stencil.
 - Recall folds in the live-conversation chunk set (R3082): an optional `RecallOpts` field carrying the source-seed chunk + recent-N turn chunk IDs (watcher-populated; empty for the bloodhound seed) is added to the compute set with A66 self-exclusion **bypassed** and `tag-only` set (R2869), so these chunks earn computed proposals (surfaced for the calling agent to author) yet are never surfaced back to the reader (R2872).
 - runDerivationPass(scoresMap) (map[uint64]*chunkWork, error): the compute-only proposal pass. For each scored chunk, `selectCandidates` cosine-compares EC against ED (+EV, R2911), takes top-N (`derivationK` default 10) (R2670), applies the `min_propose_similarity` floor (R2742), filters already-attached (F-record probe) (R2671), filters ext-routed tagnames (bare-name via ExtMap) (R2672), and filters net-rejected `(chunk, tag)` via `ExtMap.rejectByChunk` (R3070). Returns the surviving candidates per chunk (similarity desc) **transiently** — no `@ext-candidate` authoring, no RC/RF write, no `syncOnePath` materialization (R3079, superseding the R3068 inversion and the R3076 sync-materialize). RF freshness is retired with the durable RC cache (R2669/R3072 retired): the pass always computes for the chunks it is asked about, so a repeat `--propose` recomputes rather than skipping.
@@ -459,13 +461,12 @@ global top-K.
 
 ## Collaborators
 - Server: owns the Librarian, routes HTTP, status flags
-- ClaudeLocator: `locateClaude()` at construction decides `available`, so the librarian finds the same CLI Luhmann would (R1248, R1250)
 - Store: V record queries, T/EV/EC/EF/HC record reads and writes,
   tag-value-id allocation, ScanVRecordTvids for reverse lookup,
   S-substrate stamping/freshness queries
 - DB: AllChunks for chunk content retrieval, enqueueWrite for actor
   writes, AddTmpFile/UpdateTmpFile for the sweep progress doc
-- Searcher: fetch grouped results for curated tags
+- Searcher: grouped results for the related-tags files endpoint
 - embed engine (embed.go): yzma `pkg/llama` model loading, context creation,
   and embedding computation via runtime `dlopen` — pure-Go, no CGO (R2961, R2962, R2963)
 - LlamaLibs (llamalibs.go): provisions the llama.cpp shared libs the engine
@@ -473,7 +474,7 @@ global top-K.
 - Config: `[embedding]` model path, tiers, lib_dir, search_exclude patterns (R2964, R2965)
 
 ## Sequences
-- seq-spectral-expand.md
+- seq-related-tags.md
 - seq-tag-embed.md
 - seq-chunk-embed.md
 - seq-tag-embed.md

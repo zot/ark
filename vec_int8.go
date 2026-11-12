@@ -12,7 +12,7 @@ import (
 // vecInt8Header) is not, for any even dimension count, so the length says
 // which encoding a value uses (R3751).
 
-// CRC: crc-Store.md | R3757 -- only EC uses this codec; ED, EF and EV stay float32 through float32ToBytes.
+// CRC: crc-Store.md | R3757, R3885 -- EC and EW use this codec; ED, EF and EV stay float32 through float32ToBytes.
 
 const (
 	vecInt8Tag    = 0xA8

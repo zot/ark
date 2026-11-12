@@ -217,6 +217,7 @@ const (
 	prefixTagDef         = 'D'
 	prefixTagValue       = 'V'
 	prefixEmbedValue     = "EV" // R1290, R1291: tag-value compound embeddings (EV = the only two-byte prefix; tag-name embeddings stay inline in T)
+	prefixEmbedTerm      = "EW" // R3885: tag-value term embeddings, int8 (EC codec)
 	prefixEmbedChunk     = "EC" // R1598: chunk-level embeddings
 	prefixEmbedFileCent  = "EF" // R1599: file centroid (running sum + count)
 	prefixEmbedDef       = "ED" // R2151: tag-definition embeddings
@@ -2853,6 +2854,55 @@ func (s *Store) ScanTagDefEmbeddings() ([]TagDefEmbedding, error) {
 	return out, err
 }
 
+// TagTerm is one (tag, term) pair: the key of an EW record.
+type TagTerm struct {
+	Tag  string
+	Term string
+}
+
+// termEmbedKey builds an EW key: `EW` + tag + `\x00` + term.
+// CRC: crc-Store.md | R3885
+func termEmbedKey(tag, term string) []byte {
+	key := make([]byte, 0, len(prefixEmbedTerm)+len(tag)+1+len(term))
+	key = append(key, prefixEmbedTerm...)
+	key = append(key, tag...)
+	key = append(key, 0)
+	return append(key, term...)
+}
+
+// WriteTermEmbeddings writes EW records, one per (tag, term), in one
+// transaction, int8-quantized with the EC codec. No S stamp: nothing reads
+// EW freshness.
+// CRC: crc-Store.md | R3885
+func (s *Store) WriteTermEmbeddings(terms []TagTerm, vecs [][]float32) error {
+	return s.bolt.Update(func(txn *bbolt.Tx) error {
+		for i, tt := range terms {
+			if err := bPut(txn, termEmbedKey(tt.Tag, tt.Term), encodeChunkVec(vecs[i])); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// ScanTermEmbeddings returns every EW record as (tag, term) → stored vector
+// bytes, for cosineFromBytes. Records no live value carries any longer are
+// returned too; callers skip them.
+// CRC: crc-Store.md | R3885, R3887
+func (s *Store) ScanTermEmbeddings() (map[TagTerm][]byte, error) {
+	result := make(map[TagTerm][]byte)
+	err := s.bolt.View(func(txn *bbolt.Tx) error {
+		return scanPrefix(txn, []byte(prefixEmbedTerm), func(k, v []byte) error {
+			tag, term, ok := strings.Cut(string(k[len(prefixEmbedTerm):]), "\x00")
+			if ok {
+				result[TagTerm{tag, term}] = append([]byte(nil), v...)
+			}
+			return nil
+		})
+	})
+	return result, err
+}
+
 // ScanTagValueEmbeddings returns all EV records as tvid → vector.
 func (s *Store) ScanTagValueEmbeddings() (map[uint64][]float32, error) {
 	result := make(map[uint64][]float32)
@@ -3046,6 +3096,13 @@ func (s *Store) DropEmbeddings() error {
 		}
 		// Delete all ED records. R2160
 		if err := scanPrefix(txn, []byte(prefixEmbedDef), func(k, _ []byte) error {
+			return bDel(txn, k)
+		}); err != nil {
+			return err
+		}
+		// R3887, R3888: delete all EW records; term vectors derive from the
+		// same model, and the next batch embed regenerates them.
+		if err := scanPrefix(txn, []byte(prefixEmbedTerm), func(k, _ []byte) error {
 			return bDel(txn, k)
 		}); err != nil {
 			return err

@@ -158,7 +158,7 @@ actor-or-copy-view decision is made **once**), then `run`. `run` is
 HTTP-agnostic — it returns a value and a semantically classified error, and
 the wrapper picks the status code — so one operation can back HTTP, the CLI,
 and in-process callers. Owned by [http-operations.md](http-operations.md)
-(R3166–R3170); `statusOp` and `fetchOp` (`server.go`) and `expandSearchOp`
+(R3166–R3170); `statusOp` and `fetchOp` (`server.go`) and `relatedFilesOp`
 (`librarian.go`) are the worked examples, the last of them binding its own
 `fts.Copy()` view in `init`.
 

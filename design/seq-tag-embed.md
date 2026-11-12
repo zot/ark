@@ -1,34 +1,8 @@
 # Sequence: Tag Value Embedding
 
-**Requirements:** R1274-R1301, R1315, R1316, R2154-R2158
+**Requirements:** R1274, R1275, R1277-R1296, R2154-R2158, R3882-R3887
 
-## Query Path (warm model, two-step narrowing)
-
-```
-Browser/CLI       Server           Librarian              Store/index
-  |                  |                  |                      |
-  |--embed query---->|                  |                      |
-  |                  |--EmbedSimilar--->|                      |
-  |                  |  TagValues()     |                      |
-  |                  |                  |--EmbedQuery(text)     |
-  |                  |                  |  model.Embed() ~50ms  |
-  |                  |                  |                      |
-  |                  |                  |  Step 1: narrow tags  |
-  |                  |                  |--ScanTagNameEmbed---->|
-  |                  |                  |  cosine ~270 T recs   |
-  |                  |                  |<--top-K tags----------|
-  |                  |                  |                      |
-  |                  |                  |  Step 2: scan values  |
-  |                  |                  |--scan EV records----->|
-  |                  |                  |  only for matched tags|
-  |                  |                  |<--top-K (tvid,score)--|
-  |                  |                  |                      |
-  |                  |                  |--resolve tvid→tag,val |
-  |                  |                  |  + paths from V recs  |
-  |                  |                  |<--TagMatch tuples-----|
-  |                  |<--[]TagMatch-----|                      |
-  |<--JSON results---|                  |                      |
-```
+The query path is seq-related-tags.md.
 
 ## Cold Start (model not loaded)
 
@@ -111,6 +85,20 @@ Server              DB Actor            Store           Librarian
   |                    |--WriteTagDefEmb-->|                |
   |                    |  (tag, fileid,    |                |
   |                    |   vec)            |                |
+  |                    |                   |                |
+  |                    |--ScanTermEmbed--->|                |
+  |                    |  dings()          |                |
+  |                    |<--(tag,term) set--|                |
+  |                    |  live terms: tagTerms(value) for   |
+  |                    |  each tvid→{tag,val}; missing =    |
+  |                    |  live terms without an EW record   |
+  |                    |  for each missing (tag, term):     |
+  |                    |--EmbedBatch()-----|--------------->|
+  |                    |  term (hyphens    |                |
+  |                    |  → spaces)        |                |
+  |                    |<--vector----------|----------------|
+  |                    |--WriteTermEmbed-->|                |
+  |                    |  (tag, term, vec) |  int8 EW       |
 ```
 
 ## Drop on Model Swap (DropEmbeddings)
@@ -127,7 +115,8 @@ DB.Open              Store
   |                    |  strip vectors from T records (keep count)
   |                    |  delete all EV records
   |                    |  delete all ED records
+  |                    |  delete all EW records
   |<--ok---------------|
   |
-  | next batch-embed pass picks up missing T-name + EV + ED
+  | next batch-embed pass picks up missing T-name + EV + ED + EW
 ```

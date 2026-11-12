@@ -33,6 +33,7 @@ axes (this is the pinned list CLAUDE.md refers to).
 - [config.md](config.md) — every `ark.toml` key
 - [chunkers.md](chunkers.md) — every chunker + the interface matrix
 - [future.md](future.md) — deferred ideas not yet built (`@future:` holding pen, until mini-spec tracks them natively)
+- [deleted.md](deleted.md) — tombstones: specs deleted outright, what each covered, and the requirements they owned (all retired)
 
 ## Systems
 
@@ -42,7 +43,7 @@ could sit in two; cross-listing is kept minimal).
 - **Indexing & chunking** — chunkers.md, chunker-strategies.md, pdf-chunker.md, bible-chunker.md, chunk-callback.md, chunk-context.md, parallel-indexing.md, source-monitoring.md, indexing.md, symlinks.md, filename-case.md *(see Theme: Path identity)*, file-encoding.md, v25-enhancements.md
 - **Tags** — tags.md, ark-tag-element.md, tag-extraction-fixes.md, tag-value-index.md, derived-tags.md, discussed-tags.md, at-ext-parsing.md, at-ext-storage.md, internal-disposition.md, at-id.md, at-link.md, tag-block-commands.md, tags-baby-food.md, tag-value-filtering.md, suggest-tag-names.md, chunks-for-tag.md, tag-name-contains-tokens.md, personal-patterns.md
 - **Embeddings** — chunk-embeddings.md, tag-embeddings.md, tag-def-embeddings.md, embed-dedup.md, vector-freshness.md, vec-bench.md, embed-subcommands.md, llama-libs.md
-- **Search** — search.md, fuzzy-search.md, bigram-search.md, multisearch.md, search-filtering.md, search-cli-filters.md, spectral-search.md, search-profiling.md, chunk-filters.md, file-tag-filter.md
+- **Search** — search.md, fuzzy-search.md, bigram-search.md, multisearch.md, search-filtering.md, search-cli-filters.md, search-profiling.md, chunk-filters.md, file-tag-filter.md
 - **Recall & substrate** — recall.md, simple-recall.md, bloodhound.md, bloodhound-cli.md, secretary-pools.md, find-connections.md, find-connections-substrate.md, curation.md, curation-workshop-primitives.md, luhmann.md, hot-correlations.md
 - **Scheduling & monitoring** — scheduling.md, schedule-lifecycle.md, chimes.md, monitor.md, error-files.md
 - **PDF** — pdf-chunker.md, pdf-chunk-element.md *(see Theme: Dealing with PDFs)*

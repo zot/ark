@@ -92,7 +92,7 @@ so no agent types a routing address either. Canonical:
 | `resolve`          | `resolve PATTERN...`                                                                                                 | optional                 | dismisses unresolved files                           |
 | `scan`             | `scan`                                                                                                               | optional                 | walks sources for new files                          |
 | `schedule`         | `schedule SUBCOMMAND ...`                                                                                            | required (search/change) | subcommands below                                    |
-| `search`           | `search [TERM...] [filter-stack] [options]` <br> `search expand ...`                                                 | preferred                | server proxy keeps caches warm                       |
+| `search`           | `search [TERM...] [filter-stack] [options]`                                                                          | preferred                | server proxy keeps caches warm                       |
 | `serve`            | `serve [--no-scan] [--force] [--compact]`                                                                            | starts                   |                                                      |
 | `setup`            | `setup [--local]`                                                                                                    | none                     | the install path; marker-keyed. `--local` connects the cwd to an existing install (details below) |
 | `sources`          | `sources [check | pair]`                                                                                             | optional                 | `check` reconciles globs; `pair` proposes `logs_for` |
@@ -971,9 +971,7 @@ ark init [options]
 Without `--if-needed`, removes existing `index.db` before
 creating fresh. Auto-runs `setup` when `~/.ark/html/` is missing
 (unless `--no-setup`). Seeds tags and config from the bundle's
-`install/tags.md` and `install/ark.toml` when present. Creates
-`~/.ark/searching/CLAUDE.md` with the default spectral search prompt
-if missing.
+`install/tags.md` and `install/ark.toml` when present.
 
 ### `install` — connect a project to ark
 
@@ -1333,7 +1331,6 @@ an error entry in `~/.ark/errors/` (error-files.md).
 
 ```
 ark search [TERM...] [filter-stack] [options]
-ark search expand [SUBCOMMAND...]
 ```
 
 Filter-stack flags (parsed before `flag.Parse`):
@@ -1383,20 +1380,6 @@ Conventional flags:
 Server is preferred (warm caches). When the server is absent, about-
 mode primary or filter searches exit with an error directing the user
 to start `ark serve`. `-multi` requires the Multi search path.
-
-`search expand` is the spectral-search sidecar entry point:
-
-| Flag                 | Meaning                                                                       |
-|----------------------|-------------------------------------------------------------------------------|
-| `--wait`             | Lotto tube: block until expansion requests arrive (`GET /search/curate/wait`) |
-| `--fuzzy JSON`       | Fuzzy-match JSON `[{tag,value},...]` against V records                        |
-| `--search JSON`      | Search curated `[{tag,value},...]` and return chunk results                   |
-| `--result ID JSON`   | Search curated JSON and post the result for request ID                        |
-| `--error ID=MESSAGE` | Post an error for request ID                                                  |
-
-With no flag and a positional `<tag> [value]`: queue an expansion via
-`POST /search/curate` and poll `/search/curate/result/<id>` until
-done. Server is required.
 
 ### `serve` — start the server
 
@@ -1737,6 +1720,7 @@ ark tag chunk FILE | FILE:TARGET [--all]
 ark tag check FILE [HEADING...]
 ark tag verify [--repair] [--scope SCOPE]
 ark tag inspect [--scope SCOPE] [--target PATH] [--json]
+ark tag related QUERY... [-k N] [--json]
 ```
 
 Bare TAG arguments to `counts`, `files`, `values`, `defs`, `set`, and
@@ -1758,6 +1742,7 @@ normalization (see "Filter stack").
 | `chunk ADDRESS [--all]` | none / optional | List tags at a file or chunk address, reusing the `ark chunks` / `@ext` grammar. Bare `FILE`: the file tag block (== `get`, no index). `FILE --all`: file-wide union across all chunks. `FILE:TARGET` (RANGE, `:"SNIPPET"`, or chunkID): that chunk's tag union — the only per-chunk view. Index-backed forms proxy to the server or cold-start |
 | `check FILE [HEADING...]` | none | Validate FILE's tag block. Prints a well-formed line on success (exit 0), the problems on failure (exit 1). Optional headings restrict allowed body headings |
 | `verify` | refused | Cross-check F/V/T/X records and the in-memory ExtMap. `--repair` writes corrections in a single write transaction. `--scope` is `ext`, `tag-totals`, or `all` (default). Refuses if the server is running. Exit 1 on issues, 2 on tool failure or invalid scope |
+| `related QUERY...` | required | The tag values and terms nearest the query in meaning, best first (tag-embeddings.md, "Related Tags"): one markdown bullet each, `- @tag: value` followed by the score and, for a term, how many values carry it. `-k N` (default 20) caps the list; `--json` prints the lookup's JSON. The words join into one query. Needs the server, since the lookup uses its warm embedding model; with no model configured it says so and exits 1 |
 | `inspect` | optional | Read-only observability for `@ext` state. Server-aware: proxies via the running server (in-memory ExtMap section included) or opens the index read-only when stopped (disk-only with a note). `--scope ext` (v1 only); `--target PATH` narrows to one file's chunks; `--json` for machine output. Output sections: on-disk (X / V[ext] / F[ext]), in-memory ExtMap maps, per-tvid_ext bridges with decoded paths and routed (tag, value) pairs |
 
 ### `ui` — UI operations

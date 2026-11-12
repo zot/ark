@@ -225,8 +225,7 @@ mcp.cancel(session, "")
 - No `ark-connections` sidecar is registered — `Librarian.
   ConnectionsAvailable()` returns false when no
   `ark connections --wait` has been observed within the
-  availability window (mirrors `Librarian.Available()` for
-  spectral expand).
+  availability window.
 - `chunkIDs` is empty.
 
 Unknown chunk IDs are not checked at enqueue time — the sidecar's
@@ -239,7 +238,7 @@ project's lowerCamelCase Lua conventions (R2266 et al.).
 
 ## Sidecar Protocol
 
-Mirrors `ark search expand` exactly. The sidecar agent runs a
+The sidecar agent runs a
 single lotto-tube loop:
 
 ```

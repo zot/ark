@@ -14,9 +14,13 @@ similarity and word containment — fast but purely lexical. Embeddings
 add semantic similarity: "clean chats" finds "conversation cleanup"
 even though the words don't overlap.
 
-This complements the Haiku sidecar (spectral search), which handles
-creative expansion ("what would a human also check?"). Embeddings
-handle the geometric question ("what's near this in meaning space?").
+Embeddings answer the geometric question ("what's near this in meaning
+space?") with no LLM in the loop. A name the corpus coined, whose meaning
+lives in the prose around it rather than in the word (`lotto-tube`), is
+out of their reach; the bloodhound ([bloodhound.md](bloodhound.md)) is
+the deep ask for that. The Haiku expansion sidecar that once guessed
+synonyms for the user is retired: its guesses were blind to the corpus,
+while the embedding ranks only terms the corpus actually uses.
 
 ## Model
 
@@ -82,11 +86,35 @@ hyphenated compounds as opaque tokens.
 - **Tag-value compounds**: `"tagname: value"` with colon preserved.
   `design-decision: use LMDB` → embed "design decision: use LMDB".
   The colon signals label-value structure to the model.
+- **Tag-value terms**: each term of a value, embedded alone. A value is
+  often a list (`@topic: theology, vele, cosmology, judaeo-christian`), and
+  one vector for the whole list dilutes every term in it: measured
+  2026-11-12, "religion" against whole values put the theology list first
+  among unrelated values, while against terms it returned theology,
+  judaeo-christian, sanctification, lived-theology and mythology. So a
+  **list-shaped** value contributes one term per comma-separated part, and
+  any other value contributes itself as a single term. A value is
+  list-shaped when it has at least one comma and every part, trimmed and
+  without a trailing period, is non-empty, at most 40 characters, and free
+  of sentence punctuation (`.` `:` `;` `?` `!`, parentheses, backticks and
+  quotes). That keeps prose values, whose commas join clauses rather than
+  items, from splitting into fragments. A term is embedded as its own text
+  with hyphens converted to spaces, and is keyed by (tag, term), so the same
+  term in many values of one tag is embedded once.
+  Values of `@tag:` contribute no terms. They are tag definitions
+  (`@tag: issue -- An open issue…`), which say what a tag means rather than
+  which values the corpus uses, and they have vectors of their own
+  ([tag-def-embeddings.md](tag-def-embeddings.md)). As terms they crowded the
+  related-tags lookup: measured 2026-11-12 on a test corpus, they took five
+  of the eight slots for "religion" and all six for "concurrency without
+  locks".
 
 ## Storage scale
 
 ~270 tags × 3082 bytes ≈ 810KB for inline T-record embeddings.
 ~3857 EV entries with raw float32 arrays at 3072 bytes each.
+Term vectors are quantized to int8 like chunk vectors (777 bytes each), since
+there are more terms than values.
 
 ## Embedding Lifecycle
 
@@ -99,36 +127,54 @@ pattern as indexing) to avoid blocking the main actor.
 (new tag+value pair), queue it for embedding. The next reconcile
 batch picks it up.
 
+**Terms.** The same batch embeds every term of a live value that has no
+term vector yet. A term vector whose (tag, term) no live value carries any
+longer stays behind, as an EV record does for a removed value; queries skip
+it.
+
 **Rebuild.** `ark rebuild` drops and regenerates all E records
-alongside V records.
+alongside V records, term vectors included.
 
-## Query Path
+## Related Tags
 
-Two-step narrowing — tags first, then values:
+Given a query, the related-tags lookup returns the tag values and terms
+nearest to it in meaning, for a search panel to show beside literal
+results:
 
 ```
 query → embed with nomic (warm model, ~50ms)
-      → cosine scan T record embeddings (~270 tags, <1ms)
-      → top-K matching tags
-      → cosine scan EV records only for those tags (~50-100 values)
-      → return top-K (tag, value, score) tuples
-      → same shape as FuzzyMatchTags result
+      → cosine against every live value vector (EV) and every live term vector
+      → one list, best first, top K
+      → each entry: tag, value (the term, for a term vector), count, score
 ```
 
-This avoids scanning all ~3857 EV records. Tag-level narrowing
-reduces the search space by ~10x. The tag embedding score can also
-weight the final result — a value match under a weakly-matching
-tag is less interesting than one under a strongly-matching tag.
+Values of `@tag:` take no part: neither their value vectors nor terms
+(see "What Gets Embedded"). Live means the tag's current values carry it: a value vector whose tvid no
+V record holds, or a term no current value of that tag contains, is skipped.
+An entry's count is the number of current values of that tag carrying it (1
+for a whole value). When a term is also a whole value of the same tag, the
+two are one entry, at the better score.
 
-The Librarian offers both paths: trigram fuzzy (no model, instant)
-and embedding similarity (with model, ~50ms). The `--fuzzy` CLI
-flag gains a `--embed` counterpart. The HTTP endpoint accepts a
-`mode` parameter.
+Two HTTP endpoints serve it, both answering 503 when no embedding model is
+configured:
 
-When both are available, the default could be embedding with
-trigram as fallback.
+- `POST /search/related` with `{query, k}` (k defaults to 20) returns the
+  entries.
+- `POST /search/related/files` with a list of `{tag, value}` returns, for
+  each, the files whose chunks carry that tag with a value containing it,
+  grouped as a search returns them.
+
+The tag-name narrowing the first version used (scan tag-name vectors, then
+only those tags' values) is gone: with terms the scan is over every live
+vector, which the measurement showed to be what finds the synonyms.
 
 ## CLI
+
+`ark tag related QUERY...` — the related-tags lookup at the command line,
+so an agent searching through the CLI has the same vocabulary view the
+search panel shows. One markdown bullet per entry, best first; `-k N`
+caps it, `--json` gives the raw entries. It proxies to the server, which
+holds the warm model.
 
 `ark embed text TEXT...` — embed a text string, print the vector as JSON.
 Verifies the model loads and produces output.

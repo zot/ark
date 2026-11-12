@@ -1,12 +1,18 @@
 // CRC: crc-ArkSearchElement.md | Seq: seq-tag-click.md
-// R1356-R1367, R1372, R1377, R1386-R1394, R1406-R1422, R1433-R1436, R1438-R1453
+// R1356-R1367, R1372, R1377, R1386, R1390-R1393, R1406-R1422, R1435, R1436, R1438-R1453, R3903-R3916
 
 import type {
   SearchAPI,
   SearchResultGroup,
   TagMatch,
   ChunkFilterParam,
+  HuntResult,
 } from "./search-api";
+
+/** At most this many related tags show in the row. R3904 */
+const RELATED_ROW_MAX = 8;
+/** The top related tags whose files join the results as candidates. R3906 */
+const CANDIDATE_TAGS_MAX = 5;
 
 // R3654, R3655: a file path's form in a content-route URL is its slash
 // spelling behind one `/`, so a Windows drive survives (`/content/C:/…`).
@@ -15,8 +21,9 @@ function contentURLPath(p: string): string {
   return p.startsWith("/") ? p : "/" + p;
 }
 
-/** Source phase for visual treatment. */
-type Phase = "trigram" | "candidate" | "curated" | "rejected";
+/** Where a result group came from, for visual treatment: a literal search,
+ *  a related tag's files (candidate), or a bloodhound hunt. */
+type Phase = "trigram" | "candidate" | "hunt";
 
 /** A result group tagged with its source phase. */
 interface PhasedGroup {
@@ -57,7 +64,9 @@ interface SourceToggle {
   active: boolean;
 }
 
-const SEARCH_MODES = ["contains", "fuzzy", "regex", "tag"] as const;
+const SEARCH_MODES = ["contains", "fuzzy", "regex", "tag", "bloodhound"] as const;
+/** The literal modes, the only ones related tags accompany. R3903 */
+const LITERAL_MODES: ReadonlySet<string> = new Set(["contains", "fuzzy", "regex"]);
 type SearchMode = (typeof SEARCH_MODES)[number];
 const FILTER_MODES: FilterMode[] = ["contains", "fuzzy", "regex", "tag", "file-tag", "files", "about"];
 const TAG_MATCH_LABELS: Record<TagMatchMode, string> = { exact: "Aa", regex: ".*", fuzzy: "~" };
@@ -202,6 +211,13 @@ export class ArkSearchElement extends HTMLElement {
   // Filter groups (each group has 1+ rows with OR semantics) R1438
   private filterGroups: FilterGroup[] = [];
   private filtersContainer!: HTMLElement;
+  private addFilterBtn!: HTMLElement;
+
+  // Related-tags row, above the results. R3904
+  private relatedEl!: HTMLElement;
+
+  // The pending hunt's elapsed-seconds ticker. R3909
+  private huntTicker: ReturnType<typeof setInterval> | null = null;
 
   // Source-type bar
   private sourceToggles: SourceToggle[] = [
@@ -343,6 +359,7 @@ export class ArkSearchElement extends HTMLElement {
     this.modeSelect = document.createElement("select");
     this.modeSelect.className = "ark-search-mode";
     for (const m of SEARCH_MODES) {
+      if (m === "bloodhound" && !this._api?.hunt) continue; // R3907
       const opt = document.createElement("option");
       opt.value = m;
       opt.textContent = m;
@@ -351,6 +368,7 @@ export class ArkSearchElement extends HTMLElement {
     this.modeSelect.addEventListener("change", () => {
       this._searchMode = this.modeSelect.value as SearchMode;
       this.renderBarInputs();
+      this.applyModeVisibility();
       this.debouncedSearch();
     });
 
@@ -390,6 +408,8 @@ export class ArkSearchElement extends HTMLElement {
       this._baseTagName = "";
       this._baseTagValue = "";
       if (this._searchMode === "tag") this.renderBarInputs();
+      this.abandonHunt();
+      this.renderRelated([]);
       this.phasedResults = [];
       this.clearResults();
     });
@@ -412,6 +432,7 @@ export class ArkSearchElement extends HTMLElement {
     this.filtersContainer.className = "ark-search-filters";
 
     const addBtn = document.createElement("button");
+    this.addFilterBtn = addBtn;
     addBtn.className = "ark-search-add-filter";
     addBtn.textContent = "+ add filter";
     addBtn.addEventListener("click", () => {
@@ -468,6 +489,11 @@ export class ArkSearchElement extends HTMLElement {
     };
     window.addEventListener("message", this.heightListener);
 
+    // === Related-tags row R3904 ===
+    this.relatedEl = document.createElement("div");
+    this.relatedEl.className = "ark-search-related";
+    this.relatedEl.hidden = true;
+
     // === Results area ===
     this.resultsEl = document.createElement("div");
     this.resultsEl.className = "ark-tag-search-results";
@@ -502,7 +528,9 @@ export class ArkSearchElement extends HTMLElement {
       this.appendChild(this.sourceBar);
       this.appendChild(this.chipBar);
     }
+    this.appendChild(this.relatedEl);
     this.appendChild(this.resultsEl);
+    this.applyModeVisibility();
     if (!this._hideBar) {
       this.appendChild(resizeHandle);
     }
@@ -690,7 +718,7 @@ export class ArkSearchElement extends HTMLElement {
     }
 
     // Expand button R1433-R1436
-    const canExpand = (row.mode === "tag" || row.mode === "file-tag" || row.mode === "fuzzy") && this._api?.embedMatch;
+    const canExpand = (row.mode === "tag" || row.mode === "file-tag" || row.mode === "fuzzy") && this._api?.relatedTags;
     if (canExpand && group.rows.length === 1) {
       const expandBtn = document.createElement("button");
       expandBtn.className = "ark-search-filter-expand";
@@ -951,7 +979,7 @@ export class ArkSearchElement extends HTMLElement {
 
   private expandRow(row: FilterRow, group: FilterGroup): void {
     const api = this._api;
-    if (!api?.embedMatch) return;
+    if (!api?.relatedTags) return;
 
     const isTagLike = row.mode === "tag" || row.mode === "file-tag";
     const query = isTagLike
@@ -960,16 +988,18 @@ export class ArkSearchElement extends HTMLElement {
 
     if (!query.trim()) return;
 
-    api.embedMatch(query).then((matches) => {
+    api.relatedTags(query).then((matches) => {
       if (matches.length === 0) return;
 
-      // Replace the original row with concrete exact-match rows R1435
+      // Replace the original row with one concrete row per related tag:
+      // exact name, and a value that matches the term wherever it sits in
+      // a list value. R1435, R3914, R3916
       const newRows: FilterRow[] = matches.map(m => {
         const r = newFilterRow(row.mode, group.polarity);
         if (isTagLike) {
           r.tagName = m.tag;
-          r.tagValue = m.value;
-          r.tagMatchMode = "exact";
+          r.tagValue = escapeRegex(m.value);
+          r.tagMatchMode = "regex";
           r.tagNameMatch = "exact";
         } else {
           r.query = `${m.tag}: ${m.value}`;
@@ -987,6 +1017,13 @@ export class ArkSearchElement extends HTMLElement {
 
   private debouncedSearch(): void {
     if (this.debounceTimer) clearTimeout(this.debounceTimer);
+    this.debounceTimer = null;
+    // R3908, R3912: in bloodhound mode typing fires nothing, and an edit or a
+    // mode change abandons the pending hunt's display.
+    if (this._searchMode === "bloodhound") {
+      this.abandonHunt();
+      return;
+    }
     this.debounceTimer = setTimeout(() => this.doSearch(), 300);
   }
 
@@ -1089,6 +1126,12 @@ export class ArkSearchElement extends HTMLElement {
     const api = this._api;
     if (!api) return;
 
+    if (this._searchMode === "bloodhound") {
+      this.runHunt(api, this.queryInput.value.trim());
+      return;
+    }
+    this.stopHuntTicker();
+
     // R2442, R2453: in tag mode, send the primary predicate in sigil
     // form. The server's shared TagMatcher resolves chunkIDs via V/F
     // records and bypasses FTS when no other text primary is set.
@@ -1152,36 +1195,27 @@ export class ArkSearchElement extends HTMLElement {
       });
     }
 
-    // Phase 2: embedding (if available) R1387
-    const hasPhase2 = api.embedMatch && api.expandSearch;
-    let phase2Matches: TagMatch[] | null = null;
-
-    if (hasPhase2) {
-      api.embedMatch!(query).then((matches) => {
-        if (gen !== this.searchGeneration || matches.length === 0) return;
-        phase2Matches = matches;
-        const alts = matches.map(m => ({ tag: m.tag, value: m.value }));
-        return api.expandSearch!(alts);
-      }).then((groups) => {
-        if (gen !== this.searchGeneration || !groups) return;
-        const phase1Paths = new Set(
-          this.phasedResults
-            .filter(p => p.phase === "trigram")
-            .map(p => p.group.path)
-        );
-        for (const g of groups) {
-          if (!phase1Paths.has(g.path)) {
-            this.phasedResults.push({ group: g, phase: "candidate" });
+    // Related tags and their candidates, beside a literal search only.
+    // R3903-R3906
+    if (LITERAL_MODES.has(mode) && !primaryTagQuery && api.relatedTags) {
+      api.relatedTags(query).then((matches) => {
+        if (gen !== this.searchGeneration) return;
+        this.renderRelated(matches);
+        if (!api.tagFiles || matches.length === 0) return;
+        const top = matches.slice(0, CANDIDATE_TAGS_MAX).map(m => ({ tag: m.tag, value: m.value }));
+        return api.tagFiles(top).then((groups) => {
+          if (gen !== this.searchGeneration) return;
+          const literal = new Set(
+            this.phasedResults.filter(p => p.phase === "trigram").map(p => p.group.path),
+          );
+          for (const g of groups) {
+            if (!literal.has(g.path)) this.phasedResults.push({ group: g, phase: "candidate" });
           }
-        }
-        this.renderResults();
-
-        if (api.curateRequest && api.curateResult && phase2Matches) {
-          const tag = this._tag || query;
-          const value = this._value || "";
-          this.startCuration(api, gen, tag, value, phase2Matches);
-        }
-      });
+          this.renderResults();
+        });
+      }).catch(() => { /* no related tags is not an error the user needs */ });
+    } else {
+      this.renderRelated([]);
     }
 
     // Show empty state after phase 1
@@ -1196,45 +1230,122 @@ export class ArkSearchElement extends HTMLElement {
     });
   }
 
-  // === Phase 3: Curation R1388 ===
+  // === Related tags R3904, R3905 ===
 
-  private startCuration(
-    api: SearchAPI, gen: number, tag: string, value: string, candidates: TagMatch[],
-  ): void {
-    api.curateRequest!(tag, value, candidates).then((requestId) => {
-      if (gen !== this.searchGeneration) return;
-      this.pollCuration(api, gen, requestId);
+  /** Show the related-tags row, best first, at most RELATED_ROW_MAX; hide it
+   *  when there are none. */
+  private renderRelated(matches: TagMatch[]): void {
+    const shown = matches.slice(0, RELATED_ROW_MAX);
+    this.relatedEl.replaceChildren();
+    this.relatedEl.hidden = shown.length === 0 || this._searchMode === "bloodhound";
+    if (shown.length === 0) return;
+    this.relatedEl.append("related: ");
+    shown.forEach((m, i) => {
+      if (i > 0) this.relatedEl.append(" \u00b7 ");
+      const a = document.createElement("a");
+      a.href = "#";
+      a.textContent = m.value;
+      a.title = `@${m.tag}: ${m.value}`;
+      a.addEventListener("click", (e) => {
+        e.preventDefault();
+        this.searchRelated(m);
+      });
+      this.relatedEl.append(a);
     });
   }
 
-  private pollCuration(api: SearchAPI, gen: number, requestId: string): void {
-    api.curateResult!(requestId).then((result) => {
-      if (gen !== this.searchGeneration) return;
-      if (!result.done) {
-        setTimeout(() => this.pollCuration(api, gen, requestId), 500);
-        return;
-      }
-      if (result.error) return;
-
-      const curatedKeys = new Set(result.curated.map(m => `${m.tag}\0${m.value}`));
-      const rejectedKeys = new Set(result.rejected.map(m => `${m.tag}\0${m.value}`));
-
-      for (const pr of this.phasedResults) {
-        if (pr.phase !== "candidate") continue;
-        const key = this.matchGroupToTag(pr);
-        if (key && curatedKeys.has(key)) {
-          pr.phase = "curated";
-        } else if (key && rejectedKeys.has(key)) {
-          pr.phase = "rejected";
-        }
-      }
-      this.renderResults();
-    });
+  /** Replace the base query with a tag search for a related entry: the name
+   *  exact, the value matching the term wherever it sits in a list value. */
+  private searchRelated(m: TagMatch): void {
+    this._searchMode = "tag";
+    this.modeSelect.value = "tag";
+    this._baseTagName = m.tag;
+    this._baseTagNameMatch = "exact";
+    this._baseTagValue = escapeRegex(m.value);
+    this._baseTagMatch = "regex";
+    this.renderBarInputs();
+    this.applyModeVisibility();
+    this.doSearch();
   }
 
-  private matchGroupToTag(pr: PhasedGroup): string | null {
-    void pr;
-    return null;
+  // === The bloodhound R3907-R3913 ===
+
+  /** Filter rows and the related row do not apply in bloodhound mode. */
+  private applyModeVisibility(): void {
+    const hunting = this._searchMode === "bloodhound";
+    if (this.filtersContainer) this.filtersContainer.hidden = hunting;
+    if (this.addFilterBtn) this.addFilterBtn.hidden = hunting;
+    if (hunting && this.relatedEl) this.relatedEl.hidden = true;
+  }
+
+  private stopHuntTicker(): void {
+    if (this.huntTicker) clearInterval(this.huntTicker);
+    this.huntTicker = null;
+  }
+
+  /** Drop the pending hunt's display: its result is ignored on arrival.
+   *  The hunt itself runs on in the server. */
+  private abandonHunt(): void {
+    if (!this.huntTicker) return;
+    this.stopHuntTicker();
+    this.searchGeneration++;
+    this.phasedResults = [];
+    this.clearResults();
+  }
+
+  /** Submit the query as a hunt's clue, show the elapsed seconds while it
+   *  runs, then its findings or its failure. */
+  private runHunt(api: SearchAPI, clue: string): void {
+    this.stopHuntTicker();
+    if (!clue || !api.hunt) return;
+    const gen = ++this.searchGeneration;
+    this.phasedResults = [];
+    const status = document.createElement("div");
+    status.className = "ark-search-hunt-status";
+    const start = Date.now();
+    const tick = () => {
+      status.textContent = `Hunting\u2026 ${Math.floor((Date.now() - start) / 1000)}s`;
+    };
+    tick();
+    this.clearResults(status);
+    this.huntTicker = setInterval(tick, 1000);
+    api.hunt(clue).then(
+      (result) => this.showHunt(gen, result),
+      (err) => this.showHunt(gen, { failure: "error", message: String(err) }),
+    );
+  }
+
+  private showHunt(gen: number, result: HuntResult): void {
+    if (gen !== this.searchGeneration) return; // R3912: abandoned
+    this.stopHuntTicker();
+    if ("failure" in result) {
+      const msg = document.createElement("div");
+      msg.className = "ark-tag-search-empty";
+      msg.textContent = result.failure === "no-luhmann"
+        ? "The bloodhound needs a Luhmann session, and none is running."
+        : result.message;
+      this.clearResults(msg);
+      return;
+    }
+    if (result.findings.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "ark-tag-search-empty";
+      empty.textContent = "The hunt found nothing.";
+      this.clearResults(empty);
+      return;
+    }
+    const byPath = new Map<string, SearchResultGroup>();
+    for (const f of result.findings) {
+      let g = byPath.get(f.path);
+      if (!g) {
+        g = { path: f.path, strategy: "bloodhound", chunks: [] };
+        byPath.set(f.path, g);
+      }
+      g.chunks.push({ range: f.range, score: 0, content: "", contentType: "markdown", preview: f.note });
+    }
+    this.clearResults();
+    this.phasedResults = [...byPath.values()].map(group => ({ group, phase: "hunt" as Phase }));
+    this.renderResults();
   }
 
   // === Result Rendering R1364-R1367, R1392-R1394, R1464-R1465 ===
@@ -1361,6 +1472,13 @@ export class ArkSearchElement extends HTMLElement {
         this.lazyObserver.observe(iframe);
       }
 
+      // R3910: a hunt's finding is captioned with the hunt's note.
+      if (phase === "hunt" && chunk.preview) {
+        const note = document.createElement("div");
+        note.className = "ark-search-finding-note";
+        note.textContent = chunk.preview;
+        chunkEl.appendChild(note);
+      }
       chunkEl.appendChild(iframe);
       groupEl.appendChild(chunkEl);
     }

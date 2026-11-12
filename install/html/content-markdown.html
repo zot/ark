@@ -14,6 +14,7 @@
         body too would make it claim its own scroll container, which
         captures wheel events while having nothing to scroll (body
         expands to content height) — page becomes un-scrollable. */
+     /* CRC: crc-ContentHost.md | R3919 */
      html { overflow: auto; }
      body {
        font-family: var(--term-sans, system-ui, sans-serif);
@@ -415,15 +416,11 @@
        border-style: dashed;
        opacity: 0.72;
      }
-     .ark-search-phase-curated {
-       border-color: var(--term-accent, #E07A47);
-       box-shadow: 0 0 0 1px var(--term-accent-glow, rgba(224,122,71,0.4));
-       opacity: 1;
-     }
-     .ark-search-phase-rejected {
-       opacity: 0.35;
-       text-decoration: line-through;
-     }
+     .ark-search-related { font-size: 0.8em; color: var(--term-text-muted, #5a5a70); margin: 0.2em 0 0.5em; }
+     .ark-search-related a { color: var(--term-accent-bright, #ff9966); text-decoration: none; }
+     .ark-search-related a:hover { text-decoration: underline; }
+     .ark-search-hunt-status { color: var(--term-text-muted, #5a5a70); padding: 1.2em; text-align: center; }
+     .ark-search-finding-note { font-size: 0.8em; color: var(--term-text-muted, #5a5a70); margin: 0.2em 0; }
      .ark-tag-search-group-header {
        display: flex;
        align-items: center;
@@ -809,6 +806,37 @@ const api = {
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({tag, prefix}),
   }).then(r => r.json()),
+  // CRC: crc-ContentHost.md | Seq: seq-related-tags.md#1.1 | R3917
+  // The related-tags lookup; an error answer means no related tags.
+  relatedTags: (query, k) => fetch('/search/related', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({query, k}),
+  }).then(r => r.ok ? r.json() : []),
+  tagFiles: (tags) => fetch('/search/related/files', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(tags),
+  }).then(r => r.ok ? r.json() : []).then(rs => (rs || []).flatMap(r => r.groups || [])),
+  // CRC: crc-ContentHost.md | Seq: seq-search-hunt.md#1.3 | R3918, R3920
+  // A bloodhound hunt: the clue alone, so the hunt runs with its defaults.
+  hunt: async (clue) => {
+    const sub = await fetch('/bloodhound/search', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({payload: clue}),
+    });
+    if (sub.status === 503) return {failure: 'no-luhmann', message: (await sub.text()).trim()};
+    if (sub.status === 429) return {failure: 'busy', message: 'The bloodhound pool is busy; try again shortly.'};
+    if (!sub.ok) return {failure: 'error', message: (await sub.text()).trim() || sub.statusText};
+    const {id} = await sub.json();
+    const res = await fetch('/bloodhound/result?id=' + encodeURIComponent(id));
+    if (res.headers.get('X-Bloodhound-Timeout') === '1') return {failure: 'timeout', message: 'The hunt timed out.'};
+    if (!res.ok) return {failure: 'error', message: (await res.text()).trim() || res.statusText};
+    const findings = (await res.text()).split('\n').filter(l => l.trim())
+      .map(l => JSON.parse(l)).map(f => ({path: f.path, range: f.range, note: f.note || ''}));
+    return {findings};
+  },
   // R3666: a save is done only when the server accepts it. A refusal (or a
   // failed request) is reported, leaves the text dirty, and rejects.
   save: (p, c) => fetch('/file/save', {

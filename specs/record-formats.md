@@ -34,6 +34,7 @@ change them, we need to update the CLI code so it's up-to-date.
 | `ED`   | Tag-def embedding               | `ED` + tagname + `\x00` + fileid id                               | float32 vector (3072 bytes)                                                        |
 | `EF`   | File centroid                   | `EF` + fileid id                                                   | float32 sum (3072 bytes) + uint32 count                                            |
 | `EV`   | Tag-value embedding             | `EV` + tvid varint                                                 | float32 vector (3072 bytes)                                                        |
+| `EW`   | Tag-value term embedding        | `EW` + tag + `\x00` + term                                         | int8 vector (777 bytes)                                                            |
 | `F`    | Chunk-tag                       | `F` + chunkid id + tagname                                         | uint32 count + optional tvids                                                      |
 | `HC`   | Hot correlations                | `HC` + tagname + `\x00` + chunkid id                              | float64 score (8 bytes)                                                            |
 | `I`    | Info / settings                 | `I` + name                                                         | string or JSON or counter (8 bytes)                                                |
@@ -215,11 +216,26 @@ Encoding conventions used throughout:
 - **Value:** float32 vector (3072 bytes for nomic-768).
 - **Semantic:** one embedding per unique (tag, value) compound.
   Embedded text is `"tagname: value"` with hyphens converted to
-  spaces in the tag name. Used for spectral hypergraph search
-  (semantic similarity over tag-value space).
+  spaces in the tag name. Used by the related-tags lookup and by
+  Recall's tag axis (semantic similarity over tag-value space).
 - **Join:** EV is keyed by tvid; tvid lives in the V record key
   suffix. To resolve "what tag-value does this EV belong to,"
   scan V records for the matching tvid in the key trailer.
+
+### EW — Tag-value term embeddings
+
+- **Key:** `EW` + tag + `\x00` + term.
+- **Value:** int8 vector (777 bytes for nomic-768), the same quantized
+  layout as EC.
+- **Semantic:** one embedding per (tag, term), where a term is a part of a
+  list-shaped value or a whole value that is not list-shaped
+  ([tag-embeddings.md](tag-embeddings.md), "What Gets Embedded"). Embedded
+  text is the term alone, hyphens converted to spaces. Used by the
+  related-tags lookup.
+- **Lifecycle:** written by the batch embed for terms of live values that
+  lack one; a term no live value carries any longer is left in place and
+  skipped by readers. Dropped and regenerated with the other E records on
+  rebuild.
 
 ### EC — Chunk content embeddings
 
@@ -745,6 +761,7 @@ in V/F as usual.
 | X           | (tvid_ext, target chunkid) | @ext provenance; one per (source @ext tvid, target chunk) pair                 |
 | EC          | chunkid                    | Chunk-level (microfts2-dedup'd content)                                        |
 | EV          | tvid                       | Tag-value compound (cross-file)                                                |
+| EW          | (tag, term)                | Tag-value term (cross-file)                                                    |
 | ED          | (tag, fileid)              | Tag-definition embedding; one per (tag, defining file) pair                    |
 | PC          | (file, page)               | File-level page slice                                                          |
 | HC          | (tag, chunkid)             | Derived top-K cache; one record per (tag, chunkid) inside the bucket           |

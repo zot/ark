@@ -6,7 +6,8 @@ export type {
   TagValueCompletionItem,
   TagMatch,
   TagAlt,
-  CurateResult,
+  HuntFinding,
+  HuntResult,
   ChunkFilterParam,
   FilteredSearchRequest,
 } from "./search-api";

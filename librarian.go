@@ -1,7 +1,6 @@
 package ark
 
-// CRC: crc-Librarian.md | Seq: seq-spectral-expand.md
-// R1246, R1270-R1273
+// CRC: crc-Librarian.md | Seq: seq-related-tags.md
 
 import (
 	"container/heap"
@@ -26,20 +25,12 @@ import (
 	"go.etcd.io/bbolt"
 )
 
-// Librarian manages the expansion request queue for spectral search.
-// Requests are queued by HTTP handlers and picked up by a sidecar
-// agent via a lotto tube endpoint.
+// Librarian owns ark's local embedding work: the nomic model, tag and chunk
+// embeddings, the related-tags lookup, and the recall and find-connections
+// substrates.
 type Librarian struct {
-	mu        sync.Mutex
-	available bool
-	db        *DB
-
-	// Request queue (lotto tube)
-	pending []ExpandRequest
-	waiters []chan struct{} // signaled when a request is queued
-
-	// Result store
-	results map[string]*ExpandResult // requestID → result
+	mu sync.Mutex
+	db *DB
 
 	// Embedding model (R1594)
 	// CRC: crc-Librarian.md | R1277, R1278, R1593
@@ -63,28 +54,13 @@ type Librarian struct {
 	connectionsAvailWindow time.Duration
 }
 
-// ExpandRequest is a queued expansion request.
-type ExpandRequest struct {
-	ID    string `json:"id"`
-	Tag   string `json:"tag"`
-	Value string `json:"value"`
-}
-
-// ExpandResult holds the result of an expansion.
-type ExpandResult struct {
-	ID      string `json:"id"`
-	Results any    `json:"results"` // curated search results
-	Error   string `json:"error,omitempty"`
-	Done    bool   `json:"done"`
-}
-
-// TagAlt is an alternative tag name+value suggested by the sidecar.
+// TagAlt is a (tag, value) pair.
 type TagAlt struct {
 	Tag   string `json:"tag"`
 	Value string `json:"value"`
 }
 
-// TagMatch is a fuzzy-matched tag/value from V records.
+// TagMatch is one related-tags entry: a tag value or term near a query.
 type TagMatch struct {
 	Tag   string   `json:"tag"`
 	Value string   `json:"value"`
@@ -93,20 +69,13 @@ type TagMatch struct {
 	Paths []string `json:"paths,omitempty"`
 }
 
-// NewLibrarian creates a Librarian. The constructor succeeds whether
-// or not a Claude Code CLI is found; the `available` flag records its
-// presence so Available() can report it. The search is ClaudeLocator's,
-// the one Luhmann's launch uses, so a desktop-app-only Windows machine
-// counts as having one. Recall, embed, substrate, and tag-embedding
-// paths do not require claude.
-// CRC: crc-Librarian.md | R1248, R1250, R1274, R2642
+// NewLibrarian creates a Librarian. It never looks for a Claude Code CLI:
+// nothing it does needs one.
+// CRC: crc-Librarian.md | R1274, R3899
 func NewLibrarian(db *DB, dbPath string) *Librarian {
-	_, err := locateClaude()
 	cfg := db.Config()
 	l := &Librarian{
-		available:              err == nil,
 		db:                     db,
-		results:                make(map[string]*ExpandResult),
 		modelTTL:               5 * time.Minute,
 		ctxSize:                2048,
 		tiers:                  cfg.Embedding.Tiers, // R1594: sorted at config load
@@ -117,9 +86,9 @@ func NewLibrarian(db *DB, dbPath string) *Librarian {
 	// R2964: resolve the embedding model path. R1275: the model path is
 	// relative to the database directory (~/.ark/). R1276: if [embedding]
 	// model is empty or the file does not exist, modelPath stays "" so
-	// EmbeddingAvailable reports disabled and search falls back to trigram
-	// fuzzy.
-	// CRC: crc-Librarian.md | R1275, R1276
+	// EmbeddingAvailable reports disabled and the related-tags lookup is
+	// unavailable (R3897).
+	// CRC: crc-Librarian.md | R1275, R3897
 	if model := cfg.Embedding.Model; model != "" {
 		modelPath := filepath.Join(dbPath, model)
 		if _, err := os.Stat(modelPath); err == nil {
@@ -135,295 +104,73 @@ func (l *Librarian) SetCtxSize(n int) { l.ctxSize = n }
 // SetParallel sets the number of parallel sequences per batch. R1793
 func (l *Librarian) SetParallel(n int) { l.parallel = n }
 
-// Available returns whether spectral search is possible (i.e., whether
-// a Claude Code CLI was found at construction). Recall, embed, and substrate
-// callers do not need to gate on this.
-// R1249, R2642
-func (l *Librarian) Available() bool {
-	return l != nil && l.available
-}
-
-// QueueExpand adds an expansion request to the queue.
-// Returns a request ID the client can use to retrieve the result.
-func (l *Librarian) QueueExpand(tag, value string) string {
-	id := randomID()
-	l.mu.Lock()
-	l.pending = append(l.pending, ExpandRequest{ID: id, Tag: tag, Value: value})
-	l.results[id] = &ExpandResult{ID: id}
-	// Signal all waiters
-	for _, ch := range l.waiters {
-		select {
-		case ch <- struct{}{}:
-		default:
-		}
-	}
-	l.waiters = nil
-	l.mu.Unlock()
-	return id
-}
-
-// DrainPending atomically returns and clears the pending request queue.
-// Called by the lotto tube endpoint.
-func (l *Librarian) DrainPending() []ExpandRequest {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	reqs := l.pending
-	l.pending = nil
-	return reqs
-}
-
-// WaitForRequest blocks until a request is queued or timeout expires.
-// Returns true if requests are available, false on timeout.
-func (l *Librarian) WaitForRequest(timeout time.Duration) bool {
-	l.mu.Lock()
-	if len(l.pending) > 0 {
-		l.mu.Unlock()
-		return true
-	}
-	ch := make(chan struct{}, 1)
-	l.waiters = append(l.waiters, ch)
-	l.mu.Unlock()
-
-	select {
-	case <-ch:
-		return true
-	case <-time.After(timeout):
-		return false
-	}
-}
-
-// SetResult stores the result for a request ID.
-// Called by the sidecar agent after processing.
-func (l *Librarian) SetResult(id string, results any, errMsg string) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if r, ok := l.results[id]; ok {
-		r.Results = results
-		r.Error = errMsg
-		r.Done = true
-	}
-}
-
-// WaitForResult blocks until the result is ready or timeout expires.
-func (l *Librarian) WaitForResult(id string, timeout time.Duration) *ExpandResult {
-	deadline := time.After(timeout)
-	for {
-		l.mu.Lock()
-		r := l.results[id]
-		l.mu.Unlock()
-		if r != nil && r.Done {
-			return r
-		}
-		select {
-		case <-deadline:
-			return r
-		case <-time.After(200 * time.Millisecond):
-			// Poll — simple and correct. The result store is small.
-		}
-	}
-}
-
-// CleanResults caps the result store size, removing completed results.
-func (l *Librarian) CleanResults() {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if len(l.results) > 100 {
-		// Remove oldest completed results
-		for id, r := range l.results {
-			if r.Done {
-				delete(l.results, id)
-			}
-			if len(l.results) <= 50 {
-				break
-			}
-		}
-	}
-}
-
-// FuzzyMatchTags matches alternatives against V records using trigram similarity.
-// Exported so the sidecar agent can call it via a CLI command.
-// R1271
-func (l *Librarian) FuzzyMatchTags(alternatives []TagAlt) []TagMatch {
-	tagCounts, err := l.db.store.ListTags()
-	if err != nil {
-		log.Printf("librarian: ListTags error: %v", err)
-		return nil
-	}
-	tagNames := make([]string, len(tagCounts))
-	for i, tc := range tagCounts {
-		tagNames[i] = tc.Tag
-	}
-
-	var matches []TagMatch
-	seen := make(map[string]bool)
-
-	for _, alt := range alternatives {
-		matchedTags := fuzzyMatch(alt.Tag, tagNames, 0.3)
-		for _, mt := range matchedTags {
-			values, err := l.db.store.QueryTagValues(mt.text, "")
-			if err != nil {
-				continue
-			}
-			if alt.Value == "" {
-				for _, v := range values {
-					key := mt.text + ":" + v.Value
-					if seen[key] {
-						continue
-					}
-					seen[key] = true
-					paths := l.resolveTagValuePaths(mt.text, v.Value)
-					if len(paths) == 0 {
-						continue
-					}
-					matches = append(matches, TagMatch{
-						Tag:   mt.text,
-						Value: v.Value,
-						Count: len(paths),
-						Score: mt.score,
-						Paths: paths,
-					})
-				}
-			} else {
-				// Match each query word independently against values
-				matchedValues := fuzzyMatchWords(alt.Value, values, 0.2)
-				for _, mv := range matchedValues {
-					key := mt.text + ":" + mv.text
-					if seen[key] {
-						continue
-					}
-					seen[key] = true
-					combined := mt.score * mv.score
-					if combined < 0.15 {
-						continue
-					}
-					paths := l.resolveTagValuePaths(mt.text, mv.text)
-					if len(paths) == 0 {
-						continue
-					}
-					matches = append(matches, TagMatch{
-						Tag:   mt.text,
-						Value: mv.text,
-						Count: len(paths),
-						Score: combined,
-						Paths: paths,
-					})
-				}
-			}
-		}
-	}
-	return matches
-}
-
 // --- HTTP Handlers (called from Server) ---
 
-// HandleExpand queues a curation request and returns the request ID.
-// POST /search/curate
-// CRC: crc-Librarian.md | R1378, R1379
-func (l *Librarian) HandleExpand(w http.ResponseWriter, r *http.Request) {
+// HandleRelated is the related-tags lookup over HTTP: `{query, k}` → entries,
+// k defaulting to 20. 503 when no embedding model is configured, so a client
+// can tell "no related tags" from "no lookup".
+// POST /search/related
+// CRC: crc-Librarian.md | Seq: seq-related-tags.md#1.1 | R3893, R3897
+func (l *Librarian) HandleRelated(w http.ResponseWriter, r *http.Request) {
+	if !l.EmbeddingAvailable() {
+		http.Error(w, errNoEmbeddingModel.Error(), http.StatusServiceUnavailable)
+		return
+	}
 	var req struct {
-		Tag   string `json:"tag"`
-		Value string `json:"value"`
+		Query string `json:"query"`
+		K     int    `json:"k"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	if req.Tag == "" {
-		http.Error(w, "tag is required", http.StatusBadRequest)
+	if strings.TrimSpace(req.Query) == "" {
+		http.Error(w, "query is required", http.StatusBadRequest)
 		return
 	}
-	id := l.QueueExpand(req.Tag, req.Value)
-	writeJSON(w, map[string]string{"requestId": id})
-}
-
-// HandleExpandWait is the lotto tube — blocks until requests are available.
-// GET /search/curate/wait
-// CRC: crc-Librarian.md | R1380
-func (l *Librarian) HandleExpandWait(w http.ResponseWriter, r *http.Request) {
-	timeout := 120 * time.Second
-	if l.WaitForRequest(timeout) {
-		reqs := l.DrainPending()
-		writeJSON(w, reqs)
-	} else {
-		writeJSON(w, []ExpandRequest{})
+	if req.K <= 0 {
+		req.K = relatedTagsDefaultK
 	}
-}
-
-// HandleExpandResult receives results from the sidecar agent.
-// POST /search/curate/result
-// CRC: crc-Librarian.md | R1381
-func (l *Librarian) HandleExpandResult(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		ID      string `json:"id"`
-		Results any    `json:"results"`
-		Error   string `json:"error,omitempty"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+	matches, err := l.RelatedTagValues(req.Query, req.K)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	l.SetResult(req.ID, req.Results, req.Error)
-	w.WriteHeader(http.StatusOK)
-}
-
-// HandleExpandGet retrieves the result for a request ID, blocking until ready.
-// GET /search/curate/result/{id}
-// CRC: crc-Librarian.md | R1382
-func (l *Librarian) HandleExpandGet(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	if id == "" {
-		http.Error(w, "missing request id", http.StatusBadRequest)
-		return
+	if matches == nil {
+		matches = []TagMatch{}
 	}
-	result := l.WaitForResult(id, 60*time.Second)
-	if result == nil {
-		http.Error(w, "request not found", http.StatusNotFound)
-		return
-	}
-	writeJSON(w, result)
-}
-
-// HandleFuzzyMatch runs the fuzzy matching step for the sidecar agent.
-// Returns matches with file paths resolved from V record fileids.
-// POST /search/expand/fuzzy
-func (l *Librarian) HandleFuzzyMatch(w http.ResponseWriter, r *http.Request) {
-	var alts []TagAlt
-	if err := json.NewDecoder(r.Body).Decode(&alts); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-	matches := l.FuzzyMatchTags(alts)
 	writeJSON(w, matches)
 }
 
-// expandSearchOp runs a grouped search for curated tags and returns
-// chunk-level results. Invoked after the agent curates fuzzy matches.
-// POST /search/expand/search
+// relatedFilesOp runs, for each (tag, value) pair, a grouped search for the
+// chunks carrying that tag with a value containing it. A term is part of a
+// list value, so the match is a substring one.
+// POST /search/related/files
 //
 // The off-actor representative: its init binds one private fts.Copy()
 // read view, which is the whole concurrency decision for this request —
 // nothing under run() re-derives it.
 //
-// CRC: crc-HTTPOperation.md | Seq: seq-http-operation.md#1.5 | R3166
-type expandSearchOp struct {
+// CRC: crc-HTTPOperation.md | Seq: seq-http-operation.md#1.5 | R3166, R3894
+type relatedFilesOp struct {
 	rdb       *DB
 	alts      []TagAlt
 	decodeErr error
 }
 
-func (o *expandSearchOp) init(srv *Server, r *http.Request) {
+func (o *relatedFilesOp) init(srv *Server, r *http.Request) {
 	o.decodeErr = decodeBody(r, &o.alts)
 	// R3165: this operation runs on the HTTP goroutine, not the actor, and
 	// SearchGrouped resolves result paths through the fts Go-side caches
 	// (FileIDPaths / FileInfoByID) that the write actor nils via
-	// InvalidateCaches. One private copy for the whole expansion loop —
+	// InvalidateCaches. One private copy for the whole lookup loop —
 	// the same read seam as substrateOp and recallOp.
 	db := srv.librarian.db
 	o.rdb = db.withFTS(db.fts.Copy())
 }
 
 // CRC: crc-Librarian.md | R3165
-func (o *expandSearchOp) run() (any, error) {
+func (o *relatedFilesOp) run() (any, error) {
 	if o.decodeErr != nil {
 		return nil, o.decodeErr
 	}
@@ -446,37 +193,6 @@ func (o *expandSearchOp) run() (any, error) {
 		}
 	}
 	return results, nil
-}
-
-// HandleEmbedMatch runs embedding similarity search for tag values.
-// POST /search/expand/embed
-// CRC: crc-Librarian.md | R1297, R1300
-func (l *Librarian) HandleEmbedMatch(w http.ResponseWriter, r *http.Request) {
-	if !l.EmbeddingAvailable() {
-		http.Error(w, "embedding model not configured", http.StatusServiceUnavailable)
-		return
-	}
-	var req struct {
-		Query string `json:"query"`
-		K     int    `json:"k"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-	if req.Query == "" {
-		http.Error(w, "query is required", http.StatusBadRequest)
-		return
-	}
-	if req.K <= 0 {
-		req.K = 20
-	}
-	matches, err := l.EmbedSimilarTagValues(req.Query, req.K)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	writeJSON(w, matches)
 }
 
 // resolveTagValuePaths resolves a (tag, value)'s V-record chunkids to
@@ -1948,100 +1664,202 @@ func (l *Librarian) EmbedBatch(texts []string) ([][]float32, error) {
 	return vecs, nil
 }
 
-// EmbedSimilarTagValues does two-step narrowing: cosine scan T record
-// embeddings to find top-K tags, then cosine scan EV records only for
-// those tags. Single query embedding for both steps (hybrid approach).
-// Multiply tag × value scores. R1297, R1316
-// CRC: crc-Librarian.md | R1298, R1315
-func (l *Librarian) EmbedSimilarTagValues(query string, k int) ([]TagMatch, error) {
+// relatedTagsDefaultK is how many entries the related-tags lookup returns
+// when the caller names no k. R3893
+const relatedTagsDefaultK = 20
+
+// maxTermLen is the longest part a list-shaped value may have. R3883
+const maxTermLen = 40
+
+// errNoEmbeddingModel is the related-tags lookup's answer when nothing can
+// embed. R3897
+var errNoEmbeddingModel = fmt.Errorf("embedding model not configured")
+
+// isListShaped reports whether a value's commas join items rather than
+// clauses: at least one comma, and every part, trimmed and without a trailing
+// period, non-empty, at most maxTermLen characters, and free of sentence
+// punctuation. A prose value fails and stays one term.
+// CRC: crc-Librarian.md | R3883
+func isListShaped(parts []string) bool {
+	if len(parts) < 2 {
+		return false
+	}
+	for _, p := range parts {
+		if p == "" || utf8.RuneCountInString(p) > maxTermLen || strings.ContainsAny(p, ".:;?!()`\"'") {
+			return false
+		}
+	}
+	return true
+}
+
+// tagTerms returns the terms one value contributes: a list-shaped value's
+// parts, any other value itself.
+// CRC: crc-Librarian.md | R3882, R3883
+func tagTerms(value string) []string {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return nil
+	}
+	raw := strings.Split(value, ",")
+	parts := make([]string, len(raw))
+	for i, p := range raw {
+		parts[i] = strings.TrimSuffix(strings.TrimSpace(p), ".")
+	}
+	if isListShaped(parts) {
+		return parts
+	}
+	return []string{value}
+}
+
+// termEmbedText is the text a term is embedded as: hyphens become spaces.
+// CRC: crc-Librarian.md | R3884
+func termEmbedText(term string) string {
+	return strings.ReplaceAll(term, "-", " ")
+}
+
+// tagDefTag is the tag whose values are tag definitions. Definitions say
+// what a tag means rather than which values the corpus uses, and have
+// vectors of their own (ED), so they take no part in the related-tags
+// lookup. R3922
+const tagDefTag = "tag"
+
+// liveTerms maps every (tag, term) the current values yield to how many of
+// that tag's values carry it. Definitions yield none.
+// CRC: crc-Librarian.md | R3890, R3891, R3922
+func liveTerms(values map[uint64]TagAlt) map[TagTerm]int {
+	terms := make(map[TagTerm]int)
+	for _, tv := range values {
+		if tv.Tag == tagDefTag {
+			continue
+		}
+		for _, t := range tagTerms(tv.Value) {
+			terms[TagTerm{tv.Tag, t}]++
+		}
+	}
+	return terms
+}
+
+// missingTerms lists the live (tag, term) pairs that have no EW record, in a
+// stable order.
+// CRC: crc-Librarian.md | R3886
+func missingTerms(values map[uint64]TagAlt, have map[TagTerm][]byte) []TagTerm {
+	var missing []TagTerm
+	for tt := range liveTerms(values) {
+		if _, ok := have[tt]; !ok {
+			missing = append(missing, tt)
+		}
+	}
+	sort.Slice(missing, func(i, j int) bool {
+		if missing[i].Tag != missing[j].Tag {
+			return missing[i].Tag < missing[j].Tag
+		}
+		return missing[i].Term < missing[j].Term
+	})
+	return missing
+}
+
+// rankRelated scores a query vector against every live EV vector and every
+// live EW vector and returns them as one list, best first. A vector whose
+// tvid is not in values, or whose term no current value of its tag yields,
+// is skipped. A term that is also a whole value of the same tag is one entry
+// at the better score. Count is how many current values of the tag carry the
+// entry. The caller cuts the list.
+// CRC: crc-Librarian.md | Seq: seq-related-tags.md#1.6 | R3889, R3890, R3891, R3892
+func rankRelated(query []float32, values map[uint64]TagAlt, evs map[uint64][]float32, ews map[TagTerm][]byte) []TagMatch {
+	var qNorm float64
+	for _, x := range query {
+		qNorm += float64(x) * float64(x)
+	}
+	qNorm = math.Sqrt(qNorm)
+	terms := liveTerms(values)
+	best := make(map[TagTerm]float64)
+	// Record a key's best (highest) cosine, setting the first score seen even
+	// when it is negative.
+	keep := func(key TagTerm, sc float64) {
+		if cur, ok := best[key]; !ok || sc > cur {
+			best[key] = sc
+		}
+	}
+	for tvid, vec := range evs {
+		tv, ok := values[tvid]
+		if !ok || tv.Tag == tagDefTag { // R3922
+			continue
+		}
+		keep(TagTerm{tv.Tag, tv.Value}, cosineSimilarity(query, vec))
+	}
+	for tt, raw := range ews {
+		if terms[tt] == 0 {
+			continue
+		}
+		keep(tt, cosineFromBytes(raw, query, qNorm))
+	}
+	matches := make([]TagMatch, 0, len(best))
+	for key, sc := range best {
+		count := terms[key]
+		if count == 0 {
+			count = 1
+		}
+		matches = append(matches, TagMatch{Tag: key.Tag, Value: key.Term, Count: count, Score: sc})
+	}
+	sort.Slice(matches, func(i, j int) bool {
+		if matches[i].Score != matches[j].Score {
+			return matches[i].Score > matches[j].Score
+		}
+		if matches[i].Tag != matches[j].Tag {
+			return matches[i].Tag < matches[j].Tag
+		}
+		return matches[i].Value < matches[j].Value
+	})
+	return matches
+}
+
+// RelatedTagValues is the related-tags lookup: the tag values and terms
+// nearest the query in meaning, best first, cut to k. An entry survives only when
+// some file it names is outside the fence and noise filters, the same test
+// a whole value's paths pass.
+// CRC: crc-Librarian.md | Seq: seq-related-tags.md#1.2 | R3889, R3897
+func (l *Librarian) RelatedTagValues(query string, k int) ([]TagMatch, error) {
+	if !l.EmbeddingAvailable() {
+		return nil, errNoEmbeddingModel
+	}
 	queryVec, err := l.EmbedQuery(query)
 	if err != nil {
 		return nil, err
 	}
-
-	// Step 1: cosine scan T record embeddings (~270 tags)
-	tagEmbeds, err := l.db.store.ScanTagNameEmbeddings()
-	if err != nil {
-		return nil, fmt.Errorf("scan T embeddings: %w", err)
-	}
-	type tagScored struct {
-		tag   string
-		score float64
-	}
-	var tagScores []tagScored
-	for tag, vec := range tagEmbeds {
-		s := cosineSimilarity(queryVec, vec)
-		if s > 0.2 {
-			tagScores = append(tagScores, tagScored{tag, s})
-		}
-	}
-	sort.Slice(tagScores, func(i, j int) bool {
-		return tagScores[i].score > tagScores[j].score
-	})
-	// Keep top tags for narrowing (generous limit — actual filtering is by combined score)
-	maxTags := max(k*3, 20)
-	if len(tagScores) > maxTags {
-		tagScores = tagScores[:maxTags]
-	}
-	matchedTags := make(map[string]float64, len(tagScores))
-	for _, ts := range tagScores {
-		matchedTags[ts.tag] = ts.score
-	}
-
-	// Step 2: cosine scan EV records only for matched tags
+	values := l.db.store.TvidMap().Snapshot()
 	evs, err := l.db.store.ScanTagValueEmbeddings()
 	if err != nil {
 		return nil, fmt.Errorf("scan EV records: %w", err)
 	}
-	tagValues := l.db.store.TvidMap().Snapshot()
-
-	type scored struct {
-		tvid  uint64
-		score float64
+	ews, err := l.db.store.ScanTermEmbeddings()
+	if err != nil {
+		return nil, fmt.Errorf("scan EW records: %w", err)
 	}
-	var scores []scored
-	for tvid, vec := range evs {
-		tv, ok := tagValues[tvid]
-		if !ok {
-			continue
-		}
-		tagScore, inSet := matchedTags[tv.Tag]
-		if !inSet {
-			continue
-		}
-		valScore := cosineSimilarity(queryVec, vec)
-		combined := tagScore * valScore // R1316
-		if combined > 0.1 {
-			scores = append(scores, scored{tvid, combined})
+	ranked := rankRelated(queryVec, values, evs, ews)
+	carriers := make(map[TagTerm][]string) // (tag, term) → values carrying it
+	for _, tv := range values {
+		for _, t := range tagTerms(tv.Value) {
+			key := TagTerm{tv.Tag, t}
+			carriers[key] = append(carriers[key], tv.Value)
 		}
 	}
-	sort.Slice(scores, func(i, j int) bool {
-		return scores[i].score > scores[j].score
-	})
-	if len(scores) > k {
-		scores = scores[:k]
-	}
-
-	// Resolve tvid → tag, value, paths
-	var matches []TagMatch
-	for _, s := range scores {
-		tv, ok := tagValues[s.tvid]
-		if !ok {
-			continue
+	var out []TagMatch
+	for _, m := range ranked {
+		if len(out) == k {
+			break
 		}
-		paths := l.resolveTagValuePaths(tv.Tag, tv.Value)
-		if len(paths) == 0 {
-			continue
+		vals := carriers[TagTerm{m.Tag, m.Value}]
+		if len(vals) == 0 {
+			vals = []string{m.Value}
 		}
-		matches = append(matches, TagMatch{
-			Tag:   tv.Tag,
-			Value: tv.Value,
-			Count: len(paths),
-			Score: s.score,
-			Paths: paths,
-		})
+		for _, v := range vals {
+			if paths := l.resolveTagValuePaths(m.Tag, v); len(paths) > 0 {
+				out = append(out, m)
+				break
+			}
+		}
 	}
-	return matches, nil
+	return out, nil
 }
 
 // enqueueStoreWrite routes a store mutation from the off-slot embed goroutine
@@ -2098,17 +1916,18 @@ func (l *Librarian) BatchEmbed() error {
 	if err != nil {
 		return fmt.Errorf("scan missing tag-def embeddings: %w", err)
 	}
-	if len(missingTags) == 0 && len(missingTvids) == 0 && len(missingDefs) == 0 {
+	// Terms of live values without an EW record. R3886
+	tvidMap := l.db.store.TvidMap().Snapshot()
+	haveTerms, err := l.db.store.ScanTermEmbeddings()
+	if err != nil {
+		return fmt.Errorf("scan term embeddings: %w", err)
+	}
+	missingTermList := missingTerms(tvidMap, haveTerms)
+	if len(missingTags) == 0 && len(missingTvids) == 0 && len(missingDefs) == 0 && len(missingTermList) == 0 {
 		return nil
 	}
-	log.Printf("librarian: embedding %d tag names + %d tag values + %d tag defs",
-		len(missingTags), len(missingTvids), len(missingDefs))
-
-	// Resolve tvids to text for embedding
-	var tvidMap map[uint64]TagAlt
-	if len(missingTvids) > 0 {
-		tvidMap = l.db.store.TvidMap().Snapshot()
-	}
+	log.Printf("librarian: embedding %d tag names + %d tag values + %d tag defs + %d terms",
+		len(missingTags), len(missingTvids), len(missingDefs), len(missingTermList))
 
 	// Batch embed tag names (hyphens → spaces). R1285: hyphens→spaces
 	// (`design-decision` → "design decision"). R1287: the embedding is stored
@@ -2206,8 +2025,31 @@ func (l *Librarian) BatchEmbed() error {
 		})
 	}
 
-	log.Printf("librarian: tag embedding complete (%d names, %d values, %d defs)",
-		len(missingTags), len(missingTvids), len(missingDefs))
+	// Batch embed terms: each term alone, hyphens → spaces, written int8 as
+	// EW records in one write-actor closure per batch.
+	// CRC: crc-Librarian.md | Seq: seq-tag-embed.md | R3884, R3885, R3886
+	for i := 0; i < len(missingTermList); i += batchSize {
+		if l.stopForClose() { // R3872
+			return nil
+		}
+		batch := missingTermList[i:min(i+batchSize, len(missingTermList))]
+		texts := make([]string, len(batch))
+		for j, tt := range batch {
+			texts[j] = termEmbedText(tt.Term)
+		}
+		vecs, err := l.EmbedBatch(texts) // GPU dispatch, off the write slot
+		if err != nil {
+			return fmt.Errorf("embed terms batch: %w", err)
+		}
+		l.enqueueStoreWrite(func() {
+			if err := l.db.store.WriteTermEmbeddings(batch, vecs); err != nil {
+				log.Printf("librarian: write term embeddings: %v", err)
+			}
+		})
+	}
+
+	log.Printf("librarian: tag embedding complete (%d names, %d values, %d defs, %d terms)",
+		len(missingTags), len(missingTvids), len(missingDefs), len(missingTermList))
 	return nil
 }
 
@@ -2761,44 +2603,6 @@ func randomID() string {
 	b := make([]byte, 8)
 	rand.Read(b)
 	return hex.EncodeToString(b)
-}
-
-// --- Word-level fuzzy matching for tag values ---
-
-// fuzzyMatchWords splits the query into words and scores each value by
-// how many query words appear (in any order). A value that contains all
-// words scores highest regardless of word order.
-func fuzzyMatchWords(query string, values []TagValueCount, threshold float64) []fuzzyResult {
-	words := strings.Fields(strings.ToLower(query))
-	if len(words) == 0 {
-		return nil
-	}
-
-	var results []fuzzyResult
-	for _, v := range values {
-		valueLower := strings.ToLower(v.Value)
-		matched := 0
-		for _, w := range words {
-			if strings.Contains(valueLower, w) {
-				matched++
-			}
-		}
-		if matched == 0 {
-			continue
-		}
-		score := float64(matched) / float64(len(words))
-		if score >= threshold {
-			results = append(results, fuzzyResult{text: v.Value, score: score})
-		}
-	}
-
-	// Sort by score descending
-	for i := 1; i < len(results); i++ {
-		for j := i; j > 0 && results[j].score > results[j-1].score; j-- {
-			results[j], results[j-1] = results[j-1], results[j]
-		}
-	}
-	return results
 }
 
 // --- Trigram fuzzy matching ---

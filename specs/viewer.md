@@ -37,6 +37,20 @@ Note: the HTTP endpoints the standalone host needs are specified
 on the Go side (specs/app-search.md or a new spec). This spec
 covers the viewer component only.
 
+The standalone pages (`content-markdown.html` and `content-plain.html`)
+also give the `<ark-search>` elements they host its optional methods
+([ark-search.md](ark-search.md), "Related Tags and the Bloodhound"):
+`relatedTags` and `tagFiles` over `POST /search/related` and
+`POST /search/related/files`, and `hunt`, which submits the clue to
+`POST /bloodhound/search` and waits on `GET /bloodhound/result`. The hunt's
+failures map from the server's answers: 503 is no Luhmann session, 429 a
+busy pool, and a result with `X-Bloodhound-Timeout` a timeout.
+
+In `content-markdown.html` only the root (`html`) is the scroll container:
+`overflow: auto` sits on `html` and not on `body`, because a body that
+claims its own scroll container captures wheel events while having nothing
+to scroll, which leaves the page unable to scroll.
+
 ## Tag Widgets
 
 Tags (`@word: value`) detected in the document get interactive

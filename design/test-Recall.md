@@ -79,17 +79,17 @@
 **Expected:** The "near" chunk receives a non-zero Jaccard score; the "far" chunk's trigram-EC score is exactly 0. The shared intersection used for the coverage check matches the one used in the Jaccard numerator (single computation).
 **Refs:** crc-Librarian.md, R2644
 
-## Test: NewLibrarian succeeds without claude, and finds it off the PATH
-**Purpose:** Verify Librarian construction is independent of claude availability; recall and substrate operations function without it. Availability comes from ClaudeLocator's search, not the PATH alone (R1248).
-**Input:** PATH empty and HOME an empty temp dir, so no search can find a CLI. Construct a Librarian and call Recall against an indexed corpus. Then, PATH still empty, HOME holding only a native `.local/bin/claude`; construct again.
-**Expected:** The first Librarian is non-nil, `Available()` false, and Recall returns results (warning may be set if no embedding model is configured). The second reports `Available()` true.
-**Refs:** crc-Librarian.md, R1248, R2642
+## Test: NewLibrarian needs no claude
+**Purpose:** Verify the Librarian neither looks for nor needs a Claude Code CLI: with none anywhere, it is constructed and Recall works (R3899).
+**Input:** PATH empty and HOME an empty temp dir, so no search could find a CLI. Construct a Librarian and call Recall against an indexed corpus.
+**Expected:** The Librarian is non-nil and Recall returns results (a warning may be set if no embedding model is configured).
+**Refs:** crc-Librarian.md, R3899
 **Code:** recall_test.go
 **Alarm:** 1
-**Fire alarm:** decide `available` with `exec.LookPath("claude")` again; the native-only Librarian reports false.
+**Fire alarm:** gate the Librarian on a CLI again: NewLibrarian returns nil when `locateClaude()` finds none. Red: the test's Librarian is nil.
 **Inject:** librarian.go:NewLibrarian
-@alarm-hash: a961b340cb939dfc
-**Pulled:** 2026-11-08 — rang: deciding available with exec.LookPath("claude") again made TestRecall_NewLibrarianWithoutClaude report Available() false with a native claude off the PATH. Restore byte-identical.
+@alarm-hash: 7f58c4c80cdfdc6f
+**Pulled:** 2026-11-12 — rang: with NewLibrarian returning nil when locateClaude finds no CLI, "NewLibrarian returned nil with no claude anywhere; it needs none (R3899)". Restore byte-identical.
 
 ## Test: embed text and embed bench run with no claude anywhere
 **Purpose:** R3849 — the embed commands need only the model.

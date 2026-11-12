@@ -2147,8 +2147,8 @@ Bigrams removed from microfts2 (2026-03-22). Typo tolerance now via SearchFuzzy.
 - **R1233:** JS bundle imports use cache-busting `?v=mtime` query parameter via `{{.BundleHash}}` template field
 - **R1234:** `install/html/` contains canonical content templates with `<!-- #frictionless -->` markers, copied to cache by Makefile
 
-## Feature: Spectral Search
-**Source:** specs/spectral-search.md
+## Feature: Spectral Search (deleted)
+**Source:** specs/deleted.md
 
 ### Haiku Session
 - **~~R1235:~~** (Retired T227 — see R1380) The server manages Haiku interactions via `claude --print --model haiku --output-format json` invocations
@@ -2166,58 +2166,76 @@ Bigrams removed from microfts2 (2026-03-22). Typo tolerance now via SearchFuzzy.
 - **~~R1243:~~** (Retired T162 — see R1379) `POST /search/expand` accepts JSON body with `mode`, `tag`, `value` fields
 - **~~R1244:~~** (Retired T163 — see R1382) Returns JSON `{results: [{path, strategy, chunks, source: "expansion"}]}` — curated search results marked as expansion-sourced
 - **~~R1245:~~** (Retired T164 — see R1378) The pipeline runs server-side in three steps: Haiku expands → search → Haiku curates
-- **R1246:** For tag mode (Phase A): step 2 is trigram fuzzy matching against V records (the tag-value index) **Slated for retirement — see gap O140** (spectral→bloodhound teardown); still live today, so do not invest in it without checking that gap first.
-- **R1270:** Haiku expand step: given user's tag name and value, suggests alternative tag names and values **Slated for retirement — see gap O140** (spectral→bloodhound teardown); still live today, so do not invest in it without checking that gap first.
-- **R1271:** Fuzzy match step: each alternative is fuzzy-matched against V records, producing (tag, value, count, score) tuples **Slated for retirement — see gap O140** (spectral→bloodhound teardown); still live today, so do not invest in it without checking that gap first.
-- **R1272:** Haiku curate step: sees matched tag/value pairs with scores, prunes false positives, returns curated subset **Slated for retirement — see gap O140** (spectral→bloodhound teardown); still live today, so do not invest in it without checking that gap first.
-- **R1273:** Server fetches actual search results for the curated tags before returning to the client **Slated for retirement — see gap O140** (spectral→bloodhound teardown); still live today, so do not invest in it without checking that gap first.
+- **~~R1246:~~** (Retired T333 — see R3889) For tag mode (Phase A): step 2 is trigram fuzzy matching against V records (the tag-value index) **Slated for retirement — see gap O140** (spectral→bloodhound teardown); still live today, so do not invest in it without checking that gap first.
+- **~~R1270:~~** (Retired T334 — see R3889) Haiku expand step: given user's tag name and value, suggests alternative tag names and values **Slated for retirement — see gap O140** (spectral→bloodhound teardown); still live today, so do not invest in it without checking that gap first.
+- **~~R1271:~~** (Retired T335 — see R3889) Fuzzy match step: each alternative is fuzzy-matched against V records, producing (tag, value, count, score) tuples **Slated for retirement — see gap O140** (spectral→bloodhound teardown); still live today, so do not invest in it without checking that gap first.
+- **~~R1272:~~** (Retired T336 — no replacement) Haiku curate step: sees matched tag/value pairs with scores, prunes false positives, returns curated subset **Slated for retirement — see gap O140** (spectral→bloodhound teardown); still live today, so do not invest in it without checking that gap first.
+- **~~R1273:~~** (Retired T337 — see R3894) Server fetches actual search results for the curated tags before returning to the client **Slated for retirement — see gap O140** (spectral→bloodhound teardown); still live today, so do not invest in it without checking that gap first.
 - **~~R1247:~~** (Retired T235 — no replacement) (inferred) If the co-process is unavailable (not on PATH, spawn failure), the endpoint returns 503
 
 ### Curation Endpoint Rename
-- **R1378:** Curation endpoints are renamed from `/search/expand` to `/search/curate` — curation is now a separate step from expansion **Slated for retirement — see gap O140** (spectral→bloodhound teardown); still live today, so do not invest in it without checking that gap first.
-- **R1379:** `POST /search/curate` queues a curation request (replaces `POST /search/expand`) **Slated for retirement — see gap O140** (spectral→bloodhound teardown); still live today, so do not invest in it without checking that gap first.
-- **R1380:** `GET /search/curate/wait` is the lotto tube for the sidecar (replaces `GET /search/expand/wait`) **Slated for retirement — see gap O140** (spectral→bloodhound teardown); still live today, so do not invest in it without checking that gap first.
-- **R1381:** `POST /search/curate/result` receives sidecar results (replaces `POST /search/expand/result`) **Slated for retirement — see gap O140** (spectral→bloodhound teardown); still live today, so do not invest in it without checking that gap first.
-- **R1382:** `GET /search/curate/result/{id}` polls for a curation result (replaces `GET /search/expand/result/{id}`) **Slated for retirement — see gap O140** (spectral→bloodhound teardown); still live today, so do not invest in it without checking that gap first.
-- **R1383:** Expansion and matching endpoints remain under `/search/expand/`: fuzzy, embed, search **Slated for retirement — see gap O140** (spectral→bloodhound teardown); still live today, so do not invest in it without checking that gap first.
+- **~~R1378:~~** (Retired T338 — no replacement) Curation endpoints are renamed from `/search/expand` to `/search/curate` — curation is now a separate step from expansion **Slated for retirement — see gap O140** (spectral→bloodhound teardown); still live today, so do not invest in it without checking that gap first.
+- **~~R1379:~~** (Retired T339 — no replacement) `POST /search/curate` queues a curation request (replaces `POST /search/expand`) **Slated for retirement — see gap O140** (spectral→bloodhound teardown); still live today, so do not invest in it without checking that gap first.
+- **~~R1380:~~** (Retired T340 — no replacement) `GET /search/curate/wait` is the lotto tube for the sidecar (replaces `GET /search/expand/wait`) **Slated for retirement — see gap O140** (spectral→bloodhound teardown); still live today, so do not invest in it without checking that gap first.
+- **~~R1381:~~** (Retired T341 — no replacement) `POST /search/curate/result` receives sidecar results (replaces `POST /search/expand/result`) **Slated for retirement — see gap O140** (spectral→bloodhound teardown); still live today, so do not invest in it without checking that gap first.
+- **~~R1382:~~** (Retired T342 — no replacement) `GET /search/curate/result/{id}` polls for a curation result (replaces `GET /search/expand/result/{id}`) **Slated for retirement — see gap O140** (spectral→bloodhound teardown); still live today, so do not invest in it without checking that gap first.
+- **~~R1383:~~** (Retired T343 — see R3893) Expansion and matching endpoints remain under `/search/expand/`: fuzzy, embed, search **Slated for retirement — see gap O140** (spectral→bloodhound teardown); still live today, so do not invest in it without checking that gap first.
 
 ### Availability
-- **R1248:** Server checks for the Claude Code CLI at startup, with the same search the managed pty uses (R3846: the desktop app's copy, then `claude` on the PATH, then the native copy) **Slated for retirement — see gap O140** (spectral→bloodhound teardown); still live today, so do not invest in it without checking that gap first.
-- **R1249:** `GET /status` includes `spectral: true/false` capability flag **Slated for retirement — see gap O140** (spectral→bloodhound teardown); still live today, so do not invest in it without checking that gap first.
-- **R1250:** (inferred) The check is a one-time `locateClaude()` search at startup, not per-request **Slated for retirement — see gap O140** (spectral→bloodhound teardown); still live today, so do not invest in it without checking that gap first.
+- **~~R1248:~~** (Retired T344 — see R3899) Server checks for the Claude Code CLI at startup, with the same search the managed pty uses (R3846: the desktop app's copy, then `claude` on the PATH, then the native copy) **Slated for retirement — see gap O140** (spectral→bloodhound teardown); still live today, so do not invest in it without checking that gap first.
+- **~~R1249:~~** (Retired T345 — no replacement) `GET /status` includes `spectral: true/false` capability flag **Slated for retirement — see gap O140** (spectral→bloodhound teardown); still live today, so do not invest in it without checking that gap first.
+- **~~R1250:~~** (Retired T346 — see R3899) (inferred) The check is a one-time `locateClaude()` search at startup, not per-request **Slated for retirement — see gap O140** (spectral→bloodhound teardown); still live today, so do not invest in it without checking that gap first.
 
 ### Searching Directory
-- **R1251:** `~/.ark/searching/CLAUDE.md` contains the system prompt for the Haiku expansion session **Slated for retirement — see gap O140** (spectral→bloodhound teardown); still live today, so do not invest in it without checking that gap first.
-- **R1252:** `ark init` creates `~/.ark/searching/` and writes a default `CLAUDE.md` if the directory doesn't exist **Slated for retirement — see gap O140** (spectral→bloodhound teardown); still live today, so do not invest in it without checking that gap first.
+- **~~R1251:~~** (Retired T347 — no replacement) `~/.ark/searching/CLAUDE.md` contains the system prompt for the Haiku expansion session **Slated for retirement — see gap O140** (spectral→bloodhound teardown); still live today, so do not invest in it without checking that gap first.
+- **~~R1252:~~** (Retired T348 — no replacement) `ark init` creates `~/.ark/searching/` and writes a default `CLAUDE.md` if the directory doesn't exist **Slated for retirement — see gap O140** (spectral→bloodhound teardown); still live today, so do not invest in it without checking that gap first.
 - **~~R1253:~~** (Retired T236 — no replacement) The CLAUDE.md file is read at co-process spawn time via the `--system-prompt-file` flag
 - **~~R1254:~~** (Retired T237 — no replacement) (inferred) Changes to CLAUDE.md take effect on next co-process spawn (after TTL expiry or crash)
 
 ### Two-Phase Results (UI)
-- **R1255:** Phase 1: literal search fires immediately on user input (existing behavior, ~300ms debounce)
-- **R1256:** Phase 2: when spectral mode is on, an expansion request fires after a longer debounce (~1-2 seconds)
-- **R1257:** Phase 2 results are interspersed among Phase 1 results, not shown in a separate section
-- **R1258:** Phase 2 results are visually highlighted (accent color border or background tint) to distinguish from literal matches
-- **R1259:** Phase 2 results height-transition in to avoid jarring layout shifts
-- **R1260:** If expansion returns no new results beyond what Phase 1 found, no visual change occurs
-- **R1261:** A new keystroke cancels any in-flight expansion request
+- **~~R1255:~~** (Retired T349 — see R1386) Phase 1: literal search fires immediately on user input (existing behavior, ~300ms debounce)
+- **~~R1256:~~** (Retired T350 — see R3903) Phase 2: when spectral mode is on, an expansion request fires after a longer debounce (~1-2 seconds)
+- **~~R1257:~~** (Retired T351 — see R3906) Phase 2 results are interspersed among Phase 1 results, not shown in a separate section
+- **~~R1258:~~** (Retired T352 — see R1393) Phase 2 results are visually highlighted (accent color border or background tint) to distinguish from literal matches
+- **~~R1259:~~** (Retired T353 — no replacement) Phase 2 results height-transition in to avoid jarring layout shifts
+- **~~R1260:~~** (Retired T354 — no replacement) If expansion returns no new results beyond what Phase 1 found, no visual change occurs
+- **~~R1261:~~** (Retired T355 — see R3904) A new keystroke cancels any in-flight expansion request
 
 ### Toggle
-- **R1262:** A button in the search bar toggles spectral expansion on/off
-- **R1263:** Default state is off
-- **R1264:** Toggle state persists in localStorage
-- **R1265:** If `spectral: false` in server status, the toggle button is hidden
+- **~~R1262:~~** (Retired T356 — no replacement) A button in the search bar toggles spectral expansion on/off
+- **~~R1263:~~** (Retired T357 — no replacement) Default state is off
+- **~~R1264:~~** (Retired T358 — no replacement) Toggle state persists in localStorage
+- **~~R1265:~~** (Retired T359 — no replacement) If `spectral: false` in server status, the toggle button is hidden
 
 ### Content Template Scrolling
-- **R1266:** `content-markdown.html` sets `overflow: auto !important` on `html, body` to override theme `overflow: hidden`
-- **R1267:** (inferred) Theme CSS sets `overflow: hidden` on `html, body` for the Frictionless single-page app; standalone pages like `/content/` need to opt out
+- **~~R1266:~~** (Retired T360 — see R3919) `content-markdown.html` sets `overflow: auto !important` on `html, body` to override theme `overflow: hidden`
+- **~~R1267:~~** (Retired T361 — see R3919) (inferred) Theme CSS sets `overflow: hidden` on `html, body` for the Frictionless single-page app; standalone pages like `/content/` need to opt out
 
 ## Feature: Tag Value Embeddings
 **Source:** specs/tag-embeddings.md
+- **R3882:** Every live tag value contributes terms: a list-shaped value one per comma-separated part, any other value itself as a single term
+- **R3883:** A value is list-shaped when it has at least one comma and every part, trimmed and without a trailing period, is non-empty, at most 40 characters, and free of sentence punctuation (`.` `:` `;` `?` `!`, parentheses, backticks and quotes)
+- **R3884:** A term is embedded as its own text with hyphens converted to spaces, once per (tag, term) however many values of that tag carry it
+- **R3885:** EW records store term embeddings: key `EW` + tag + `\x00` + term, value an int8 vector quantized as EC records are
+- **R3886:** The batch embed after reconcile also embeds every term of a live value that has no EW record, in the same pass as tag names, values and definitions
+- **R3887:** An EW record whose (tag, term) no live value carries is left in place; readers skip it
+- **R3888:** `ark rebuild` drops EW records with the other E records and regenerates them
+- **R3889:** The related-tags lookup embeds the query and scores it by cosine against every live EV vector and every live EW vector, returning one list, best first, cut to K
+- **R3890:** An EV vector is live when a V record holds its tvid; an EW vector is live when a current value of its tag contains the term
+- **R3891:** A related-tags entry carries tag, value (the term, for a term vector), count and score; count is the number of current values of that tag carrying it (1 for a whole value)
+- **R3892:** A term that is also a whole value of the same tag yields one entry, at the better of its two scores
+- **R3893:** `POST /search/related` takes `{query, k}` (k defaults to 20) and returns the related-tags entries; it answers 503 when no embedding model is configured
+- **R3894:** `POST /search/related/files` takes a list of `{tag, value}` and returns, for each, the files whose chunks carry that tag with a value containing it, grouped as a search returns them
+- **R3895:** `ark tag related QUERY... [-k N] [--json]` prints the related-tags entries best first as markdown bullets (`- @tag: value`, then the score and, for a term, how many values carry it); the words join into one query, `-k` caps the list (default 20), `--json` prints the raw entries
+- **R3896:** `ark tag related` proxies to the server, which holds the warm model; with no embedding model configured it says so and exits 1
+- **R3897:** With no embedding model configured, the related-tags lookup is unavailable and literal search is unaffected
+- **R3898:** (inferred) `ark status -db` labels EW records, since every ark record class has a label
+- **R3922:** Values of `@tag:` (tag definitions) contribute no terms and take no part in the related-tags lookup, neither as value vectors nor as terms; definitions have their own vectors (ED)
 
 ### Model Configuration
 - **~~R1274:~~** (Retired T151 — see R2964) `tag_model` field in ark.toml specifies the GGUF embedding model filename
 - **R1275:** The path is relative to the database directory (`~/.ark/`)
-- **R1276:** If `[embedding] model` is empty or the file doesn't exist, embedding is disabled — trigram fuzzy is the fallback
+- **~~R1276:~~** (Retired T371 — see R3897) If `[embedding] model` is empty or the file doesn't exist, embedding is disabled — trigram fuzzy is the fallback
 - **R1277:** The model is loaded by the Librarian on first embedding query
 - **R1278:** The model stays warm in memory; unloaded on TTL expiry with no queries
 - **R1279:** (inferred) Next query after TTL expiry reloads the model
@@ -2256,13 +2274,13 @@ Bigrams removed from microfts2 (2026-03-22). Typo tolerance now via SearchFuzzy.
 
 ### Query Path
 - **R1296:** Embed the query string with the warm model (~50ms)
-- **R1297:** (revised) Two-step query: cosine scan T record embeddings (~270) to find top-K tags, then cosine scan EV records only for those tags to find top-K (tag, value, score) tuples
-- **R1315:** Tag-level narrowing reduces EV scan from ~3857 to ~50-100 records
-- **R1316:** (inferred) Tag embedding score can weight the final tag-value result
-- **R1298:** Results have the same shape as FuzzyMatchTags output — drops into the existing Librarian pipeline
-- **R1299:** The Librarian offers both trigram fuzzy (no model) and embedding similarity (with model)
-- **R1300:** The `--fuzzy` CLI flag gains an `--embed` counterpart; the HTTP fuzzy endpoint accepts a `mode` parameter
-- **R1301:** (inferred) When both are available, embedding is the default with trigram as fallback
+- **~~R1297:~~** (Retired T372 — see R3889) (revised) Two-step query: cosine scan T record embeddings (~270) to find top-K tags, then cosine scan EV records only for those tags to find top-K (tag, value, score) tuples
+- **~~R1315:~~** (Retired T373 — no replacement) Tag-level narrowing reduces EV scan from ~3857 to ~50-100 records
+- **~~R1316:~~** (Retired T374 — no replacement) (inferred) Tag embedding score can weight the final tag-value result
+- **~~R1298:~~** (Retired T375 — see R3891) Results have the same shape as FuzzyMatchTags output — drops into the existing Librarian pipeline
+- **~~R1299:~~** (Retired T376 — see R3889) The Librarian offers both trigram fuzzy (no model) and embedding similarity (with model)
+- **~~R1300:~~** (Retired T377 — see R3895) The `--fuzzy` CLI flag gains an `--embed` counterpart; the HTTP fuzzy endpoint accepts a `mode` parameter
+- **~~R1301:~~** (Retired T378 — no replacement) (inferred) When both are available, embedding is the default with trigram as fallback
 
 ### CLI
 - **~~R1302:~~** (Retired T142 — see R1791) `ark embed TEXT` embeds a text string and prints the vector as JSON
@@ -2293,6 +2311,9 @@ Bigrams removed from microfts2 (2026-03-22). Typo tolerance now via SearchFuzzy.
 
 ## Feature: Markdown Viewer/Editor Component
 **Source:** specs/viewer.md
+- **R3917:** The standalone pages (`content-markdown.html`, `content-plain.html`) give their `<ark-search>` elements `relatedTags` and `tagFiles` over `POST /search/related` and `POST /search/related/files`
+- **R3918:** The standalone pages give their `<ark-search>` elements `hunt`, which submits the clue to `POST /bloodhound/search` and waits on `GET /bloodhound/result`; a 503 maps to no Luhmann session, a 429 to a busy pool, and a result with `X-Bloodhound-Timeout` to a timeout
+- **R3919:** In `content-markdown.html` only the root is the scroll container: `overflow: auto` sits on `html` and not on `body`, since a body that claims its own scroll container captures wheel events with nothing to scroll
 
 ### Host Integration
 - **R1326:** The viewer is a standalone CM6 component with no dependency on Frictionless or host view framework
@@ -2371,18 +2392,32 @@ Bigrams removed from microfts2 (2026-03-22). Typo tolerance now via SearchFuzzy.
 - **R1376:** ark-search-block.ts stays in markdown-editor (CM6 ViewPlugin)
 - **R1377:** tag-widget.ts creates an `<ark-search>` element when a tag panel opens, instead of rendering the panel inline
 
-### Three-Phase Progressive Search
-- **R1384:** SearchAPI gains optional methods: embedMatch, expandSearch, curateRequest, curateResult
-- **R1385:** If embedMatch and expandSearch are absent, the element uses trigram-only search (phase 1)
+### Related Tags and the Bloodhound
+- **~~R1384:~~** (Retired T362 — see R3900) SearchAPI gains optional methods: embedMatch, expandSearch, curateRequest, curateResult
+- **~~R1385:~~** (Retired T363 — see R3902) If embedMatch and expandSearch are absent, the element uses trigram-only search (phase 1)
 - **R1386:** Phase 1 (trigram): fires search() immediately, results shown with normal styling
-- **R1387:** Phase 2 (embedding): fires embedMatch() in parallel with phase 1, then expandSearch() for file results, shown muted/bordered
-- **R1388:** Phase 3 (curation): fires curateRequest() after phase 2 completes, polls curateResult(), promotes chosen results to full color, strikes through rejected
-- **R1389:** Phases 1 and 2 fire in parallel; phase 3 fires after phase 2 completes
+- **~~R1387:~~** (Retired T364 — see R3903) Phase 2 (embedding): fires embedMatch() in parallel with phase 1, then expandSearch() for file results, shown muted/bordered
+- **~~R1388:~~** (Retired T365 — no replacement) Phase 3 (curation): fires curateRequest() after phase 2 completes, polls curateResult(), promotes chosen results to full color, strikes through rejected
+- **~~R1389:~~** (Retired T366 — see R3903) Phases 1 and 2 fire in parallel; phase 3 fires after phase 2 completes
 - **R1390:** Client-side merge: each phase is a separate response, the element merges progressively
 - **R1391:** Phase 2 results that duplicate phase 1 paths are deduplicated — phase 1 takes precedence
 - **R1392:** Each result group tracks its source phase for visual treatment
 - **R1393:** Phase 2 candidates shown with muted color and a border/icon indicating candidate status
-- **R1394:** Phase 3 promoted results change to full color; rejected results get strike-through but remain visible
+- **~~R1394:~~** (Retired T367 — no replacement) Phase 3 promoted results change to full color; rejected results get strike-through but remain visible
+- **R3900:** SearchAPI has three optional methods beyond literal search: `relatedTags(query, k?)` returning `TagMatch[]`, `tagFiles(tags)` returning `SearchResultGroup[]`, and `hunt(clue)` resolving to a bloodhound hunt's findings or a failure
+- **R3901:** A hunt's findings are each a path, a line range and the hunt's note on it; its failures are: no Luhmann session is running, the bloodhound pool is busy, or the hunt timed out
+- **R3902:** Without the optional methods the element is literal search alone
+- **R3903:** When `relatedTags` is supplied, each literal search (contains, fuzzy or regex mode) also asks it for the query's related tags, in parallel with the literal search
+- **R3904:** Related tags appear as a single row above the results, labeled `related:`, best first and at most eight, each showing `@tag: value` on hover; the row is absent when there are none, and a newer query replaces it
+- **R3905:** Clicking a related tag replaces the base query with a search for that tag and value, the same search a tag click opens
+- **R3906:** When `tagFiles` is supplied too, the files carrying the top related tags (at most five) join the results as candidates, among the literal results rather than in a separate section
+- **R3907:** When `hunt` is supplied, the base query's mode menu gains `bloodhound`
+- **R3908:** In `bloodhound` mode nothing fires as the user types; Enter submits the query as the hunt's clue
+- **R3909:** While a hunt runs, the results area says it is hunting, with the seconds elapsed
+- **R3910:** A hunt's findings replace the results, one group per file, each finding a chunk at its range captioned with the hunt's note
+- **R3911:** A hunt's failure replaces the results with a one-line message saying what happened, and for a missing Luhmann session that the bloodhound needs one
+- **R3912:** A new submission, a change of mode, or an edit of the query abandons the pending hunt's display; the hunt itself runs to completion on the server
+- **R3913:** Filter rows and the related-tags row do not apply in `bloodhound` mode
 
 ## Feature: Chunk-Level Filter Closures
 **Source:** specs/chunk-filters.md
@@ -2456,10 +2491,12 @@ Bigrams removed from microfts2 (2026-03-22). Typo tolerance now via SearchFuzzy.
 
 ## Feature: Query Expansion and OR Groups
 **Source:** specs/ark-search.md
+- **R3914:** Filter rows in tag or fuzzy mode show an expand button when `relatedTags` is available; clicking it calls `relatedTags` with the filter term and makes one exact-match row per entry, in an OR group
+- **R3915:** Contains mode has no expansion
 
 ### Expand Button
-- **R1433:** Filter rows with tag or fuzzy mode show an expand button when api.embedMatch is available
-- **R1434:** Clicking expand calls embedMatch with the filter term, producing TagMatch[] alternatives
+- **~~R1433:~~** (Retired T368 — see R3914) Filter rows with tag or fuzzy mode show an expand button when api.embedMatch is available
+- **~~R1434:~~** (Retired T369 — see R3914) Clicking expand calls embedMatch with the filter term, producing TagMatch[] alternatives
 - **R1435:** The original row is replaced by an OR group of exact-match rows, one per alternative
 - **R1436:** Regex and files mode rows do not show an expand button
 - **R1437:** Contains mode expansion is deferred (needs Librarian endpoint)
@@ -2487,11 +2524,12 @@ Bigrams removed from microfts2 (2026-03-22). Typo tolerance now via SearchFuzzy.
 - **R1451:** `x` button on a chip removes it from localStorage
 - **R1452:** Saved presets stored in localStorage under key `ark-search-filters` as JSON
 - **R1453:** Chips serialize FilterGroup arrays — restore recreates the group/row state
+- **R3916:** The play-button path (`set tag()` from a tag click) forces the name match mode to `exact`, the user exploring "that one tag"; concrete rows produced by `expandRow` (related-tags entries) also default to `exact`
 
 ### Tag Name Matching (Base Query + Filter Rows)
 - **R1454:** Tag mode has a name match toggle cycling between `contains` (`~`) and `exact` (`=`). The toggle renders between `@` and the name input on both the base query bar and tag filter rows.
 - **R1455:** `contains` (default for user-typed queries) builds the name regex as `(^|\s)@[\w.-]*NAME[\w.-]*:` so `project` matches `project`, `to-project`, `from-project`. `exact` builds `(^|\s)@NAME:`. The `(^|\s)` boundary heuristic avoids matching tags deep inside quoted strings — good enough for practical use, per the ark tag definition that tag names are preceded by start of line or whitespace.
-- **R1456:** The play-button path (`set tag()` from a tag click) forces the name match mode to `exact` — the user is exploring "that one tag". Concrete rows produced by `expandRow` (embedMatch results) also default to `exact`.
+- **~~R1456:~~** (Retired T370 — see R3916) The play-button path (`set tag()` from a tag click) forces the name match mode to `exact` — the user is exploring "that one tag". Concrete rows produced by `expandRow` (embedMatch results) also default to `exact`.
 - **R1457:** Tag value input is tokenized on whitespace; all tokens must appear on the tag value line (AND semantics, order-independent). `@ project: ark component` matches tag lines whose value contains both `ark` AND `component`. Built as lookaheads in the regex so word order doesn't matter.
 - **R1458:** Contains-name tag filter rows serialize as `regex` chunk filters (the server's tag chunk filter matches names literally). Exact-name rows continue to use the fast `tag` chunk filter path. Follow-up: enhance the Go tag filter to accept regex for the name so contains-name can use the tag index.
 
@@ -3722,7 +3760,8 @@ implementation, not a separate format break.
 - **R2104:** When the central CLI spec disagrees with the implementation, the spec is the verification target — it gets updated to match the code, not the other way around.
 - **R2105:** The central CLI spec contains: a Command Inventory table (one row per top-level command with synopsis, server requirement, and notes); a Global Flags section; a Conventions section (server detection, cold-start, exit codes, output formats, `tmp://` handling, `reorderArgs`, filter stack, path filters, aliases); and a per-command section with flag tables and behavior.
 - **R2106:** Each per-command section lists every flag the implementation accepts, including default value and one-line meaning. Flags omitted from the spec are drift to be reconciled.
-- **R2107:** (inferred) Internal/build-time commands (e.g. `bundle`, `chunk-chat-jsonl`, `search expand`) are included in the canonical inventory with their internal status noted.
+- **~~R2107:~~** (Retired T380 — see R3921) (inferred) Internal/build-time commands (e.g. `bundle`, `chunk-chat-jsonl`, `search expand`) are included in the canonical inventory with their internal status noted.
+- **R3921:** (inferred) Internal/build-time commands (e.g. `bundle`, `chunk-chat-jsonl`) are included in the canonical inventory with their internal status noted.
 
 ## Feature: @ext storage layer (extSource)
 **Source:** specs/at-ext-storage.md
@@ -4487,7 +4526,7 @@ implementation, not a separate format break.
 - **R2639:** If the input list is empty after normalization, the recall query is rejected with `chunkIDs/text/range empty`.
 - **R2640:** If a chunkID is passed but is unknown in the corpus, the query is rejected with `unknown chunk <id>`.
 - **R2641:** The `K` option (default 20) is clamped to `[1, 200]`.
-- **R2642:** `NewLibrarian` succeeds whether or not a Claude Code CLI is found (by the R3846 search); the constructor records availability and the `Available()` method reports whether claude-dependent operations (spectral expansion) are usable. Operations that don't require claude (recall, embed, substrate passes, tag embedding) work regardless of claude availability.
+- **~~R2642:~~** (Retired T379 — see R3899) `NewLibrarian` succeeds whether or not a Claude Code CLI is found (by the R3846 search); the constructor records availability and the `Available()` method reports whether claude-dependent operations (spectral expansion) are usable. Operations that don't require claude (recall, embed, substrate passes, tag embedding) work regardless of claude availability.
 - **R3849:** `ark embed text` and `ark embed bench` never check for the Claude Code CLI; they need only the embedding model (R2642). A machine with no `claude` anywhere runs them, and fails only for a missing model.
 - **R2643:** Trigram-EC scoring uses Jaccard similarity over trigram sets, `score = |Tq ∩ Tc| / |Tq ∪ Tc|`, where `Tq` is the trigram set of the input text and `Tc` is the trigram set of the candidate chunk content (extracted via microfts2's UTF-8-aware trigram engine). This replaces the prior per-input `score / maxScore` normalization. Vector and trigram substrate scores are then directly comparable on a single `[0, 1]` scale. Applies to both Tag Forge Phase 2A's trigram-EC substrate pass and Phase 2B's recall.
 - **R2644:** Before computing the full Jaccard score, the trigram-EC pass checks query-coverage `coverage = |Tq ∩ Tc| / |Tq|` and short-circuits to score `0` when `coverage < trigramCoverageFloor` (default `0.1`). The intersection used for the coverage check is reused for the Jaccard computation on survivors.
@@ -4496,6 +4535,7 @@ implementation, not a separate format break.
 - **R2647:** The recall substrate's chunk-similarity pipeline drops candidate chunks with no V records (tagless chunks) during scoring, since they cannot contribute tag information to downstream tag-shaped recall. The `RecallOpts.KeepTagless` field defaults to false (drop tagless); setting it to true retains tagless chunks. The CLI exposes this as `ark connections recall -all`; the Lua bridge exposes `keepTagless`. The filter happens during admission to the scoring map so the substrate's top-K contract is honored against tagged candidates only (no padding fog). The tag lookup performed for the filter is cached on the per-chunk accumulator and reused during result enrichment.
 - **R3591:** Recall never admits a chunk whose file matches `system_exclude`, on any leg (meaning, text trigram, tag axis, conversation funnel). The fence is applied where a hunt scope is (R3186, R3570): inside each leg's candidate retrieval before its cap, so a fenced chunk neither surfaces nor takes a leg's or a cell's slot.
 - **R3592:** Recall does not apply `search_exclude`; the conversation logs are memory recall exists to reach.
+- **R3899:** The Librarian never looks for a Claude Code CLI: recall, embedding, substrate passes and tag embedding need only the embedding model
 
 ## Feature: Discussed Tags (Recall dedup)
 **Source:** specs/discussed-tags.md
@@ -5039,6 +5079,7 @@ reason.
 - **R3191:** `ark bloodhound search` takes the repeatable `--filter-files GLOB` / `--exclude-files GLOB` flags, carrying exactly the scope semantics of the in-session watermark's attributes (R3185, R3192) with the client's cwd as the anchoring project (R3193). The scope rides the request doc alongside the clue, reaches the same admission-time filter in the `Recall` seed (R3186), renders into the same ready-made secretary filter string (R3189), and reports a zero-match positive glob in the seed block (R3188). An external client scopes a hunt the same way an in-session assistant does — one mechanism, two front doors.
 - **R3736:** At the return hop `@ark-bloodhound-cli-return`, the watcher branches on the recorded curate intent (R3038): for a **raw** request it writes the result from the request doc's `## Raw findings` and **skips the Luhmann `next` push**, a CLI-origin request to `tmp://BLOODHOUND-CLI-RESULT/<id>` tagged `@ark-bloodhound-cli-result: <id>` with its request doc dropped, and a watermark-origin request to the emitting session's finding doc (R3281) with its request doc **kept** for that caller and recorded against the finding, or dropped when no subscriber receives the finding; for a **curated** request it pushes the request-doc path onto Luhmann's `next` queue exactly as R3025. The secretary is freed into cooldown (R3024) identically either way.
 - **R3737:** The pool secretary's close of a **watermark** hunt (request id prefixed `wm-`) keeps the request doc's Recall seed and crank handle, writing the raw findings after them under `## Raw findings`, so the doc kept for the caller (R3736) still holds the seed. A CLI hunt's close still cuts them at `## Recall seed` so Luhmann curates a clean query and findings.
+- **R3920:** (inferred) A browser hunt's clue is the query alone, with no scope, depth, want or file globs, so it runs with the defaults; the server treats it as any other hunt
 
 
 ## Feature: yzma embedding engine

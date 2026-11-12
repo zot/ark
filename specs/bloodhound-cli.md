@@ -76,6 +76,16 @@ The whole client protocol in one blocking command:
    notification can be missed. The server accumulates the doc's fields and writes
    them in one atomic go, so the watcher sees a complete request.
 
+### The browser is a client too
+
+The search component's `bloodhound` mode ([ark-search.md](ark-search.md))
+submits hunts over the same two endpoints the CLI uses, `POST
+/bloodhound/search` with the clue as the payload and then `GET
+/bloodhound/result`, and gets the same curated findings. Its clue is the
+query alone, with no scope, depth, want or file globs, so the hunt runs
+with the defaults. The server needs nothing new for it: the gates (no
+Luhmann, a busy pool) answer the browser exactly as they answer the CLI.
+
 ### Clue input — one-liner or file/heredoc (markdown)
 
 The **clue** is the searchable content; `scope`/`depth`/`want` are metadata that

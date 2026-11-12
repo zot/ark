@@ -72,8 +72,6 @@ func setupConnections(t *testing.T) (*Librarian, *DB, *PubSub) {
 
 	l := &Librarian{
 		db:                     db,
-		available:              true,
-		results:                map[string]*ExpandResult{},
 		connectionsResults:     map[string]*ConnectionsRecord{},
 		connectionsAvailWindow: 60 * time.Second,
 		// Mark a recent --wait so ConnectionsAvailable() returns true

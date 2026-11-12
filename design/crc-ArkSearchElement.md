@@ -1,5 +1,5 @@
 # ArkSearchElement
-**Requirements:** R1356-1364, R1366, R1367, R1372, R1377, R1386-1394, R1406-1422, R1433-1459, R1464-1466, R1472-1475, R1682-1690, R1746, R1748, R1750-1754, R1937, R2442-2455, R2472, R3622, R3655
+**Requirements:** R1356-1364, R1366, R1367, R1372, R1377, R1386, R1390-1393, R1406-1422, R1435-1455, R1457-1459, R3903-R3916, R1464-1466, R1472-1475, R1682-1690, R1746, R1748, R1750-1754, R1937, R2442-2455, R2472, R3622, R3655
 
 Custom element (`<ark-search>`) that renders a tag search panel
 with query bar, results area, and resize handle. Pure DOM — no
@@ -8,10 +8,12 @@ CM6 dependency.
 ## Knows
 - the SearchAPI implementation (set by host)
 - initial tag name and value (set by host)
-- current search mode (tag, contains, fuzzy, regex) and its base-query state
+- current search mode (tag, contains, fuzzy, regex, and bloodhound when the host supplies `hunt`) and its base-query state
 - base tag state: name, value, value match mode, name match mode (contains/exact)
 - per-row filter state, including per-row tag name match mode
-- search results per phase (phase 1, 2, 3)
+- search results by source: literal (phase 1), candidates (phase 2), or a hunt's findings
+- the related tags of the current query, for the related row
+- the pending hunt: its generation and start time, for the elapsed counter and for abandoning (R3909, R3912)
 - which phases are available (checks for optional SearchAPI methods)
 - tag boundary heuristic `(^|\s)@NAME:` and tag name char class `[\w.-]`
 - per-path result cache (`resultEls`): group element, chunk signature, highlight signature, current phase
@@ -32,15 +34,18 @@ CM6 dependency.
 - filter rows of mode `tag` and `file-tag` serialize to `chunk_filters` entries carrying the same sigil query — one mode covers exact/contains/regex on each side (R2442, R2452, R2453)
 - computes a list of highlight regexes (one for the tag name prefix, one per value token) and appends them to iframe preview URLs as repeated `highlight=` query params
 - play-button path (`set tag()`) forces name match to exact — exploring "that one tag"
-- fires three-phase progressive search: trigram (instant), embedding (~150ms), curation (async)
-- phases 1 and 2 fire in parallel; phase 3 fires after phase 2 completes
-- merges results client-side, deduplicating phase 2 paths that overlap phase 1
+- for a literal search (contains, fuzzy, regex), fires `search` and, when supplied, `relatedTags` in parallel (R3903)
+- renders the related row above the results: `related:` then at most eight entries best first, each titled `@tag: value`; absent when empty, replaced by a newer query (R3904)
+- a related entry's click sets tag mode with that tag and value and runs it, the path a tag click takes (R3905)
+- with `tagFiles` too, asks it for the top five related entries and merges the groups as candidates (R3906)
+- merges results client-side, deduplicating candidate paths that overlap literal results (R1390, R1391)
+- in bloodhound mode (offered when `hunt` exists, R3907): typing fires nothing, Enter calls `hunt(query)` (R3908); the results area shows "Hunting… Ns", ticking each second (R3909); findings replace the results as one group per path, each finding a chunk iframe at its range under a caption holding its note (R3910); a failure becomes a one-line message, naming the need for Luhmann on `no-luhmann` (R3911); a newer submission, a mode change or a query edit bumps the generation so the pending result is dropped on arrival (R3912); filter rows and the related row are hidden (R3913)
 - diffs results by path on every render (R1464): reuses cached group elements and iframes when chunks match; updates phase class in place when only the phase changes; reorders siblings with `insertBefore` so iframes stay attached and never reload
 - pushes highlight updates live via postMessage (R1466): when only the highlight signature changes for a cached entry, calls `updateGroupHighlights` which posts `ark-set-highlights` to each loaded iframe and rewrites `dataset.src` on still-lazy iframes
 - builds new iframes at `opacity: 0` and fades them in on the `ark-content-ready` postMessage from `/content/` (R1465) — never exposes a gray loading state
 - renders phase 1 results with normal styling
-- renders phase 2 results with muted color and candidate border/icon
-- promotes phase 3 curated results to full color, strikes through rejected
+- renders candidate results with muted color and a candidate border (R1393)
+- the filter-row expand button calls `relatedTags` and makes an OR group of exact rows; shown only when `relatedTags` exists; contains mode has none (R3914, R3915, R3916)
 - dispatches 'close' event when close button clicked
 - getDocument(src): returns cached `PDFDocumentProxy` on hit, otherwise calls `pdfjs.getDocument(src)` and caches the promise (R1683)
 - getPageImage(src, page, scaleBand): returns cached `{url, w, h}` on hit, otherwise renders the page to an offscreen canvas at the band's scale, samples the page bg color, collects segment-based tag descriptors from every `<pdf-chunk>` on the page, runs the recolor pass (R1751–R1754) so the canvas ink for tag text shifts to theme colors, converts with `canvas.toBlob()` + `URL.createObjectURL()`, pushes the URL to `blobUrls`, and caches the result. `scaleBand` buckets the render scale to ±10% so small resizes stay within a band (R1684, R1685, R1746)

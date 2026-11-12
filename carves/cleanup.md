@@ -15,11 +15,10 @@ that belong to no other carve, so they are not lost before someone takes them up
 
 ## Status
 
-- [ ] **Item 1 — retire the dead sidecars' LLM steps.** **OPEN (#26.)** A
-      migration, not a teardown (Bill, 2026-11-08): spectral's role becomes a
-      Go-only related-tags lookup plus bloodhound hunts. Find Connections
-      turbo moved to [forge-turbo](forge-turbo.md) (Bill, 2026-11-12), so
-      this no longer waits on a generic pool. Item 2 folded in 2026-11-08.
+- [x] ~~**Item 1 — retire the dead sidecars' LLM steps.**~~ **LANDED (2026-11-12 — `#26`.)**
+      `/mini-spec`. Spectral is gone; `<ark-search>` gained a related-tags
+      row over per-term nomic vectors and a `bloodhound` mode. Find
+      Connections turbo moved to [forge-turbo](forge-turbo.md). See Item 1.
 - [x] ~~**Item 2 — the `ark-connections` sidecar.**~~ **FOLDED into Item 1 (Bill,
       2026-11-08.)** See Item 2.
 - [ ] **Item 3 — trajectory validation debt.** **OPEN (not queued.)**
@@ -128,6 +127,16 @@ DECIDED (Bill, 2026-11-12): **turbo is deferred to its own carve,
 so whether turbo becomes a forge-side hunt, its own class, or nothing is a call
 to make after using it. This item now retires spectral's LLM steps only, and the
 generic pool above is turbo's concern, not this item's.
+
+**Landed 2026-11-12 (#26), and not as planned above.** The Go-only lookup is
+not `FuzzyMatchTags` plus `Recall`: given only the user's words, the vocabulary
+match found nothing for "religion" (the 11-08 run had fed it Haiku-style
+synonyms by hand). Per-term nomic vectors did find the synonyms, so the lookup
+is those (the `EW` record), shown as a row in `<ark-search>` and by `ark tag
+related`; the deep ask is the component's `bloodhound` mode. The decisions now
+live in `specs/tag-embeddings.md` ("Related Tags"), `specs/ark-search.md`
+("Related Tags and the Bloodhound") and gap O140; follow-ons are gaps O270 to
+O273.
 
 <a id="2"></a>
 ## Item 2
