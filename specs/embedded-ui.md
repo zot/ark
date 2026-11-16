@@ -90,6 +90,50 @@ If the ui-engine fails to start (port conflict, missing assets),
 the ark API server continues running. The UI is optional — ark
 works without it. Log the error and carry on.
 
+## The UI port
+
+The UI's HTTP port is set in `ark.toml` by the `[ui]` table:
+
+```toml
+[ui]
+port = 4214            # 0 means a random port at every start
+port_fallback = true   # if the port is taken, take a random one
+```
+
+**`port` defaults to 4214.** A fixed port gives the UI a stable address.
+The browser keys local storage, cookies and site permissions by origin,
+and the port is part of the origin, so a random port makes every restart
+a new site and turns every bookmark into a dead link. 4214 is "4Я|<"
+(A as 4, a mirrored R as 2, K as `|<`), and it sits below both
+ephemeral port ranges (Linux 32768 to 60999, Windows 49152 and up), so
+the OS will not hand it to some other program's outgoing connection.
+
+**`port_fallback` defaults to true.** Before the UI starts, ark checks
+that the port is free by binding it and letting it go. If the port is
+taken and `port_fallback` is true, the UI starts on a random port
+instead, the log says so, and `ark status` and `ark ui status` show the
+port that was taken beside the one in use. A desktop user is better
+served by a running ark on another port than by one with no UI. If
+`port_fallback` is false, the UI does not start: the log names the taken
+port, the ark API server keeps running as it does for any other UI
+failure, and both status commands say the UI is not running and why.
+
+The check and the ui-engine's own bind are separate steps, so another
+program could take the port in between. That case is an ordinary UI
+start failure, logged, with no fallback.
+
+`ark ui reload` keeps the port the UI already has and follows the same
+rule when that port is taken. A reload after a fallback therefore stays
+on the fallback port; restarting the server is what brings the UI back
+to the configured one. The `[ui]` keys are read when the UI starts, so a
+change to them takes effect at the next server start.
+
+On Windows an immediate re-bind of the same port succeeds after a clean
+`ark stop`, with browser connections held open, and across `ark ui
+reload` (measured 2026-11-16 on Windows 11 build 26200). So the fallback
+guards against a port some other program holds, not against ark's own
+restart.
+
 ## ark ui command
 
 `ark ui` with no subcommand opens the browser to the UI. It reads

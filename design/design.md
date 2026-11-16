@@ -240,7 +240,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] crc-Patterns.md → `patterns.go`
 - [ ] crc-ExtMap.md → `extmap.go`
 - [x] crc-Searcher.md → `search.go`, `shellterms.go`
-- [x] crc-Server.md → `server.go`, `watcher.go`, `recall.go`, `embed_debounce.go`, `contentlinks.go`
+- [x] crc-Server.md → `server.go`, `watcher.go`, `recall.go`, `embed_debounce.go`, `contentlinks.go`, `ui_port.go`
 - [x] crc-ChatVoice.md → `chatvoice.go`, `install/html/ark-content.css`, `theme-patches/base-patch.css`
 - [x] crc-HTTPOperation.md → `httpop.go`
 - [x] crc-CLI.md → `cmd/ark/main.go`, `cmd/ark/configcheck.go`, `cmd/ark/bundlecheck.go`, `dm.go`, `verbose.go`, `cmd/ark/chats.go`, `chats.go`, `cmd/ark/flat_cli.go`, `connections_doc.go`, `cmd/ark/stop_fallback_unix.go`, `cmd/ark/stop_fallback_windows.go`, `cmd/ark/detach_windows.go`, `cmd/ark/detach_other.go`, `cmd/ark/message_cli.go`, `.claude/skills/ark/hermes-messaging.md`, `.claude/agents/ark-messenger.md`, `cmd/ark/check_index_cli.go`, `cmd/ark/emptied_dialog.go`, `cmd/ark/emptied_dialog_windows.go`, `cmd/ark/emptied_dialog_linux.go`, `cmd/ark/emptied_dialog_other.go`
@@ -449,6 +449,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] test-Recurrence.md → `scheduler_test.go`
 - [x] test-ScheduleErrors.md → `schedule_errors_test.go`, `errorfiles_test.go`, `cmd/ark/status_errors_test.go`, `reschedule_test.go`
 - [x] test-Config.md → `config_test.go`
+- [x] test-UIPort.md → `ui_port_test.go`, `cmd/ark/ui_status_line_test.go`
 - [x] test-ClaudeLocator.md → `claude_locate_test.go`, `config_test.go`
 - [x] test-TaglessChunker.md → `tagless_test.go`
 - [x] test-ConfigSave.md → `configfile_test.go`
@@ -1474,3 +1475,5 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] O277: ink-mde editors render light-on-light in ark's dark themes: `createInkArkEditor` (`markdown-editor/src/ink-spike.ts`) passes `appearance: "auto"`, so ink follows `prefers-color-scheme`, which inside the chunk iframes reports light (the iframe inherits the embedding page's color scheme, and none is declared) even when the browser prefers dark. Ink then uses its light palette (`--ink-internal-block-background-color: #f5f5f5` on blockquotes and code blocks) while the text inherits ark's light theme color (`rgb(224,224,232)`), readable only when selected. Measured live 2026-11-12. Proposed: derive appearance from the host element's computed text color (light text → "dark"), covering the content pages and the Curation pin editor in every theme. No requirement covers appearance yet.
 - T381: R3907 retired by R3929 (2026-11-12 graphic-user 9.1: bloodhound listed only while hunting is available, first)
 - T382: R1425 retired by R3935 (2026-11-12 graphic-user 23: an unresolved range is an error, not a silent whole-file fallback (Bill))
+- T383: R419 retired by R3952 (2026-11-16 #253: the reload fallback is now the [ui] port_fallback rule)
+- [x] O278: UI port wiring has no test (R3950-R3953): startUIEngine honoring a refusal, ReloadUIEngine's refusal error, and GET /status carrying uiPortTaken run only against a live flib runtime, so only the pure pieces (chooseUIPort, UIConfig, uiStatusLine) are tested. Live check 2026-11-16 (Linux, a short-HOME `ark serve` from a bundled build): with 4214 free the UI bound it and `ark ui reload` kept it; with 4214 held and defaults, the log named the taken port, the UI ran on a random port, `ark status` and `ark ui status` both printed `ui: running (port N; port 4214 was taken)`, and a reload kept port N; with `port_fallback = false` the log named the port, no UI listener was open, the server answered, and both printed the refusal line. Not reached: ReloadUIEngine's refusal, which needs another program to take the port between the reload's shutdown and its re-bind.

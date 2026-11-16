@@ -133,6 +133,13 @@ ambient watcher.
 | `class.<NAME>.cooldown_seconds`  | int      | `600`         | How long a returned-to-idle pool secretary stays warm before it is eligible for a stop-one directive (damps spawn/stop churn; warm enough that follow-up work in an interactive burst reuses it).      | `secretary-pools.md` |
 | `class.<NAME>.request_ttl_seconds` | int    | `900`         | Reap TTL for a stranded CLI-bloodhound request — the watcher drops a request older than this (a client that hit `--timeout` and exited). Generously longer than a typical `--timeout` so a live client is never reaped. | `bloodhound-cli.md` |
 
+## `[ui]` — the UI's HTTP server
+
+| Key             | Type | Default | Meaning                                                                                                                       | Owner            |
+|-----------------|------|---------|-------------------------------------------------------------------------------------------------------------------------------|------------------|
+| `port`          | int  | `4214`  | The UI's HTTP port. `0` means a random port at every start. Read when the UI starts.                                           | `embedded-ui.md` |
+| `port_fallback` | bool | `true`  | When `port` is taken: true starts the UI on a random port (logged, shown by `ark status`); false leaves the UI down while the server runs. `ark ui reload` follows the same rule. | `embedded-ui.md` |
+
 ## `[schedule]` — scheduling feature
 
 | Key                           | Type     | Default  | Meaning                                                                                       | Owner                   |

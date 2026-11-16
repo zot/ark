@@ -1606,7 +1606,7 @@ ark status [options]
 
 Default output: file/chunk/source counts, database file size,
 the served process's scan backlog and memory (only when a server answers;
-see status-enhanced.md and memory-release.md), server/UI status, plus a `warnings:` section listing E records (each
+see status-enhanced.md and memory-release.md), server/UI status (the `ui:` line names a taken `[ui] port` when the UI fell back or stayed down; embedded-ui.md, "The UI port"), plus a `warnings:` section listing E records (each
 `name: payload`), then the error entries in `~/.ark/errors/`: a count and one
 line per entry with its `@ark-error:` value, read from the directory, not the
 index (error-files.md). Prefers server proxy.
@@ -1786,10 +1786,10 @@ up and otherwise computes from disk.
 | `linkapp add APP` / `remove APP` | Activate or deactivate an app: make or remove the one directory link `~/.ark/lua/<app>` (a junction on Windows) |
 | `patterns` | List `~/.ark/patterns/*.md` with frontmatter description |
 | `progress APP PCT STAGE` | `mcp:appProgress` + agent-thinking line |
-| `reload` | `POST /ui/reload` — fresh Lua VM |
+| `reload` | `POST /ui/reload` — fresh Lua VM on the same port; a taken port follows `[ui] port_fallback` ([embedded-ui.md](embedded-ui.md), "The UI port") |
 | `run 'LUA'` | `POST /api/ui_run` — execute Lua code |
 | `state` | `GET /state` — current session state |
-| `status` | `GET /status` — UI port, indexing flag |
+| `status` | `GET /status` — UI port (naming a taken `[ui] port` after a fallback or refusal), indexing flag |
 | `theme list` / `theme classes [THEME]` / `theme audit APP [THEME]` | `POST /api/ui_theme` |
 | `update [-t]` | `POST /api/ui_update`; `-t` switches to a version-check (`GET /api/ui_status`) |
 | `variables` | `GET /variables` |

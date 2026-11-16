@@ -8,18 +8,15 @@ Language: Go (server), Lua (UI). Environment: Linux (primary), macOS.
 ## ark ui reload — port persistence
 
 `ark ui reload` restarts the ui-engine without changing the HTTP
-port. Currently a reload picks a new random port, which breaks
-the browser connection and forces the user to re-open.
+port, so the browser page reconnects on its own through ui-engine's
+WebSocket reconnect logic.
 
-Reload should:
-- Stop the current ui-engine instance
-- Start a new one on the same port
-- The browser page should reconnect automatically via the existing
-  WebSocket reconnect logic in ui-engine
-
-This may require changes in Frictionless (`flib`) or ui-engine to
-accept a preferred port on restart. If the port is busy (shouldn't
-be — we just stopped), fall back to a new port and log a warning.
+Reload:
+- Stops the current ui-engine instance
+- Starts a new one on the same port, passed to `flib` as its
+  preferred port
+- If that port is taken, follows the `[ui] port_fallback` rule in
+  [embedded-ui.md](embedded-ui.md), "The UI port"
 
 Second browser tab: if a second WebSocket connection arrives while
 one is already active, the UI should show a message: "there is
@@ -96,6 +93,20 @@ When no UI is running:
 ```
 ui: not available
 ```
+
+The port lines follow the `[ui]` rule in [embedded-ui.md](embedded-ui.md),
+"The UI port". On a fallback port, the taken port is named:
+```
+ui: running (port 38211; port 4214 was taken)
+```
+
+When the UI did not start because its port was taken and
+`port_fallback` is false, that is said instead of `ui: not available`:
+```
+ui: not running (port 4214 was taken and [ui] port_fallback is false)
+```
+
+`ark status` prints the same `ui:` line.
 
 ## Tilde expansion in paths
 

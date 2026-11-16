@@ -4862,9 +4862,10 @@ type StatusInfo struct {
 	MapTotal   int64          `json:"mapTotal"`
 	TmpFiles   int            `json:"tmpFiles,omitempty"` // R676: tmp:// document count
 	// UI fields — populated by server when ui-engine is running
-	UIRunning  bool `json:"uiRunning"`
-	UIPort     int  `json:"uiPort,omitempty"`
-	UIIndexing bool `json:"uiIndexing"`
+	UIRunning   bool `json:"uiRunning"`
+	UIPort      int  `json:"uiPort,omitempty"`
+	UIPortTaken int  `json:"uiPortTaken,omitempty"` // R3953: the [ui] port that was taken (fallback or refusal)
+	UIIndexing  bool `json:"uiIndexing"`
 	// ReconcileAt is the wall-clock time the last reconcile computed the
 	// Stale/Missing/Unresolved counts above (R3435). Zero means no reconcile has
 	// completed in this process, which `ark status` renders as `-`. Status never

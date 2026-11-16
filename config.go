@@ -82,6 +82,7 @@ type Config struct {
 	Schedule    ScheduleConfig `toml:"schedule"` // R853, R854
 	Recall      RecallConfig   `toml:"recall"`   // R2659
 	Luhmann     LuhmannConfig  `toml:"luhmann"`  // R3743
+	UI          UIConfig       `toml:"ui"`       // R3947, R3948
 	Errors      []string       `toml:"-"`
 	dbPath      string         `toml:"-"`
 	// derivedStrategies holds strategy entries a chunker registered through
@@ -94,6 +95,40 @@ type Config struct {
 	// index_stale error, on every boot). Matching treats the two as one map.
 	// CRC: crc-Config.md | R3218
 	derivedStrategies map[string]string
+}
+
+// Defaults for the [ui] table (R3947, R3948). 4214 is "4Я|<" and sits below
+// both OS ephemeral ranges, so no outgoing connection is handed it.
+const (
+	defaultUIPort         = 4214
+	defaultUIPortFallback = true
+)
+
+// UIConfig collects the [ui] table of ark.toml: the UI's HTTP port and what
+// happens when it is taken. Both are pointers because `port = 0` (a random
+// port) and `port_fallback = false` are real settings, distinct from absent.
+// CRC: crc-Config.md | R3947, R3948
+type UIConfig struct {
+	Port         *int  `toml:"port,omitempty"`
+	PortFallback *bool `toml:"port_fallback,omitempty"`
+}
+
+// EffectivePort returns [ui] port with its default applied.
+// CRC: crc-Config.md | R3947
+func (uc UIConfig) EffectivePort() int {
+	if uc.Port == nil {
+		return defaultUIPort
+	}
+	return *uc.Port
+}
+
+// EffectivePortFallback returns [ui] port_fallback with its default applied.
+// CRC: crc-Config.md | R3948
+func (uc UIConfig) EffectivePortFallback() bool {
+	if uc.PortFallback == nil {
+		return defaultUIPortFallback
+	}
+	return *uc.PortFallback
 }
 
 // Defaults for the managed-pty child command (R3329). The model is named

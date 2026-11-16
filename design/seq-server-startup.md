@@ -1,4 +1,5 @@
 # Sequence: Server Startup
+**Requirements:** R3947, R3949-3952
 
 Covers `ark serve` startup including highlander check and
 reconciliation sequence.
@@ -42,11 +43,14 @@ CLI ──> Server.Serve(dbPath, opts)
          │           └── see seq-reconcile.md
          │
          ├──> Server.StartUIEngine(dbPath)
-         │     ├── cfg := cli.DefaultConfig()
-         │     ├── cfg.Server.Dir = dbPath
-         │     ├── cfg.Server.Port = 0 (auto-select)
-         │     ├── uiSrv := cli.NewServer(cfg)
-         │     ├── go uiSrv.Start()
+         │     ├── ui := [ui] table, read on the DB actor
+         │     ├── choice := chooseUIPort(ui.EffectivePort(), ui.EffectivePortFallback())
+         │     │     ├── port 0 → 0, no check
+         │     │     ├── listen 127.0.0.1:port, close → free: port
+         │     │     └── taken → fallback ? 0 (taken=port, logged) : refused
+         │     ├── if refused → uiPortTaken = port, log, continue without UI
+         │     ├── rt := flib.New(Config{Dir, Host, Port: choice.port})
+         │     ├── go rt.Start()
          │     ├── if error → log warning, continue without UI
          │     └── ui-engine writes ui-port, mcp-port to dbPath
          │
@@ -66,13 +70,15 @@ Server ──> ReloadUIEngine()
             ├──> uiRuntime.Shutdown(ctx)
             │     └── ui-engine cleans up sessions, closes port
             │
-            ├──> uiRuntime = flib.New(Config{Dir, Host, Port: savedPort})
+            ├──> choice := chooseUIPort(savedPort, [ui] port_fallback)
+            │     ├── taken + fallback → port 0, uiPortTaken = savedPort, logged
+            │     └── taken + no fallback → uiPortTaken = savedPort, return error, UI down
+            │
+            ├──> uiRuntime = flib.New(Config{Dir, Host, Port: choice.port})
             │     └── Port field tells ui-engine to bind same port
             │
             ├──> uiRuntime.Configure()
             ├──> uiRuntime.Start()
-            │     ├── if savedPort busy → fall back to auto (port 0)
-            │     └── log warning if port changed
             │
             ├──> RegisterLuaFunctions()
             │     └── re-register mcp:indexing() on new Lua session
@@ -82,8 +88,10 @@ Server ──> ReloadUIEngine()
             └──> browser reconnects via WebSocket auto-reconnect
 ```
 
-Note: Requires `flib.Config.Port` field (upstream change in
-Frictionless). Without it, reload always picks a new port.
+The port check and ui-engine's bind are separate steps; a port taken
+between them is an ordinary start failure, with no fallback (R3949).
+ui-engine opens its backend socket before the TCP bind, so ark checks
+the port first rather than retrying a failed Start.
 
 ## Shutdown
 

@@ -171,7 +171,9 @@ Haiku agent that handles the search.
    orchestrator, project sessions, subagents, direct use. The embedded
    Frictionless UI endpoints are also mounted here via `RegisterAPI`.
 2. **HTTP port** -- the browser UI for searching your stuff
-   interactively.
+   interactively. It is `http://127.0.0.1:4214` unless `ark.toml`'s
+   `[ui] port` says otherwise; if that port is taken, ark picks a free
+   one and `ark status` shows it.
 
 ### Why CLI, Not MCP
 

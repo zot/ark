@@ -62,8 +62,8 @@ Opened by Bill, 2026-11-03.
       In ui-engine. See Item 24.
 - [ ] **Item 25 — console windows flicker when a console-less ark starts subprocesses.**
       **OPEN (not queued.)** Seen once, not reproduced. See Item 25.
-- [ ] **Item 26 — a standard UI port, set in ark.toml.** **OPEN (#252.)**
-      `/mini-spec`. Proposed, not decided. See Item 26.
+- [x] ~~**Item 26 — a standard UI port, set in ark.toml.**~~ **LANDED (2026-11-16 — `#253`.)**
+      `/mini-spec`. DECIDED 2026-11-16 (`[ui] port = 4214`, `port_fallback = true`). See Item 26.
 - [x] ~~**Item 27 — the search view catches up with `<ark-search>`.**~~ **LANDED (2026-11-12 — `#233`.)**
       `/ui-fast`. Gap O273. See Item 27.
 - [x] ~~**Item 28 — ink-mde editors are light-on-light in dark themes.**~~ **LANDED (2026-11-12 — `#236`.)**
@@ -587,6 +587,46 @@ Items 10 to 14 came out of Item 2's first run; Bill's calls on each,
   port after a clean `ark stop` succeeds before choosing the default. Open:
   key names and table, both defaults (Bill's call), and how this meets
   Item 6. The keys go in `specs/config.md`.
+
+  **Measured 2026-11-16 (#252): an immediate re-bind succeeds on Windows.** On
+  `windows-gpu` (Windows 11, build 26200), a probe build of ark fixed the UI
+  port at 47252 and ran from a scheduled task in a fresh home. Four trials, all
+  bound the same port at once:
+  - **A.** `ark stop` with no clients, then `ark serve` about one second
+    after the old process exited.
+  - **B.** The same with three keep-alive client connections held open. After
+    the exit, netstat still listed the server's three sockets in `FIN_WAIT_2`,
+    credited to the dead pid, with the clients in `CLOSE_WAIT`. That is the
+    "lingering sockets" picture, and the new listener bound beside them.
+  - **C.** `ark ui reload` with three clients held: "reloaded (port 47252)".
+  - **D.** A restart after clients had hung up on connections the server
+    closed. No `TIME_WAIT` ever appeared (Windows retired those loopback
+    connections without it, even with a graceful client close), so a re-bind
+    against `TIME_WAIT` is the one state not seen.
+
+  Not measured: a child process that inherits the listening socket and outlives
+  ark, which would hold the port in `LISTENING` under another pid. Go creates
+  sockets non-inheritable on Windows, so this is unlikely from ark's own code,
+  and the Luhmann pty child was not running. What did kubo in remains unknown;
+  it was not the orphaned connections. So the fallback setting has no measured
+  failure to guard against on a clean stop. It still guards against a port
+  some other program holds, which is the case a fixed default invites.
+
+  DECIDED (Bill, 2026-11-16), all four open questions:
+  - **The keys:** a new `[ui]` table with `port` (int) and `port_fallback`
+    (bool). Item 6's setting, if it ever exists, joins the same table.
+  - **`port` defaults to 4214** ("4Я|<": A as 4, a mirrored R as 2, K as
+    `|<`). 0 still means a random port. A fixed default because the browser
+    keys local storage, cookies and site permissions by origin, port included,
+    so a random port makes every restart a new site, and a bookmark goes dead.
+    4214 sits below both ephemeral ranges (Linux 32768 to 60999, Windows 49152
+    and up); the classic `4|2|<` spelling, 41214, sits inside Linux's.
+  - **`port_fallback` defaults to true:** if the port is taken, take a random
+    one, log it, and show it in `ark status`. A desktop user is better served by
+    a running ark on another port than by one that refuses to start. `ark ui
+    reload` follows the same rule instead of failing.
+  - **Item 6 stays separate:** nothing here depends on it. No `ark serve
+    --ui-port` flag until something needs one.
 - **Item 27.** Opened 2026-11-12 from #26 (`b622c57`), gap O273. `<ark-search>`
   now shows a related-tags row with candidate results beneath it, and offers a
   `bloodhound` mode that runs a hunt when the user presses Enter, but only when

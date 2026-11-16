@@ -61,6 +61,7 @@ type Server struct {
 	indexingMu         sync.Mutex
 	indexingSources    []string // source dirs currently being indexed
 	uiPort             int      // HTTP port the ui-engine is listening on (0 if not started)
+	uiPortTaken        int      // R3953: port the UI wanted and could not have (fallback or refusal), else 0
 	sessionsMu         sync.Mutex
 	sessions           map[string]*Session // R641: named sessions, autocreated on demand
 	pubsub             *PubSub             // R799: subscription registry
@@ -910,12 +911,20 @@ func (srv *Server) startUIEngine(dbPath string) {
 	stagingDir := filepath.Join(dbPath, "staging")
 	// CRC: crc-Server.md | R3522
 	RepairActivationLinks(dbPath, log.Printf)
+	// CRC: crc-Server.md | Seq: seq-server-startup.md | R3947, R3950, R3951
+	ui := srv.uiPortConfig()
+	choice := chooseUIPort(ui.EffectivePort(), ui.EffectivePortFallback())
+	srv.uiPortTaken = choice.taken
+	if choice.refused {
+		return
+	}
 	rt, err := flib.New(flib.Config{
 		Dir:     dbPath,
-		Host:    "127.0.0.1",
+		Host:    uiHost,
 		Project: stagingDir,
 		// CRC: crc-Server.md | R3515
 		BuiltinApps: BundledAppNames(),
+		Port:        choice.port,
 	})
 	if err != nil {
 		log.Printf("ui: failed to create runtime: %v", err)
@@ -962,8 +971,9 @@ func parseURLPort(url string) int {
 }
 
 // ReloadUIEngine stops the current ui-engine and starts a fresh one
-// on the same port. Re-registers Lua functions and re-displays the ark app.
-// CRC: crc-Server.md | Seq: seq-server-startup.md
+// on the same port, or as [ui] port_fallback says when it is taken.
+// Re-registers Lua functions and re-displays the ark app.
+// CRC: crc-Server.md | Seq: seq-server-startup.md | R417, R3952
 func (srv *Server) ReloadUIEngine() error {
 	if srv.uiRuntime == nil {
 		return fmt.Errorf("ui engine not running")
@@ -977,15 +987,23 @@ func (srv *Server) ReloadUIEngine() error {
 	cancel()
 	srv.uiRuntime = nil
 
-	// Create new runtime with saved port
+	// Ask for the saved port under the same rule as a start (R3952).
+	choice := chooseUIPort(savedPort, srv.uiPortConfig().EffectivePortFallback())
+	if choice.taken != 0 {
+		srv.uiPortTaken = choice.taken
+	}
+	if choice.refused {
+		srv.uiPort = 0
+		return fmt.Errorf("ui reload: port %d is taken and [ui] port_fallback is false", savedPort)
+	}
 	stagingDir := filepath.Join(dbPath, "staging")
 	rt, err := flib.New(flib.Config{
 		Dir:     dbPath,
-		Host:    "127.0.0.1",
+		Host:    uiHost,
 		Project: stagingDir,
 		// CRC: crc-Server.md | R3515
 		BuiltinApps: BundledAppNames(),
-		Port:        savedPort,
+		Port:        choice.port,
 	})
 	if err != nil {
 		return fmt.Errorf("ui reload: create runtime: %w", err)
@@ -1000,11 +1018,7 @@ func (srv *Server) ReloadUIEngine() error {
 	}
 	srv.uiRuntime = rt
 
-	// Extract new port — may differ if saved port was unavailable
 	if p := parseURLPort(url); p != 0 {
-		if p != savedPort {
-			log.Printf("ui reload: port changed %d → %d (saved port unavailable)", savedPort, p)
-		}
 		srv.uiPort = p
 	}
 
@@ -1889,6 +1903,7 @@ func (o *statusOp) run() (any, error) {
 		result.status.UIRunning = true
 		result.status.UIPort = o.srv.uiPort
 	}
+	result.status.UIPortTaken = o.srv.uiPortTaken // R3953
 	result.status.UIIndexing = len(o.srv.currentlyIndexing()) > 0
 	result.status.Memory = memoryStatus() // R3605
 	// R3613: the scan backlog lives on the DB actor.
@@ -4792,9 +4807,9 @@ func (srv *Server) registerContentRoutes() {
 	srv.uiRuntime.UIHandleFunc("POST /file/save", srv.handleSave)
 	srv.uiRuntime.UIHandleFunc("POST /tags/set", srv.handleSetTags)
 	srv.uiRuntime.UIHandleFunc("POST /file/show", srv.handleShowInFolder)
-	srv.uiRuntime.UIHandleFunc("POST /file/open", srv.handleFileOpen) // R3939
+	srv.uiRuntime.UIHandleFunc("POST /file/open", srv.handleFileOpen)                // R3939
 	srv.uiRuntime.UIHandleFunc("POST /content-links", handle(srv, contentLinksOp{})) // R3928
-	mountDocsRoute(srv.uiRuntime.UIHandleFunc, srv.uiRuntime.RegisterAPI) // R3934
+	mountDocsRoute(srv.uiRuntime.UIHandleFunc, srv.uiRuntime.RegisterAPI)            // R3934
 	// The search component's related tags and bloodhound hunts, reached from
 	// the content pages' host object (crc-ContentHost.md). R3917, R3918
 	if srv.librarian != nil {
@@ -5300,7 +5315,7 @@ func (cr *contentRender) markdownBody() string {
 	chunkIDs := cr.rdb.ChunkIDsForPath(cr.path)
 	for _, ch := range chunks {
 		cid := chunkIDAt(chunkIDs, ch.Index) // Index, not position: a run starts mid-file
-		body := staleChunkHTML(cr.path) // R3572
+		body := staleChunkHTML(cr.path)      // R3572
 		if !ch.Missing {
 			body = cr.markdownChunk([]byte(ch.Content), ch.Range, cid)
 		}

@@ -533,6 +533,17 @@
 - **R266:** `ark serve` starts the ui-engine MCP protocol server (port written to `mcp-port`)
 - **R267:** All three listeners run in one process
 
+### The UI Port
+- **R3947:** `ark.toml`'s `[ui] port` (int, default 4214) is the UI's HTTP port, passed to `flib.Config.Port`; `0` means a random port. It is read when the UI starts
+- **R3948:** `ark.toml`'s `[ui] port_fallback` (bool, default true) says what happens when the UI's port is taken: true falls back to a random port, false leaves the UI down
+- **R3949:** Before the ui-engine starts on a nonzero port, ark checks that the port is free by listening on it at `127.0.0.1` and closing the listener at once; the check and the ui-engine's own bind are separate steps, and a bind that fails between them is an ordinary UI start failure (R269) with no fallback
+- **R3950:** When the port is taken and `port_fallback` is true, the UI starts on a random port and the log names both the taken port and the one in use
+- **R3951:** When the port is taken and `port_fallback` is false, the UI does not start; the log names the taken port, and the ark API server keeps running (R269)
+- **R3952:** `ark ui reload` asks for the port the UI already has and applies R3949 to R3951 to it; a refusal under R3951 returns an error from the reload and leaves the UI down
+- **R3953:** `GET /status` carries `uiPortTaken`, the port the UI wanted and could not have, whenever the UI fell back (R3950) or was refused (R3951); it is absent otherwise
+- **R3954:** On a fallback, `ark status` and `ark ui status` print `ui: running (port N; port M was taken)`, M being `uiPortTaken`
+- **R3955:** On a refusal, `ark status` and `ark ui status` print `ui: not running (port M was taken and [ui] port_fallback is false)` instead of `ui: not available`
+
 ### Server Lifecycle
 - **R268:** The ark API server (socket, DB) starts before the ui-engine server
 - **R269:** If the ui-engine fails to start (port conflict, missing assets), the ark API server continues running — UI is optional
@@ -793,7 +804,7 @@
 ### ark ui reload — port persistence
 - **R417:** `ark ui reload` restarts the ui-engine without changing the HTTP port
 - **R418:** The browser page reconnects automatically via existing WebSocket reconnect logic
-- **R419:** If the previous port is unavailable on restart, fall back to a new port and log a warning
+- **~~R419:~~** (Retired T383 — see R3952) If the previous port is unavailable on restart, fall back to a new port and log a warning
 - **R420:** (inferred) Reload requires passing a preferred port to flib/ui-engine on restart
 - **R421:** If a second WebSocket connection arrives while one is active, the UI shows a "use the other tab" message
 - **R422:** (inferred) Second-tab detection is a ui-engine or Frictionless concern, not ark Go code
@@ -822,7 +833,7 @@
 - **R439:** (inferred) Browser count replaces session count in status output (session count is always 1)
 - **R440:** `ark ui status` reports indexing state (true/false)
 - **R441:** (inferred) Status information is available both as CLI output and via `GET /status` JSON
-- **R442:** (inferred) When the UI is not running, `ark ui status` outputs "ui: not available"
+- **R442:** (inferred) When the UI is not running, `ark ui status` outputs "ui: not available", except when a port refusal explains why (R3955)
 
 ### Tilde expansion
 - **R947:** `~` at the start of a path expands to the current user's home directory (`os.UserHomeDir()`)

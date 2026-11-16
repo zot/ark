@@ -2700,11 +2700,24 @@ func printStatus(status *ark.StatusInfo, serverRunning bool) {
 		fmt.Println()
 	}
 	fmt.Printf("server: %s\n", server)
-	if status.UIRunning {
-		fmt.Printf("ui: running (port %d)\n", status.UIPort)
-	} else if serverRunning {
-		fmt.Println("ui: not available")
+	if status.UIRunning || serverRunning {
+		fmt.Println(uiStatusLine(*status))
 	}
+}
+
+// uiStatusLine is the `ui:` line `ark status` and `ark ui status` both print.
+// It names the [ui] port that was taken when the UI fell back or was refused.
+// CRC: crc-CLI.md | R442, R3954, R3955
+func uiStatusLine(status ark.StatusInfo) string {
+	switch {
+	case status.UIRunning && status.UIPortTaken != 0:
+		return fmt.Sprintf("ui: running (port %d; port %d was taken)", status.UIPort, status.UIPortTaken)
+	case status.UIRunning:
+		return fmt.Sprintf("ui: running (port %d)", status.UIPort)
+	case status.UIPortTaken != 0:
+		return fmt.Sprintf("ui: not running (port %d was taken and [ui] port_fallback is false)", status.UIPortTaken)
+	}
+	return "ui: not available"
 }
 
 // CRC: crc-CLI.md | R2473, R2474, R2475, R2476
@@ -4326,11 +4339,10 @@ func cmdUIStatus(args []string) {
 	if err := proxyDecode(client, "GET", "/status", nil, &status); err != nil {
 		fatal(err)
 	}
+	fmt.Println(uiStatusLine(status))
 	if !status.UIRunning {
-		fmt.Println("ui: not available")
 		return
 	}
-	fmt.Printf("ui: running (port %d)\n", status.UIPort)
 	if status.UIIndexing {
 		fmt.Println("indexing: yes")
 	} else {
