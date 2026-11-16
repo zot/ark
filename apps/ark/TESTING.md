@@ -17,6 +17,7 @@
 
 ### Messaging Dashboard
 - Messaging:isEmpty, Messaging:isLoading (empty state, loading indicator)
+- Message:openFile, Message:openResponse — designed, but the card click went to showDetail(); no viewdef binds them (noted 2026-11-13, #244 audit)
 
 ### External Methods (not dead — called from MCP app)
 - Ark:showSearching, Ark:showMessaging, Ark:showCuration, Ark:showLuhmann — called by MCP displayArk/displayArkMessages/displayArkCuration/displayArkLuhmann

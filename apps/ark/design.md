@@ -125,10 +125,7 @@ the main page shows left of the search bar:
 ```
 
 **State.** `hosted()` reads `sys.luhmannStatus()` (bound, so every
-event-loop cycle re-reads it; no polling). Until Go has it (graphic-user
-Item 29) init.lua installs a stand-in returning `sys._fakeLuhmannStatus`
-and `sys._fakeLuhmannSession`; same for `sys.luhmannStop`, whose stand-in
-only clears the fake and notifies. Luhmann control goes through `sys`
+event-loop cycle re-reads it; no polling). Luhmann control goes through `sys`
 (Go, called directly as all ui-engine Lua is); the app never shells out
 to the `ark` binary for it (Bill, 2026-11-12).
 
@@ -504,7 +501,7 @@ silent.
 | openLaunchConfirm() / cancelLaunch() | Launch dialog open/close |
 | confirmLaunch() | Close dialog, set `_launching`, call `sys.luhmannLaunch()`; an immediate error clears `_launching` and notifies |
 | openStopConfirm() / cancelStop() | Stop dialog open/close |
-| confirmStop() | Close dialog, call `sys.luhmannStop()` (`syncHosted()` wakes the terminal when the state flips) |
+| confirmStop() | Close dialog, call `sys.luhmannStop()`; notify its error when it returns `nil, err` (nothing hosted). `syncHosted()` wakes the terminal when the state flips |
 
 ### Path labels (app.lua globals)
 

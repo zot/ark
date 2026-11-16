@@ -719,10 +719,8 @@ at `install/html/luhmann-terminal.html` (design:
 - **Luhmann state** — whether a session is hosted (and its session id)
   comes from `sys.luhmannStatus()`, read through a bound method so every
   event-loop cycle re-reads it and both places that show Luhmann follow
-  it (no polling). Until the Go method lands (graphic-user Item 29),
-  init.lua defines a stand-in returning `sys._fakeLuhmannStatus` and
-  `sys._fakeLuhmannSession`, which a tester sets by hand. A launch the app
-  started shows "launching…" until the outcome arrives.
+  it (no polling). A launch the app started shows "launching…" until the
+  outcome arrives.
 - **Launch outcome** — the app subscribes to `tmp://luhmann/launch.md`.
   `@luhmann-hosted` ends "launching…"; `@luhmann-launch-failed` ends it
   and notifies the user with the reason. Either way the event triggers an
@@ -737,9 +735,9 @@ at `install/html/luhmann-terminal.html` (design:
     starts a paid session) is respected.
   - **Stop…** opens a confirmation dialog ("this ends the session; its
     secretaries and any hunt in progress stop"); on confirm it calls
-    `sys.luhmannStop()`. Until the Go method lands, init.lua's stand-in
-    only clears `sys._fakeLuhmannStatus` and tells the user to run
-    `ark luhmann stop`.
+    `sys.luhmannStop()`, which starts the teardown and returns at once;
+    the status re-read shows the session gone. If nothing was hosted
+    (another client stopped it first), the user is told why.
 - **The view follows the state** — when the hosted state changes (a
   launch or stop from the app, the CLI, or anywhere), the Luhmann view
   re-mounts the terminal so its body and header show the new session

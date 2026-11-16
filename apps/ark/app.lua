@@ -280,8 +280,7 @@ function Luhmann:new(instance)
     return instance
 end
 
--- Whether a session is hosted, and its id, from Go (sys.luhmannStatus,
--- graphic-user Item 29; init.lua installs a stand-in until it lands).
+-- Whether a session is hosted, and its id, from Go (sys.luhmannStatus).
 function Luhmann:status()
     if sys == nil or sys.luhmannStatus == nil then return false, "" end
     local ok, hosted, sid = pcall(sys.luhmannStatus)
@@ -426,8 +425,9 @@ function Luhmann:confirmStop()
         mcp:notify("Stopping is not available yet; try again in a moment.", "warning")
         return
     end
-    local ok, err = pcall(sys.luhmannStop)
-    if not ok then
+    local ok, started, err = pcall(sys.luhmannStop)
+    if not ok then err = started end
+    if not (ok and started) then
         mcp:notify("Luhmann did not stop: " .. tostring(err), "warning")
     end
 end
