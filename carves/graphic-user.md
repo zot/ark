@@ -30,7 +30,7 @@ Opened by Bill, 2026-11-03.
       mode; what is left splits in two (Bill, 2026-11-12). See Item 9.
   - [x] ~~**9.1 — the element: a live bloodhound mode.**~~ **LANDED (2026-11-12 — `#243`.)**
         `/mini-spec`.
-  - [ ] **9.2 — the app drives it from Luhmann's state.** **OPEN (#246.)**
+  - [x] ~~**9.2 — the app drives it from Luhmann's state.**~~ **LANDED (2026-11-16 — `#246`.)**
         `/ui-thorough`. Needs 9.1 and Item 7.
 - [x] ~~**Item 10 — ship ark's defaults, not a home directory.**~~ **LANDED (2026-11-03 — `#203`.)** `/mini-spec`. See Item 10.
 - [ ] **Item 11 — bring the first-run tutorial up to date.** **OPEN (not
@@ -40,7 +40,7 @@ Opened by Bill, 2026-11-03.
   - [x] ~~**12.2 — drop it from the bundle.**~~ **LANDED (2026-11-12.)** A Makefile
         line after the extract and a step in `specs/bundle-assets.md`; no full
         mini-spec pass needed (Bill).
-- [ ] **Item 13 — documentation links use the UI port.** **OPEN (#248.)** See Item 13.
+- [x] ~~**Item 13 — documentation links use the UI port.**~~ **LANDED (2026-11-16 — `#248`.)** See Item 13.
 - [x] ~~**Item 14 — `compressPath` handles Windows paths.**~~ **LANDED (2026-11-12 — `#240`.)** `/ui-fast`. Traced; the repair is left. See Item 14.
 - [ ] **Item 15 — Luhmann's setup page: find or install the CLI, then sign in.**
       **OPEN (not queued.)** `/mini-spec`. See Item 15.
@@ -55,7 +55,7 @@ Opened by Bill, 2026-11-03.
       and `file://` rewriting.**~~ **LANDED (2026-11-12 — `#242`.)** `/mini-spec`. See Item 20.
 - [x] ~~**Item 21 — the `<ark-link>` component.**~~ **LANDED (2026-11-13 — `#250`.)**
       `/mini-spec`. Needs Item 20. See Item 21.
-- [ ] **Item 22 — Lua uses the facade; `contentURLPath` goes.** **OPEN (#245.)** `/ui-thorough`. Needs Item 20. See Item 22.
+- [x] ~~**Item 22 — Lua uses the facade; `contentURLPath` goes.**~~ **LANDED (2026-11-16 — `#245`.)** `/ui-thorough`. Needs Item 20. See Item 22.
 - [x] ~~**Item 23 — `/content` shows a run of chunks: `range=` … `&end=`.**~~ **LANDED (2026-11-12 — `#249`.)**
       **OPEN (not queued.)** `/mini-spec`. See Item 23.
 - [x] ~~**Item 24 — a regression test for ui-engine's Shutdown double-cancel.**~~ **LANDED (2026-11-04 — `#210`.)**
@@ -71,7 +71,7 @@ Opened by Bill, 2026-11-03.
 - **Item 29 — `sys.luhmannStatus()` and `sys.luhmannStop()` in Go.** The app's
       Luhmann controls (Items 7, 8) run on Lua stand-ins until it lands. See Item 29.
   - [x] ~~**29.1 — the Go methods.**~~ **LANDED (2026-11-12 — `#241`.)** `/mini-spec`.
-  - [ ] **29.2 — the app drops its stand-ins.** **OPEN (#244.)** `/ui-thorough`.
+  - [x] ~~**29.2 — the app drops its stand-ins.**~~ **LANDED (2026-11-16 — `#244`.)** `/ui-thorough`.
         Needs 29.1.
 - [x] ~~**Item 30 — an open button on `/content` pages.**~~ **LANDED (2026-11-13 — `#251`.)**
       `/mini-spec`. See Item 30.

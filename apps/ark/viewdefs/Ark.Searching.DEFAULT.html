@@ -93,7 +93,7 @@
         <div class="ark-main-luhmann" ui-view="luhmann()" ui-namespace="CONTROL"></div>
 
         <!-- Search: <ark-search> web component -->
-        <ark-search id="ark-search-el" class="ark-search-component"></ark-search>
+        <ark-search id="ark-search-el" class="ark-search-component" ui-attr-hunt="luhmann().huntAttr()" ui-attr-mode="luhmann().searchModeAttr()"></ark-search>
 
         <!-- Sidebar filter bridge: JS reads this on each search call -->
         <span class="hidden" id="ark-filter-bridge" ui-value="searchFiltersJSON()"></span>

@@ -36,16 +36,6 @@ local function trim(s)
     return (s or ""):gsub("^%s+", ""):gsub("%s+$", "")
 end
 
--- R3654, R3655: a file path's form in a content-route URL is its spelling
--- behind one `/`, so a Windows drive survives (`/content/C:/…`). Appending the
--- path to the prefix gives `/contentC:/…`, which no route matches.
--- Global: the file tree (app.lua, Node:contentURL) uses it too. Item 22
--- replaces it with the Go facade.
-function contentURLPath(p)
-    if p:sub(1, 1) == "/" then return p end
-    return "/" .. p
-end
-
 -- JSON decoder bound at module load. Frictionless ships rxi/json
 -- under apps/mcp/json.lua; we reuse it across apps via
 -- require("mcp.json").
@@ -600,7 +590,7 @@ end
 function PinnedChunk:contentURL()
     local p = self:path()
     if p == "" then return "" end
-    return "/content" .. contentURLPath(p)
+    return mcp.contentURL(p) or ""
 end
 
 function PinnedChunk:isNew()
@@ -1211,12 +1201,13 @@ end
 function PinnedChunk:iframeURL()
     local info = self:chunkInfo()
     if not info or not info.path or info.path == "" then return "" end
+    local url = mcp.contentURL(info.path)
+    if not url then return "" end
     local range = info.range or ""
     if range == "" then
-        return "/content" .. contentURLPath(info.path) .. "?toggle=false&tag-overview=collapsed"
+        return url .. "?toggle=false&tag-overview=collapsed"
     end
-    return string.format("/content%s?range=%s&toggle=false&tag-overview=collapsed",
-        contentURLPath(info.path), range)
+    return url .. "?range=" .. range .. "&toggle=false&tag-overview=collapsed"
 end
 
 -- Edit / Revert ---------------------------------------------------
@@ -1449,7 +1440,7 @@ end
 
 function HotChunk:contentURL()
     if self.path == "" then return "" end
-    return "/content" .. contentURLPath(self.path)
+    return mcp.contentURL(self.path) or ""
 end
 
 function HotChunk:shortPath()

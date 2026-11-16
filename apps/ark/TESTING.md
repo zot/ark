@@ -2,6 +2,9 @@
 
 ## Gaps
 
+### Luhmann-driven search mode (#246, 2026-11-16)
+- **Reload reselects bloodhound** — `searchModeAttr()` stays "bloodhound" for the whole UI-launched session, and the element applies a `mode` set before init, so a page reload during that session reselects bloodhound even if the user had switched away. Rare; left as is.
+
 ### Tag Forge machinery reconcile (2026-07, PENDING #37)
 - **Shim: fire-vs-reindex race** — internal fires re-fetch chunkInfo/chunkText at fire time, but a fire racing the async reindex of a just-fired write can still see a stale byte range. Shim limitation; the real Go hooks (#65) resolve targets server-side on the DB actor.
 - **Shim: external add ≈ replace** — both external cells ride `mcp.setExtTag` (set semantics); the machinery's true external-add (append edge) waits for the real hooks.
@@ -59,7 +62,7 @@ Features added via rapid prototyping that may need review:
 - Messaging sort controls (cycleSortField, toggleSortDir, mcp.sort)
 - statusDate field on Message for sorting
 - MessageDetail presenter (load, tabs, status controls, complete)
-- Content URLs keep a Windows drive behind one slash: `contentURL()` / `iframeURL()` use `contentURLPath` (#182, R3654/R3655)
+- Content URLs come from Go's one rule: `contentURL()` / `iframeURL()` call `mcp.contentURL(path)` (#245; the Windows drive form is Go's R3654 now)
 - Message card click → showDetail() instead of openFile()
 - Detail dialog inline in Messaging viewdef
 - Tag Forge rename (displayed title "Curation" → "Tag Forge"; docs updated)

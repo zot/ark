@@ -165,6 +165,8 @@ events still flow through the JS→Lua bridge and add "reconnecting
 | confirmOpen | bool | Launch confirmation dialog visibility |
 | stopConfirmOpen | bool | Stop confirmation dialog visibility |
 | _launching | bool | A launch the app started, awaiting its outcome |
+| _uiLaunch | bool | A launch this app started, awaiting the `@luhmann-hosted` id. Separate from `_launching`, which `syncHosted()` clears as soon as hosted flips, before the event brings the id (found live 2026-11-16) |
+| _uiSession | string | Session id of the launch this app started (the `@luhmann-hosted` value), "" otherwise; selects bloodhound while that session runs |
 | _lastHosted | bool | `hosted()` as `syncHosted()` last saw it |
 | _mountNonce | number | Bumped by `wake()`; changes `terminalHtml()` so the element re-mounts |
 
@@ -489,7 +491,9 @@ silent.
 | control() | Returns self, so a view can render this object in the CONTROL namespace |
 | status() | `hosted, sessionID` from `sys.luhmannStatus()` (false, "" if absent or erroring) |
 | hosted() | First result of `status()` |
-| onLaunchEvent(events) | Pubsub callback: `luhmann-hosted` clears `_launching`; `luhmann-launch-failed` clears it and notifies the reason |
+| onLaunchEvent(events) | Pubsub callback: `luhmann-hosted` clears `_launching` and, if `_uiLaunch` was set, records the value as `_uiSession`; `luhmann-launch-failed` clears both and notifies the reason |
+| huntAttr() | `<ark-search>`'s `hunt` attribute: "on" while hosted, else "off" (the element hides bloodhound and falls back) |
+| searchModeAttr() | `<ark-search>`'s `mode` attribute: "bloodhound" while the hosted session is `_uiSession`, else "" (ignored by the element). Changes only on a UI launch and on stop, so a user's later mode choice stands |
 | syncHosted() | Bound `?priority=high` in the CONTROL viewdef: on a change of `hosted()`, `wake()` the terminal |
 | terminalHtml() | `<luhmann-terminal></luhmann-terminal>` + mount-nonce comment; changing the nonce re-mounts the element |
 | wake() | Reset terminal status to "connecting", bump _mountNonce (re-mount forces a fresh probe) |
@@ -499,7 +503,7 @@ silent.
 | canLaunch() / canStop() | Button visibility: not hosted and not launching / hosted |
 | hideLaunch() / hideStop() | Negations for `ui-class-hidden` |
 | openLaunchConfirm() / cancelLaunch() | Launch dialog open/close |
-| confirmLaunch() | Close dialog, set `_launching`, call `sys.luhmannLaunch()`; an immediate error clears `_launching` and notifies |
+| confirmLaunch() | Close dialog, set `_launching` and `_uiLaunch`, call `sys.luhmannLaunch()`; an immediate error clears both and notifies |
 | openStopConfirm() / cancelStop() | Stop dialog open/close |
 | confirmStop() | Close dialog, call `sys.luhmannStop()`; notify its error when it returns `nil, err` (nothing hosted). `syncHosted()` wakes the terminal when the state flips |
 
@@ -517,7 +521,7 @@ silent.
 
 | Method | Description |
 |--------|-------------|
-| contentURL() | `/content` + `contentURLPath(fullPath)` for an openable file, else nil (no `href`, so the name is plain text) |
+| contentURL() | `mcp.contentURL(fullPath)` for an openable file, else nil (no `href`, so the name is plain text) |
 | isOpenable() | A file that is included and on disk: gets the `openable` class (pointer cursor, underline on hover) |
 
 ### Ark.Searching additions
@@ -697,7 +701,7 @@ Removed types: Ark.SearchFileGroup, Ark.SearchResult.
 | confirmDismiss() | Final dismiss after confirmation |
 | cancelDismiss() | Clear `_confirmDismiss` |
 | isNew() / notNew() | NEW pill helpers (compare pinnedAt to Curation's `_newCutoff`) |
-| contentURL() / shortPath() | Path display helpers; contentURL builds `/content` + `contentURLPath(path)` (R3655) |
+| contentURL() / shortPath() | Path display helpers; contentURL is `mcp.contentURL(path)`, nil when Go refuses it |
 | loadChunkInfo() | Lazy `mcp.chunkInfo(chunkID())` — populates `_chunkInfo` / `_chunkInfoError` |
 | chunkInfo() | Lazy accessor; returns `_chunkInfo` |
 | commentSyntax() | `_chunkInfo.commentSyntax` (`""` for markdown) |
@@ -725,7 +729,7 @@ Removed types: Ark.SearchFileGroup, Ark.SearchResult.
 | clearAcceptError() | Manual dismiss for the error alert |
 | loadSuggestions() | Lazy `mcp.suggestTagNames(chunkID, K)`; populates `_suggestions` / `_suggestionsError` |
 | suggestions() / suggestionsError() / noSuggestionsError() / hasSuggestions() | tag-scores accessors (renamed view; data path unchanged) |
-| iframeURL() | `/content<path>?range=…&toggle=false` for the read-only chunk-text iframe; `<path>` is the URL form from `contentURLPath`, one leading `/`, so a Windows drive reads `/content/C:/…` (R3654) |
+| iframeURL() | `mcp.contentURL(path)` + `?range=…&toggle=false&tag-overview=collapsed` for the read-only chunk-text iframe; "" when Go refuses the path |
 | editorMountCode() | Returns inline JS string for `ui-code` binding: imports `/ark-markdown-editor.js`, calls `createInkArkEditor` on mount div, registers docChanged callback wiring to `onEditorDocChanged`. |
 
 ### Ark.ProposalWidget
@@ -806,7 +810,7 @@ Read-only display object. No actions.
 | Ark.DEFAULT.html | Ark | Thin shell: `ui-view="currentView()"` |
 | Ark.Luhmann.DEFAULT.html | Ark.Luhmann | The CONTROL presentation as the status strip, over `<luhmann-terminal>` in a flex column; launch-confirm `sl-dialog`; script loads the element module and forwards `luhmann-terminal-status` events through the JS→Lua bridge |
 | Ark.Luhmann.CONTROL.html | Ark.Luhmann | The Luhmann control: lamp, status text, Launch…/Stop… buttons, and both confirmation dialogs; used by the Luhmann view's strip and the main page |
-| Ark.Searching.DEFAULT.html | Ark.Searching | Sidebar + `<ark-search>` element + JS SearchAPI bridge |
+| Ark.Searching.DEFAULT.html | Ark.Searching | Sidebar + `<ark-search>` element (`hunt` / `mode` bound to `luhmann().huntAttr()` / `searchModeAttr()`) + JS SearchAPI bridge |
 | Ark.Messaging.DEFAULT.html | Ark.Messaging | Kanban columns with message cards |
 | Ark.Message.list-item.html | Ark.Message | Card in kanban column |
 | Ark.MessageDetail.DETAIL.html | Ark.MessageDetail | Dialog with rendered markdown, controls, Complete button |

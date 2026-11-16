@@ -263,6 +263,8 @@ Ark.Luhmann = session:prototype("Ark.Luhmann", {
     confirmOpen = false,
     stopConfirmOpen = false,
     _launching = false,         -- a launch the app started, awaiting its outcome
+    _uiLaunch = false,          -- a UI launch awaiting its @luhmann-hosted id
+    _uiSession = "",            -- session id of the launch this app started
     _lastHosted = false,        -- hosted() as syncHosted() last saw it
     _mountNonce = 1,
 })
@@ -299,8 +301,13 @@ function Luhmann:onLaunchEvent(events)
     if type(events) ~= "table" then return end
     for _, e in ipairs(events) do
         if e.tag == TAG_LUHMANN_HOSTED then
+            -- Not _launching: syncHosted() clears that as soon as hosted flips,
+            -- which is before this event brings the session id.
+            if self._uiLaunch then self._uiSession = e.value or "" end
+            self._uiLaunch = false
             self._launching = false
         elseif e.tag == TAG_LUHMANN_LAUNCH_FAILED then
+            self._uiLaunch = false
             self._launching = false
             mcp:notify("Luhmann did not launch: " .. (e.value or "unknown reason"), "warning")
         end
@@ -316,6 +323,20 @@ function Luhmann:syncHosted()
         if hosted then self._launching = false end
         self:wake()
     end
+end
+
+-- <ark-search>'s hunt attribute: bloodhound is offered only while Luhmann runs.
+function Luhmann:huntAttr()
+    return self:hosted() and "on" or "off"
+end
+
+-- <ark-search>'s mode attribute: bloodhound while the session this app
+-- launched runs, "" (which the element ignores) otherwise. It changes only on a
+-- UI launch and a stop, so a mode the user picks afterwards stands.
+function Luhmann:searchModeAttr()
+    local hosted, sid = self:status()
+    if hosted and sid ~= "" and sid == self._uiSession then return "bloodhound" end
+    return ""
 end
 
 -- This object, for rendering in the CONTROL namespace (the Luhmann view's
@@ -403,10 +424,12 @@ function Luhmann:confirmLaunch()
         return
     end
     self._launching = true
+    self._uiLaunch = true
     local pok, ok, err = pcall(sys.luhmannLaunch)
     if not pok then ok, err = false, ok end
     if not ok then
         self._launching = false
+        self._uiLaunch = false
         mcp:notify("Luhmann did not launch: " .. tostring(err), "warning")
     end
 end
@@ -1912,7 +1935,7 @@ end
 -- directory or a file /content cannot serve.
 function Node:contentURL()
     if not self:isOpenable() then return nil end
-    return "/content" .. contentURLPath(self.fullPath)
+    return (mcp.contentURL(self.fullPath))
 end
 
 function Node:isOpenable()

@@ -475,13 +475,12 @@ end
 
 -- Generate HTML link for help documentation (opens in new tab)
 -- Cached since the port doesn't change during a session
+-- Relative, so it follows the page's own host and port: ark serves the
+-- documentation on its UI port and has no MCP port (#248).
+local HELP_LINK_HTML = '<a href="/api/resource/" target="_blank" title="Documentation"><sl-icon name="question-circle"></sl-icon></a>'
+
 function mcp:helpLinkHtml()
-    if not self._helpLinkHtml then
-        local status = self:status()
-        local port = status and status.mcp_port or 8000
-        self._helpLinkHtml = string.format('<a href="http://localhost:%d/api/resource/" target="_blank" title="Documentation"><sl-icon name="question-circle"></sl-icon></a>', port)
-    end
-    return self._helpLinkHtml
+    return HELP_LINK_HTML
 end
 
 -- Get the kebab-case name of the current app from mcp.value.type

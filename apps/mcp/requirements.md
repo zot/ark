@@ -106,7 +106,7 @@ Icons at the **left edge** of the status bar, grouped tightly together (status t
 | 🚀/💎 | toggleBuildMode() | fast / thorough |
 | ⏳/🔄 | toggleBackground() | foreground / background |
 | `{}` braces | toggleVarsPanel() | Toggles inline variable browser panel |
-| ❓ question mark | helpLinkHtml() | Opens `/api/resource/` in new tab - documentation |
+| ❓ question mark | helpLinkHtml() | Opens `/api/resource/` (relative: the page's own host and port) in new tab - documentation |
 
 The braces icon toggles the inline variable browser panel (see Variable Browser section). The question mark icon uses `ui-html` to generate an anchor tag that opens in a new tab. Both are styled in purple (#bb88ff) with a brighter hover state (#dd99ff). The braces icon shows `braces-asterisk` when the vars panel is active, `braces` otherwise.
 

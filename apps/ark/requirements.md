@@ -140,6 +140,11 @@ link to its `/content` page, which opens in a new tab: underline on
 hover, pointer cursor. Other files' names are plain text. Clicking a
 directory's name still expands or collapses it.
 
+Every `/content` link the app builds (here, the Curation Workshop's
+file links and its chunk-text iframe) comes from Go's one rule,
+`mcp.contentURL(path)`, so the app never spells a content URL itself.
+A path Go refuses gets no link.
+
 ### Why Tooltips
 
 Every state indicator has a tooltip explaining why the file has
@@ -175,6 +180,12 @@ The right panel hosts an `<ark-search>` custom element (from
 - Bloodhound mode: Enter sends the query to a Luhmann hunt, shows
   "Hunting… Ns", then the findings with Luhmann's notes, or a message
   saying why there are none (no Luhmann, pool busy, timed out, error)
+- The bloodhound choice follows Luhmann: it is offered only while a
+  Luhmann session is hosted, and when Luhmann stops it goes away and the
+  selector falls back to the mode used before bloodhound (the element's
+  own rule). When the user launches Luhmann from this app, the selector
+  switches to bloodhound once the session is up; a session started
+  elsewhere (the CLI) does not change the selection.
 - Stackable filter rows with OR groups
 - Source-type toggle bar (hidden — sidebar handles this)
 - Saved filter presets (chips)

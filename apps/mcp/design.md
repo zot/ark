@@ -304,7 +304,7 @@ The global `mcp` object is provided by the server. This app adds:
 | notify(message, variant) | Show a notification toast (variant: danger, warning, success, primary, neutral) |
 | notifications() | Returns _notifications for binding |
 | dismissNotification(n) | Remove notification from list |
-| helpLinkHtml() | Returns cached HTML anchor for /api/resource/ (opens in new tab) |
+| helpLinkHtml() | Returns a constant anchor with the relative href `/api/resource/` (opens in new tab on the page's own host and port) |
 | openTools() | Display app-console and select the current app |
 | displayArk() | Switch to ark app in Searching mode (calls `ark:showSearching()` then `mcp:display("ark")`) |
 | displayArkMessages() | Switch to ark app in Messaging mode (calls `ark:showMessaging()` then `mcp:display("ark")`) |
