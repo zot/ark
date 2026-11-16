@@ -1,5 +1,5 @@
 # PtyAttach
-**Requirements:** R3117, R3120, R3123, R3137, R3138, R3140, R3329, R3451, R3452
+**Requirements:** R3117, R3120, R3123, R3137, R3138, R3140, R3329, R3451, R3452, R3960
 
 The CLI-side `ark luhmann attach` client: a raw-mode terminal loop that connects
 to the hosted session over the unix socket. It is one implementation of
@@ -13,7 +13,7 @@ implementation of the same contract.
 - detachSeq: the tmux-style escape sequence that ends the attach without stopping the session (R3123).
 
 ## Does
-- launchAction: proxy `ark luhmann launch` to `POST /luhmann/launch`, sending `bootstrap` and `model` only when the corresponding flag was given (R3329). Omitting an unset flag is what lets the server treat absent and empty identically and fall back to config, so the CLI never has to know the default.
+- launchAction: proxy `ark luhmann launch` to `POST /luhmann/launch`, sending `bootstrap` and `model` only when the corresponding flag was given (R3329). Omitting an unset flag is what lets the server treat absent and empty identically and fall back to config, so the CLI never has to know the default. A 409 whose JSON body carries `setup` is a setup error: print the error and the URL, open it with the platform opener, exit 1 (R3960). It reads the body through `proxyStatusError`, the typed error `proxyRaw` returns for a non-200, whose text is unchanged.
 - attach: put the local terminal in raw mode, connect to the PtyHost, then pipe stdin → host and host → stdout until detach or disconnect (R3123). Detaching leaves the session running.
 - reportSize: send the terminal size on connect and on every local resize, so the host can recompute the min (R3120). A local resize is a `SIGWINCH` on Unix and a polled window-rect change on Windows, which has no `SIGWINCH` (R3452). The size is read from a platform-valid handle — stdout on Windows, where `GetConsoleScreenBufferInfo` rejects the stdin console handle that still serves raw mode (R3451).
 - receiveOutput: write the host's broadcast bytes to stdout — the client-interface output sink (R3117).

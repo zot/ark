@@ -306,7 +306,9 @@ emptied the folder a recorded path named). The first of these that exists wins:
 
 When none is found the launch fails with an error that names every place it
 looked and says how to point ark at a copy by hand (the `command` override
-below). The macOS desktop app's layout is not yet known, so on macOS only the
+below). A copy that is found must also be signed in. Both checks, and the
+setup page every launch route leads to when one fails, are in
+[luhmann-setup.md](luhmann-setup.md). The macOS desktop app's layout is not yet known, so on macOS only the
 PATH and the native copy are searched.
 
 **`[luhmann] command` replaces the whole argv.** When set it is run verbatim and

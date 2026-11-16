@@ -5811,3 +5811,39 @@ reason.
 
 - **R3853:** The `chat-jsonl` chunker declares that its content yields no tags (R3850), so a chat transcript makes no `F`, `V`, `T`, `D`, `ED`, `X`, `RC` or `RJ` record of its own.
 - **R3854:** An `@ext` routing written in a file that is not chat-chunked, whose target is a chunk of a chat transcript, is unaffected: it routes its tags onto that chunk as before.
+
+## Feature: Luhmann Setup
+**Source:** specs/luhmann-setup.md
+
+### The readiness check
+- **R3956:** Every Luhmann launch runs the readiness check after it resolves the child's argv and before it forks, unless `[luhmann] command` is set, in which case nothing is checked and the launch runs as before
+- **R3957:** The check's first step is the locator's search; a miss fails the launch with a setup error whose reason is `no CLI` and whose detail is the list of places looked (R3848)
+- **R3958:** The check's second step runs `<cli> auth status` and reads only its JSON `loggedIn` field, ignoring the exit code; output that does not parse counts as signed out with the parse error as the detail; nothing else the JSON carries is kept or passed on
+- **R3959:** A setup error carries its reason, its detail, and the setup page's URL when the UI is running; without a UI its message says what to do in words: install the Claude desktop app or Claude Code, or run `claude auth login`
+
+### Where the setup error goes
+- **R3960:** On a setup error `ark luhmann launch` prints the error and, when it carries a URL, prints the URL and opens it with the platform opener (R3781), then exits 1
+- **R3961:** On a setup error `POST /luhmann/launch` answers 409 with JSON `{"error": "...", "setup": "<url>"}`, `setup` absent when there is no page
+- **R3962:** A Lua launch that fails with a setup error adds `@luhmann-setup: <url>` to its failure outcome on `tmp://luhmann/launch.md` when the error carries a URL
+- **R3963:** `sys.luhmannSetupURL()` returns the setup page's URL on the UI port, or nil when the UI is not running; it runs no check
+
+### The page
+- **R3964:** The setup page ships as `install/html/luhmann-setup.html` and is served at `/luhmann-setup.html` on the UI port; it is plain HTML and JavaScript driven by the setup endpoints, and shows one of four states, read from `GET /luhmann/setup/state` when it loads and after every action
+- **R3965:** In the No CLI state the page shows the places ark looked and says Luhmann needs the Claude desktop app or Claude Code, installed by the user, with a Check again button that re-reads the state; ark never runs an installer
+- **R3966:** In the Signed out state the page shows a Sign in button that calls `POST /luhmann/setup/login`
+- **R3967:** In the Signing in state the page shows the sign-in's fallback URL as a link and a code box whose Submit calls `POST /luhmann/setup/code`, and re-reads the state every two seconds
+- **R3968:** In the Ready state the page shows a Start Luhmann button that calls `POST /luhmann/setup/launch` and, once launched, opens the terminal page; nothing starts until the user presses it
+
+### Sign-in
+- **R3969:** `POST /luhmann/setup/login` starts `<cli> auth login` with its stdin a pipe ark holds and its output read line by line; one sign-in runs at a time, and a request while one runs is answered with the current state
+- **R3970:** ark takes the URL from the sign-in's `visit: <url>` line as the fallback URL, and notes the paste prompt (`Paste code`) when it appears
+- **R3971:** `POST /luhmann/setup/code` with JSON `{"code": "..."}` writes the code and a newline to the running sign-in's stdin; with no sign-in running it answers 409
+- **R3972:** When the sign-in's process exits, the state is read afresh by the check; a sign-in that ended with the CLI still signed out leaves its last output line as the state's detail until the next sign-in starts
+- **R3973:** A sign-in still running 10 minutes after it started is killed
+- **R3977:** While a sign-in runs, the state's `detail` is the CLI's reply to a pasted code, the text after its paste prompt on the same line, and the page shows it in the Signing in state
+- **R3978:** The server's graceful teardown kills a running sign-in
+
+### The endpoints
+- **R3974:** The setup endpoints are on the UI port and answer 403 unless the request comes from a loopback address
+- **R3975:** `GET /luhmann/setup/state` answers JSON `{state, looked, url, prompt, detail}` with `state` one of `no-cli`, `signed-out`, `signing-in`, `ready`; it runs the check unless a sign-in is running, and reads `ready` when `[luhmann] command` is set
+- **R3976:** `POST /luhmann/setup/launch` runs the same launch as `POST /luhmann/launch`; a setup error answers with the state

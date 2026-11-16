@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<!-- Luhmann setup: every launch route that finds the Claude Code CLI missing or
+     signed out points here. One state at a time, read from the server. -->
+<!-- CRC: crc-LuhmannSetup.md | Seq: seq-luhmann-setup.md#2 | R3964, R3965, R3966, R3967, R3968, R3977 -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Luhmann setup</title>
+  <link rel="stylesheet" href="/themes/base.css">
+  <style>
+    body {
+      max-width: 40rem;
+      margin: 3rem auto;
+      padding: 0 1rem;
+      background: var(--term-bg, #0a0a0f);
+      color: var(--term-text, #ddd);
+      font-family: var(--term-sans, system-ui, sans-serif);
+      line-height: 1.5;
+    }
+    h1 { font-size: 1.3rem; }
+    #body ul { padding-left: 1.2em; }
+    #body code, #body a { word-break: break-all; }
+    a { color: var(--term-link, #8ab4f8); }
+    #body input { width: 100%; box-sizing: border-box; margin: .5em 0; padding: .4em; }
+    button { padding: .45em 1.2em; font: inherit; cursor: pointer; }
+    button:disabled { opacity: .5; cursor: default; }
+    #error { color: var(--term-error, #e66); }
+    [hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <h1>Luhmann setup</h1>
+  <p id="message">Checking Claude Code…</p>
+  <div id="body"></div>
+  <button id="action" hidden></button>
+  <p id="error" hidden></p>
+  <script>
+    "use strict";
+    const message = document.getElementById("message");
+    const body = document.getElementById("body");
+    const action = document.getElementById("action");
+    const errorLine = document.getElementById("error");
+    let poll = 0;
+
+    // R3965-R3968: what each state says, and what its button does.
+    const views = {
+      "no-cli": st => ({
+        text: "Luhmann needs the Claude Code CLI. Install the Claude desktop app (ark finds its copy of the CLI by itself) or Claude Code, then check again. ark looked in:",
+        html: "<ul>" + (st.looked || []).map(l => "<li><code>" + esc(l) + "</code></li>").join("") + "</ul>",
+        button: "Check again", act: () => load(),
+      }),
+      "signed-out": st => ({
+        text: "Claude Code is installed but not signed in.",
+        html: st.detail ? "<p>" + esc(st.detail) + "</p>" : "",
+        button: "Sign in", act: () => post("/luhmann/setup/login"),
+      }),
+      "signing-in": st => ({
+        text: "Finish signing in in the browser window that opened.",
+        html: (st.url ? "<p>If no window opened, <a href=\"" + esc(st.url) + "\" target=\"_blank\" rel=\"noopener\">open the sign-in page</a>.</p>" : "") +
+          (st.prompt ? "<p>If the sign-in page shows a code, paste it here:</p><input id=\"code\" autocomplete=\"off\"><button id=\"submit\">Submit</button>" : "") +
+          (st.detail ? "<p>" + esc(st.detail) + "</p>" : ""), // R3977: the CLI's reply to a code
+      }),
+      "ready": () => ({
+        text: "Claude Code is ready.",
+        html: "",
+        button: "Start Luhmann", act: launch,
+      }),
+    };
+
+    function esc(s) {
+      return String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;"}[c]));
+    }
+
+    function show(st) {
+      clearTimeout(poll);
+      errorLine.hidden = true;
+      const v = (views[st.state] || views["signed-out"])(st);
+      message.textContent = v.text;
+      // Keep a code being typed: re-render the body only when it changes.
+      if (body.dataset.html !== v.html) {
+        body.innerHTML = v.html;
+        body.dataset.html = v.html;
+        const submit = document.getElementById("submit");
+        if (submit) submit.onclick = sendCode;
+      }
+      action.hidden = !v.button;
+      action.disabled = false;
+      if (v.button) {
+        action.textContent = v.button;
+        action.onclick = v.act;
+      }
+      if (st.state === "signing-in") poll = setTimeout(load, 2000); // R3967
+    }
+
+    function fail(err) {
+      action.disabled = false;
+      errorLine.textContent = String(err);
+      errorLine.hidden = false;
+    }
+
+    async function request(method, path, data) {
+      const res = await fetch(path, {
+        method,
+        headers: data ? {"Content-Type": "application/json"} : {},
+        body: data ? JSON.stringify(data) : undefined,
+      });
+      if (!res.ok) throw new Error((await res.text()).trim() || res.statusText);
+      return res.json();
+    }
+
+    function load() {
+      request("GET", "/luhmann/setup/state").then(show, fail);
+    }
+
+    function post(path, data) {
+      action.disabled = true;
+      request("POST", path, data).then(show, fail);
+    }
+
+    function sendCode() {
+      const code = document.getElementById("code").value.trim();
+      if (code) post("/luhmann/setup/code", {code});
+    }
+
+    // R3968: nothing starts until the user presses the button.
+    function launch() {
+      action.disabled = true;
+      message.textContent = "Starting Luhmann…";
+      request("POST", "/luhmann/setup/launch").then(res => {
+        if (res.session) location.href = "/luhmann-terminal.html";
+        else show(res);
+      }, fail);
+    }
+
+    load();
+  </script>
+</body>
+</html>

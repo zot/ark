@@ -27,13 +27,13 @@ import (
 // fakePtyEnv is an inert PtyEnv for the fan-out tests (no seat, no roster).
 type fakePtyEnv struct{}
 
-func (fakePtyEnv) SeatOwner() string                   { return "" }
-func (fakePtyEnv) ForceReleaseSeat()                   {}
-func (fakePtyEnv) ReleaseSeat(string)                  {}
-func (fakePtyEnv) RecordHostedExits(string, string)    {}
-func (fakePtyEnv) PublishLaunchOutcome(string, string) {}
-func (fakePtyEnv) LuhmannDir() string                  { return "" }
-func (fakePtyEnv) PoolRosterCount() int                { return 0 }
+func (fakePtyEnv) SeatOwner() string                  { return "" }
+func (fakePtyEnv) ForceReleaseSeat()                  {}
+func (fakePtyEnv) ReleaseSeat(string)                 {}
+func (fakePtyEnv) RecordHostedExits(string, string)   {}
+func (fakePtyEnv) PublishLaunchOutcome(string, error) {}
+func (fakePtyEnv) LuhmannDir() string                 { return "" }
+func (fakePtyEnv) PoolRosterCount() int               { return 0 }
 
 // LuhmannChildArgv returns a command that cannot exist, so a test that reaches
 // the fork fails at exec rather than starting a real `claude` (R3329).
@@ -776,9 +776,13 @@ func (e *recordingPtyEnv) RecordHostedExits(session, reason string) {
 	e.mu.Unlock()
 }
 
-func (e *recordingPtyEnv) PublishLaunchOutcome(session, failure string) {
+func (e *recordingPtyEnv) PublishLaunchOutcome(session string, failure error) {
+	msg := ""
+	if failure != nil {
+		msg = failure.Error()
+	}
 	e.mu.Lock()
-	e.published = append(e.published, session+"/"+failure)
+	e.published = append(e.published, session+"/"+msg)
 	e.mu.Unlock()
 }
 
@@ -941,7 +945,11 @@ func TestLaunchOutcomeContent(t *testing.T) {
 		{"blank reason is nothing to say", "", "   \n ", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got := launchOutcomeContent(tc.session, tc.failure)
+			var failure error
+			if tc.failure != "" {
+				failure = errors.New(tc.failure)
+			}
+			got := launchOutcomeContent(tc.session, failure)
 			if string(got) != tc.want {
 				t.Errorf("got %q, want %q", got, tc.want)
 			}

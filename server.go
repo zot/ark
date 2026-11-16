@@ -116,6 +116,8 @@ type Server struct {
 	// hosted Luhmann session and fans its output out to attached clients. nil of
 	// no session hosted; never proactively started (R3114).
 	ptyHost *PtyHost
+	// luhmannSetup owns the setup page's sign-in (R3969); nil until Serve builds it.
+	luhmannSetup *LuhmannSetup
 
 	// openFile opens a file in the desktop's viewer for POST /file/open
 	// (R3939); nil means OpenExternal. Tests set it so nothing really opens.
@@ -456,6 +458,7 @@ func Serve(dbPath string, opts ServeOpts) error {
 	// R3116: the managed-PTY host. Constructed unconditionally (its actor is
 	// idle until Launch), but it never starts `claude` on its own (R3114).
 	srv.ptyHost = NewPtyHost(srv)
+	srv.luhmannSetup = srv.newServerLuhmannSetup() // R3969
 
 	// CRC: crc-Server.md | Seq: seq-rebuild-read-serve.md#2.2 | R2988
 	// In rebuild read-only mode, skip every background subsystem — recall
@@ -783,6 +786,10 @@ func (srv *Server) gracefulShutdown(reason string) {
 	}
 	if srv.watcher != nil {
 		srv.watcher.Close()
+	}
+	// R3978: a sign-in outlives the server otherwise, waiting forever.
+	if srv.luhmannSetup != nil {
+		srv.luhmannSetup.Close()
 	}
 	// R3873: the database drains and closes while the socket stays open,
 	// answering 503 (gateShutdown); the listener closes only after, so the
@@ -4796,6 +4803,12 @@ func (srv *Server) handleShowInFolder(w http.ResponseWriter, r *http.Request) {
 // indexed file content to the browser.
 // CRC: crc-Server.md | Seq: seq-content-fetching.md | R1151-R1153
 func (srv *Server) registerContentRoutes() {
+	// R3974: the Luhmann setup endpoints, loopback-only.
+	if srv.luhmannSetup != nil {
+		for pattern, h := range srv.luhmannSetup.routes() {
+			srv.uiRuntime.UIHandleFunc(pattern, h)
+		}
+	}
 	srv.uiRuntime.UIHandleFunc("GET /fetch/", srv.handleContentFetch)
 	srv.uiRuntime.UIHandleFunc("GET /content/", srv.handleContentView)
 	srv.uiRuntime.UIHandleFunc("GET /raw/", srv.handleContentRaw)
@@ -6190,6 +6203,18 @@ func (srv *Server) registerLuaFunctions() {
 				}
 			}()
 			L.Push(lua.LTrue)
+			return 1
+		}))
+
+		// sys.luhmannSetupURL() — the Luhmann setup page's URL on the UI port,
+		// or nil when the UI is not running. Runs no check (R3963).
+		// CRC: crc-Server.md | R3963
+		L.SetField(sysTable, "luhmannSetupURL", L.NewFunction(func(L *lua.LState) int {
+			if url := srv.luhmannSetupURL(); url != "" {
+				L.Push(lua.LString(url))
+			} else {
+				L.Push(lua.LNil)
+			}
 			return 1
 		}))
 

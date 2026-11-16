@@ -42,8 +42,13 @@ Opened by Bill, 2026-11-03.
         mini-spec pass needed (Bill).
 - [x] ~~**Item 13 — documentation links use the UI port.**~~ **LANDED (2026-11-16 — `#248`.)** See Item 13.
 - [x] ~~**Item 14 — `compressPath` handles Windows paths.**~~ **LANDED (2026-11-12 — `#240`.)** `/ui-fast`. Traced; the repair is left. See Item 14.
-- [ ] **Item 15 — Luhmann's setup page: find or install the CLI, then sign in.**
-      **OPEN (not queued.)** `/mini-spec`. See Item 15.
+- **Item 15 — Luhmann's setup page: find the CLI, then sign in.** See Item 15.
+  - [x] ~~**15.1 — the page, the checks, sign-in and launch routing.**~~ **LANDED (2026-11-16 — `#254`.)**
+        `/mini-spec`; testable on Linux.
+  - [ ] **15.2 — the app's Luhmann start button goes to the page.** **OPEN (#255.)**
+        `/ui-fast`; waits on 15.1.
+  - [ ] **15.3 — Item 2's closing test on `windows-gpu`.** **OPEN (not queued.)**
+        Waits on 15.1 and 15.2.
 - [x] ~~**Item 16 — reuse the Claude desktop app's copy of the CLI.**~~ **LANDED
       (2026-11-08.)** ark finds the CLI at every launch, desktop copy first; the
       librarian uses the same search. macOS desktop layout open (O257). See Item 16.
@@ -323,18 +328,27 @@ Items 10 to 14 came out of Item 2's first run; Bill's calls on each,
 
 - **Item 15.** Only Luhmann needs the Claude Code CLI. When it is missing or
   signed out, `ark luhmann launch` and the UI's Luhmann start button both go to
-  one page that ark serves: it confirms, finds or installs the CLI, and signs it
-  in (Bill, 2026-11-03). DECIDED (Bill, 2026-11-03): the page is a plain HTTP
+  one page that ark serves: it confirms, finds ~~or installs~~ the CLI, and signs it
+  in (Bill, 2026-11-03; install struck 2026-11-16, below). DECIDED (Bill, 2026-11-03): the page is a plain HTTP
   path on the UI server, like `/content` and `/luhmann/pty`, not part of the
   Frictionless machinery, so the UI's start button only needs to link to it. The terminal command prints the page's URL and opens it
   with `OpenExternal` (#202). The two conditions are checked separately, so a
   user with a signed-in CLI never sees the page: is there a CLI (Item 16's
-  order), and does `claude auth status` (JSON, `"loggedIn"`) say signed in. An
+  order), and does `claude auth status` (JSON, `"loggedIn"`) say signed in. ~~An
   install runs Anthropic's own installer after the user confirms, then is called
   by its full path, since the installer's PATH change does not reach a running
-  server. Sign-in runs `claude auth login` from the server; the CLI opens the
+  server.~~ **Superseded 2026-11-16 (below): ark never runs an installer.** Sign-in runs `claude auth login` from the server; the CLI opens the
   browser itself, the page shows the URL it prints as a fallback, and polls
   `claude auth status` until it reads signed in.
+
+  DECIDED (Bill, 2026-11-16): **no install.** When the locator (Item 16) finds no
+  CLI, the page shows where ark looked (R3848's list) and tells the user to
+  install the Claude desktop app or Claude Code themselves, with a button that
+  checks again. ark never runs an installer; the desktop app's copy is what the
+  locator searches first, so that is the route the page names first. And the
+  item splits in three (status block): 15.1 the Go side, testable on Linux;
+  15.2 the app's start button, a `/ui-fast` pass; 15.3 the Windows closing test
+  below.
 
   **Closing test, moved here from Item 2 (Bill, 2026-11-03).** Item 2 could not
   reach the managed-pty browser transport or anything Luhmann, because both

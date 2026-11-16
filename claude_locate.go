@@ -1,7 +1,6 @@
 package ark
 
 import (
-	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -67,17 +66,26 @@ func (s claudeSearch) find() (string, error) {
 	return "", claudeNotFound(looked)
 }
 
+// claudeNotFoundError is the R3848 error. It carries the places searched so the
+// setup check can show them without parsing the message (R3957).
+// CRC: crc-ClaudeLocator.md | R3848, R3957
+type claudeNotFoundError struct{ looked []string }
+
+func (e *claudeNotFoundError) Error() string { return claudeNotFoundText(e.looked) }
+
 // claudeNotFound is the R3848 error: every place searched, then the way to
 // point ark at a copy by hand.
 // CRC: crc-ClaudeLocator.md | R3848
-func claudeNotFound(looked []string) error {
+func claudeNotFound(looked []string) error { return &claudeNotFoundError{looked: looked} }
+
+func claudeNotFoundText(looked []string) string {
 	var b strings.Builder
 	b.WriteString("Luhmann needs the Claude Code CLI, and ark could not find it. It looked in:\n")
 	for _, l := range looked {
 		b.WriteString("- " + l + "\n")
 	}
 	b.WriteString("Install the Claude desktop app or Claude Code, or point ark at a copy by setting `command` under `[luhmann]` in ~/.ark/ark.toml, for example `command = ['/path/to/claude', '--model', 'opus']`.")
-	return errors.New(b.String())
+	return b.String()
 }
 
 func (s claudeSearch) exeName() string {

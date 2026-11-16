@@ -160,7 +160,7 @@ type PtyEnv interface {
 	// PublishLaunchOutcome announces a launch on the pub/sub integration plane
 	// (R3326). Exactly one argument is set: session on a confirmed launch,
 	// failure on an abandoned one.
-	PublishLaunchOutcome(session, failure string)
+	PublishLaunchOutcome(session string, failure error)
 	LuhmannDir() string   // ~/.ark/luhmann — the hosted session's cwd
 	PoolRosterCount() int // pool-secretary roster size (R3124)
 	// LuhmannChildArgv resolves the child's command line from the launch's
@@ -349,10 +349,10 @@ func (h *PtyHost) LaunchReserved(bootstrap, model string) (sessionID string, err
 	defer func() {
 		if err != nil {
 			h.ReleaseReservation()
-			h.env.PublishLaunchOutcome("", err.Error())
+			h.env.PublishLaunchOutcome("", err)
 			return
 		}
-		h.env.PublishLaunchOutcome(sessionID, "")
+		h.env.PublishLaunchOutcome(sessionID, nil)
 	}()
 
 	// Clear any prior seat claim so the new session's --first is the one we

@@ -10,9 +10,12 @@ package main
 import (
 	"bufio"
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -61,6 +64,15 @@ func luhmannLaunchAction(_ context.Context, c *ucli.Command) error {
 		Session string `json:"session"`
 	}
 	if err := proxyDecode(client, "POST", "/luhmann/launch", body, &resp); err != nil {
+		// R3960: a missing or signed-out CLI points at the setup page.
+		if msg, url := setupFromError(err); msg != "" {
+			fmt.Fprintln(os.Stderr, "error: "+msg)
+			if url != "" {
+				fmt.Fprintln(os.Stderr, "Opening the setup page: "+url)
+				_ = openSetupPage(url)
+			}
+			os.Exit(1)
+		}
 		fatal(err)
 	}
 	fmt.Printf("Luhmann session launched (session %s). Attach with `ark luhmann attach`.\n", resp.Session)
@@ -293,4 +305,26 @@ func pipeInput(conn net.Conn, exit func(string)) {
 			return
 		}
 	}
+}
+
+// openSetupPage opens the Luhmann setup page; a variable so tests open nothing.
+var openSetupPage = ark.OpenExternal
+
+// setupFromError reads a setup error out of a launch's failure: a 409 whose
+// JSON body carries `error`, and `setup` when the UI can show the page. Any
+// other failure gives "" (R3960).
+// CRC: crc-PtyAttach.md | Seq: seq-luhmann-setup.md#1.6.1 | R3960
+func setupFromError(err error) (msg, url string) {
+	var pe *proxyStatusError
+	if !errors.As(err, &pe) || pe.status != http.StatusConflict {
+		return "", ""
+	}
+	var body struct {
+		Error string `json:"error"`
+		Setup string `json:"setup"`
+	}
+	if json.Unmarshal(pe.body, &body) != nil {
+		return "", ""
+	}
+	return body.Error, body.Setup
 }

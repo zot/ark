@@ -9,6 +9,7 @@ package ark
 
 import (
 	"encoding/json"
+	"errors"
 	"net"
 	"net/http"
 	"path/filepath"
@@ -28,6 +29,9 @@ const (
 	// published rather than swallowed because a user who pressed Launch would
 	// otherwise get nothing at all for as long as the seat-claim timeout runs.
 	tagLuhmannLaunchFailed = "luhmann-launch-failed"
+	// tagLuhmannSetup carries the setup page's URL beside a launch that failed
+	// because the CLI is missing or signed out (R3962).
+	tagLuhmannSetup = "luhmann-setup"
 )
 
 // --- Server as PtyEnv (R3124, R3125, R3126) ---------------------------------
@@ -76,9 +80,29 @@ func (srv *Server) LuhmannDir() string { return luhmannCwd() }
 // config so the rule lives in exactly one place (R3329, R3330, R3331), and
 // handing it the real search for `claude`, run at this launch (R3845). PtyEnv —
 // this indirection is what keeps the host free of any config dependency.
-// CRC: crc-Server.md | R3329, R3845
+// Without a `command` override it first runs the readiness check (R3956): a
+// missing or signed-out CLI fails the launch with a setup error before the fork,
+// and the CLI the check found is the one the argv names, so the search runs once.
+// CRC: crc-Server.md | Seq: seq-luhmann-setup.md#1.2 | R3329, R3845, R3956
 func (srv *Server) LuhmannChildArgv(model string) ([]string, error) {
-	return srv.db.Config().Luhmann.EffectiveChildArgv(model, locateClaude)
+	return luhmannChildArgv(srv.db.Config().Luhmann, model, func() (string, error) {
+		return checkReady(locateClaude, runAuthStatus, srv.luhmannSetupURL())
+	})
+}
+
+// luhmannChildArgv is LuhmannChildArgv's decision, with the readiness check
+// handed in so a test can tell whether it ran: skipped under a `command`
+// override, otherwise run first, its CLI the one the argv names (R3956).
+// CRC: crc-Server.md | Seq: seq-luhmann-setup.md#1.2 | R3956
+func luhmannChildArgv(lc LuhmannConfig, model string, ready func() (string, error)) ([]string, error) {
+	if len(lc.Command) > 0 {
+		return lc.EffectiveChildArgv(model, locateClaude)
+	}
+	cli, err := ready()
+	if err != nil {
+		return nil, err
+	}
+	return lc.EffectiveChildArgv(model, func() (string, error) { return cli, nil })
 }
 
 // PoolRosterCount is the pool-secretary roster size for status (R3124). PtyEnv.
@@ -125,16 +149,22 @@ func (srv *Server) RecordHostedExits(_, reason string) {
 // loose prose rather than as part of the reason. Fields folds every run of
 // whitespace, newlines included, into single spaces.
 // CRC: crc-Server.md | R3326
-func launchOutcomeContent(session, failure string) []byte {
+func launchOutcomeContent(session string, failure error) []byte {
 	tag, value := tagLuhmannHosted, session
-	if session == "" {
-		tag, value = tagLuhmannLaunchFailed, failure
+	if session == "" && failure != nil {
+		tag, value = tagLuhmannLaunchFailed, failure.Error()
 	}
 	value = strings.Join(strings.Fields(value), " ")
 	if value == "" {
 		return nil // never publish an empty-valued tag
 	}
-	return []byte("@" + tag + ": " + value + "\n")
+	content := "@" + tag + ": " + value + "\n"
+	// R3962: a setup error points the app at the page.
+	var se *LuhmannSetupError
+	if errors.As(failure, &se) && se.URL != "" {
+		content += "@" + tagLuhmannSetup + ": " + se.URL + "\n"
+	}
+	return []byte(content)
 }
 
 // PublishLaunchOutcome announces a launch's outcome on the pub/sub integration
@@ -148,7 +178,7 @@ func launchOutcomeContent(session, failure string) []byte {
 // there. Failures are logged rather than returned, since a launch that worked
 // must not be reported as failed because its announcement did not land. PtyEnv.
 // CRC: crc-Server.md | R3326
-func (srv *Server) PublishLaunchOutcome(session, failure string) {
+func (srv *Server) PublishLaunchOutcome(session string, failure error) {
 	if srv.db == nil {
 		return
 	}
@@ -184,6 +214,18 @@ func (srv *Server) handleLuhmannLaunch(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewDecoder(r.Body).Decode(&req)
 	sid, err := srv.ptyHost.Launch(req.Bootstrap, req.Model)
 	if err != nil {
+		// R3961: a setup error is JSON, so the CLI can open the page.
+		var se *LuhmannSetupError
+		if errors.As(err, &se) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusConflict)
+			body := map[string]string{"error": se.Error()}
+			if se.URL != "" {
+				body["setup"] = se.URL
+			}
+			_ = json.NewEncoder(w).Encode(body)
+			return
+		}
 		http.Error(w, err.Error(), http.StatusConflict)
 		return
 	}

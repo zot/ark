@@ -488,9 +488,22 @@ func proxyRaw(client *http.Client, method, path string, body any) ([]byte, error
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("server error (%d): %s", resp.StatusCode, strings.TrimSpace(string(respBody)))
+		return nil, &proxyStatusError{status: resp.StatusCode, body: respBody}
 	}
 	return respBody, nil
+}
+
+// proxyStatusError is a non-200 answer from the server. Its text is the one
+// every caller has always printed; a caller that needs the body (a setup
+// error's JSON, R3960) reads it with errors.As.
+// CRC: crc-PtyAttach.md | R3960
+type proxyStatusError struct {
+	status int
+	body   []byte
+}
+
+func (e *proxyStatusError) Error() string {
+	return fmt.Sprintf("server error (%d): %s", e.status, strings.TrimSpace(string(e.body)))
 }
 
 // proxyDecode sends a request and decodes the JSON response into v.
