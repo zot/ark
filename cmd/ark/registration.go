@@ -1,9 +1,10 @@
 package main
 
-// CRC: crc-Registration.md | Seq: seq-install.md#1.13 | R3680, R3681, R3682, R3695
+// CRC: crc-Registration.md | Seq: seq-install.md#1.13 | R3680, R3681, R3682, R3695, R3986
 //
-// The per-user Windows registration of an install: ~\.ark on the user Path and
-// ark's entry in the installed-apps list (how winget recognizes the install).
+// The per-user Windows registration of an install: ~\.ark on the user Path,
+// ark's entry in the installed-apps list (how winget recognizes the install),
+// and the Ark Start Menu shortcut that runs `ark.exe ui`.
 // The registry work is in registration_windows.go; off Windows it is a no-op.
 // The decisions (which Path entries name the directory, what the entry holds)
 // are pure functions here, so they are tested on every platform.
@@ -30,6 +31,16 @@ const (
 	// uninstallVerb and uninstallYesFlag form the entry's uninstall commands. R3681, R3690
 	uninstallVerb    = "uninstall"
 	uninstallYesFlag = "yes"
+	// shortcutName is the Start Menu entry's file; Windows shows "Ark". R3986
+	shortcutName = "Ark.lnk"
+	// shortcutArgs makes the shortcut `ark.exe ui`, which starts the server
+	// when none runs. R3986
+	shortcutArgs = "ui"
+	// shortcutMinimized is WScript.Shell's WindowStyle for a minimized
+	// window, so the console flickers at most as a taskbar button. R3986
+	shortcutMinimized = 7
+	// shortcutDescription is the shortcut's tooltip.
+	shortcutDescription = "Open ark in your browser"
 )
 
 // registerInstall and unregisterInstall are the platform registration, held in
@@ -148,4 +159,21 @@ func registerForSetup(arkDir, version string) {
 	if changed {
 		fmt.Printf("added %s to your PATH; open a new terminal to run `ark` there\n", arkDir)
 	}
+}
+
+// psQuote single-quotes s for PowerShell, where a quote inside is doubled.
+// R3986
+func psQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", "''") + "'"
+}
+
+// shortcutScript is the PowerShell that writes the Start Menu shortcut through
+// the WScript.Shell object Windows ships: `ark.exe ui`, run from arkDir,
+// minimized, with the exe's icon. R3986
+func shortcutScript(lnk, exe, arkDir string) string {
+	return fmt.Sprintf("$s = (New-Object -ComObject WScript.Shell).CreateShortcut(%s); "+
+		"$s.TargetPath = %s; $s.Arguments = %s; $s.WorkingDirectory = %s; "+
+		"$s.IconLocation = %s; $s.WindowStyle = %d; $s.Description = %s; $s.Save()",
+		psQuote(lnk), psQuote(exe), psQuote(shortcutArgs), psQuote(arkDir),
+		psQuote(exe+",0"), shortcutMinimized, psQuote(shortcutDescription))
 }

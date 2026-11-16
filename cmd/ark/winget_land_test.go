@@ -1,6 +1,6 @@
 package main
 
-// CRC: crc-WingetInstall.md | Test: test-InstallLifecycle.md | R3793, R3794, R3795, R3796
+// CRC: crc-WingetInstall.md | Test: test-InstallLifecycle.md | R3793, R3794, R3795, R3988
 
 import (
 	"bytes"
@@ -14,7 +14,7 @@ import (
 )
 
 // TestWingetInstallLandsOnlyWhenFreshAndNotSilent: the dialog follows a
-// successful fresh setup and nothing else. R3794, R3796
+// successful fresh setup and nothing else. R3794, R3988
 func TestWingetInstallLandsOnlyWhenFreshAndNotSilent(t *testing.T) {
 	const running = "0.6.0"
 	for _, tc := range []struct {
@@ -61,7 +61,7 @@ func TestWingetInstallLandsOnlyWhenFreshAndNotSilent(t *testing.T) {
 }
 
 // TestLandingAsksOnlyWhereSomeoneCanAnswer: each answer and failure, the
-// effects recorded and the line printed. R3793, R3795, R3796
+// effects recorded and the line printed. R3793, R3795, R3988
 func TestLandingAsksOnlyWhereSomeoneCanAnswer(t *testing.T) {
 	const port = 41234
 	fail := errors.New("boom")

@@ -517,6 +517,10 @@
 - **R3939:** `POST /file/open` on the UI port opens `{path}` in the desktop's viewer through the platform opener (R3781). It refuses (403) a request whose remote address is not loopback, since the opener runs on the server's machine, and a file that is not indexed, the rule `mcp.open` follows; a malformed body or empty path is a 400.
 - **R3940:** Content pages (markdown and plain) show an open button with the `box-arrow-up-right` icon beside the pencil, which calls `POST /file/open` for the page's file. It shows only when the page was requested from a loopback address, the file is indexed, and the page is not an embedded preview (`toggle=false`).
 - **R3782:** When the platform opener cannot be started, `ark ui open` prints the URL so the user can visit it by hand.
+- **R3982:** `ark ui` (no subcommand) and `ark ui open`, finding no server running, start `ark serve` in the background from the running executable (as `ark ui install` does, R430, R3798), say they are starting the server, and wait up to 60 seconds for the server's `GET /status` to report its UI running on a port; starting the server never starts a Claude session
+- **R3983:** `ark ui` takes the UI's port from the server's `GET /status` (`uiRunning` with `uiPort`), never from the `ui-port` file, and with a server already running waits at most 5 seconds for that report
+- **R3984:** When the server cannot be started, or its status does not report the UI within the wait, `ark ui` says which and exits 1; a browser it cannot open is not an error and prints the URL to visit (R3782)
+- **R3985:** On Windows, `ark ui` that is the only process attached to its console (started from the Start Menu shortcut or Explorer, not a terminal) hides that console window when it starts, and reports a failure (R3984), or the URL of a browser it could not open, in a message box instead of the console; run from a terminal it hides nothing
 
 ### Dependency
 - **R259:** Ark imports `github.com/zot/ui-engine/cli` as a Go library dependency
@@ -559,8 +563,8 @@
 
 ### ark ui Command
 - **R273:** `ark ui` (no subcommand) opens the default browser to the ui-engine's HTTP URL
-- **R274:** `ark ui` reads `~/.ark/ui-port` to determine the port
-- **R275:** If the server is not running (no ui-port file or port not listening), `ark ui` reports an error
+- **~~R274:~~** (Retired T384 — see R3983) `ark ui` reads `~/.ark/ui-port` to determine the port
+- **~~R275:~~** (Retired T385 — see R3982) If the server is not running (no ui-port file or port not listening), `ark ui` reports an error
 - **R284:** `ark ui run '<lua>'` executes Lua code in the UI session via mcp-port
 - **R285:** `ark ui display <app>` displays an app in the browser via mcp-port
 - **R286:** `ark ui event` waits for the next UI event (long-poll, 120s timeout)
@@ -5548,7 +5552,7 @@ reason.
 - **R3793:** `ark _winget-install` refuses off Windows and on a symlinked `~/.ark/ark`, never prompts on the console (its one question is the R3794 dialog), and exits non-zero on any failure; the dialog and what follows it never fail the install.
 - **R3794:** After a fresh install (R3687) whose setup succeeded, without `--silent`, and when the process's window station is visible, `ark _winget-install` asks in a Windows Yes/No message box whether to start ark and open it in the browser. An upgrade (R3688) or a registration-only run (R3689) never asks.
 - **R3795:** On Yes, `ark _winget-install` starts `ark serve` in the background unless a server is already running, waits a bounded time until the server's `/status` reports its UI running with a port, then opens `http://127.0.0.1:<port>` with the platform opener (R3781). A server that does not start or a UI that does not come up in time prints how to start ark by hand.
-- **R3796:** On No, or with no visible window station, `ark _winget-install` prints how to start ark later (`ark serve`, then `ark ui`) and starts nothing. With `--silent` it shows nothing, prints no such line, and starts nothing.
+- **~~R3796:~~** (Retired T386 — see R3988) On No, or with no visible window station, `ark _winget-install` prints how to start ark later (`ark serve`, then `ark ui`) and starts nothing. With `--silent` it shows nothing, prints no such line, and starts nothing.
 - **R3797:** The winget manifest's `Silent` installer switch passes `_winget-install --silent`; `SilentWithProgress` (winget's default mode) and `Interactive` pass `_winget-install` alone.
 - **R3798:** On Windows, starting the server in the background (`ark install`'s R430, and R3795) runs `ark serve` with no console window, in its own process group, breaking away from the caller's job where the job allows it and starting inside the job otherwise.
 - **R3690:** `ark uninstall` refuses on a symlinked `~/.ark/ark`. It lists what it will remove and what it will keep and asks for confirmation unless given `--yes`; any answer but yes, or no answer, changes nothing.
@@ -5561,6 +5565,9 @@ reason.
 - **R3697:** `ark uninstall` keeps the database, `ark.toml`, app storage, edited installed files, and anything the manifest does not record, and ends by saying what it kept, where, and that deleting `~/.ark` removes the rest.
 - **R3698:** The install manifest records, and `ark update` refreshes, every file the bundle ships: the `html`, `lua`, `viewdefs`, `apps`, `skills`, `agents` and `install` trees, `patterns`, `resources`, and the top-level `README.md`, `mcp` and `linkapp`.
 - **R3699:** `ark uninstall` removes the server's runtime files: `logs/`, `log/` and the pid file. It keeps `tags.md`, `chimes.md` and `searching/`, which are made with the database and belong to the user's data.
+- **R3986:** On Windows, every global `ark setup` run writes the Start Menu shortcut `Ark.lnk` in the user's own Start Menu Programs folder when it is absent: target the installed `ark.exe`, arguments `ui`, working directory `~\.ark`, the exe's icon, run minimized. It is written through PowerShell's `WScript.Shell` object, started with no window; an existing shortcut is left as it is, and a failure is a warning
+- **R3987:** `ark uninstall` on Windows deletes the Start Menu shortcut `Ark.lnk`; an absent one is not an error
+- **R3988:** On No, or with no visible window station, `ark _winget-install` prints how to start ark later (Ark in the Start Menu, or `ark ui` in a new terminal, which starts the server itself) and starts nothing. With `--silent` it shows nothing, prints no such line, and starts nothing.
 
 ## Feature: Requested update, staged for the next serve
 **Source:** specs/main.md

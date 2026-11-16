@@ -280,6 +280,8 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] crc-Registration.md → `cmd/ark/registration.go`, `cmd/ark/registration_windows.go`, `cmd/ark/registration_other.go`
 - [x] crc-WingetInstall.md → `cmd/ark/winget_install.go`, `cmd/ark/winget_land.go`, `cmd/ark/winget_land_windows.go`, `cmd/ark/winget_land_other.go`
 - [x] crc-Opener.md → `opener.go`
+- [x] crc-UIOpener.md → `cmd/ark/ui_open.go`, `cmd/ark/ui_open_windows.go`, `cmd/ark/ui_open_other.go`
+- [x] seq-ui-open.md → `cmd/ark/ui_open.go`, `cmd/ark/main.go`
 - [x] crc-Uninstaller.md → `cmd/ark/uninstall.go`, `cmd/ark/selfdelete_windows.go`, `cmd/ark/selfdelete_other.go`, `cmd/ark/install_lifecycle.go`
 - [x] crc-StagedUpdate.md → `cmd/ark/staged_update.go`, `cmd/ark/staged_update_unix.go`, `cmd/ark/staged_update_windows.go`, `cmd/ark/update.go`, `cmd/ark/main.go`
 - [x] crc-UpdateBridge.md → `update_bridge.go`, `server.go`
@@ -455,6 +457,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] test-UIPort.md → `ui_port_test.go`, `cmd/ark/ui_status_line_test.go`
 - [x] test-LuhmannSetup.md → `luhmann_setup_test.go`, `cmd/ark/luhmann_setup_cli_test.go`
 - [x] test-HiddenCommand.md → `proc_test.go`, `proc_windows_test.go`
+- [x] test-UIOpener.md → `cmd/ark/ui_open_test.go`
 - [x] test-ClaudeLocator.md → `claude_locate_test.go`, `config_test.go`
 - [x] test-TaglessChunker.md → `tagless_test.go`
 - [x] test-ConfigSave.md → `configfile_test.go`
@@ -1484,3 +1487,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] O278: UI port wiring has no test (R3950-R3953): startUIEngine honoring a refusal, ReloadUIEngine's refusal error, and GET /status carrying uiPortTaken run only against a live flib runtime, so only the pure pieces (chooseUIPort, UIConfig, uiStatusLine) are tested. Live check 2026-11-16 (Linux, a short-HOME `ark serve` from a bundled build): with 4214 free the UI bound it and `ark ui reload` kept it; with 4214 held and defaults, the log named the taken port, the UI ran on a random port, `ark status` and `ark ui status` both printed `ui: running (port N; port 4214 was taken)`, and a reload kept port N; with `port_fallback = false` the log named the port, no UI listener was open, the server answered, and both printed the refusal line. Not reached: ReloadUIEngine's refusal, which needs another program to take the port between the reload's shutdown and its re-bind.
 - [ ] O279: Luhmann setup live check 2026-11-16 (Linux, short-HOME ark serve, Claude config isolated by CLAUDE_CONFIG_DIR, no display): ark luhmann launch printed the setup error and URL and exited 1; tmp://luhmann/launch.md carried @luhmann-setup; the page showed Signed out, then Signing in with the CLI's fallback link and code box, and the CLI's reply to a bad code; No CLI listed the places looked; Ready read against a signed-in config; ark stop killed a running sign-in. Not reached: a sign-in completing to Ready (needs a real account signed in through the page, in an isolated config), and Start Luhmann from the page (starts a paid session). Item 15.3 runs both on Windows.
 - [x] O280: Windows: the setup check runs claude auth status (and the page claude auth login) as console programs from ark serve, with no flag hiding their console. On a desktop-started server that may flash a console window at every launch; unmeasured. Check during graphic-user 15.3, and compare with Item 25's console flicker. Answered 2026-11-16 (#256): a desktop-started server ran `claude auth status` five times with no flash, since ark's detached start gives the server a hidden console its children share; the library now also creates every subprocess with `CREATE_NO_WINDOW` (R3979).
+- T384: R274 retired by R3983 (ark ui reads the port from the server's status, not the ui-port file (#257))
+- T385: R275 retired by R3982 (ark ui starts the server instead of reporting it absent (#257))
+- T386: R3796 retired by R3988 (the landing's start-later hint names the Start Menu and ark ui (#257))
+- [ ] O281: #257 Windows desktop check: Register's shortcut (ensureShortcut via PowerShell, read back), uninstall removing it, and ark ui from the Start Menu hiding its console (hideOwnConsole: SW_HIDE plus FreeConsole) with at most a taskbar flicker, including when Windows Terminal is the default terminal; failures land in a message box. Only the pure parts (shortcutScript, UIOpener.Run) are unit-tested.

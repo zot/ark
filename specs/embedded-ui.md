@@ -136,9 +136,34 @@ restart.
 
 ## ark ui command
 
-`ark ui` with no subcommand opens the browser to the UI. It reads
-`ui-port` and opens the URL. If the server is not running, it
-reports that.
+`ark ui` with no subcommand (and `ark ui open`, the same command) opens
+the browser to the UI, starting the server first when none is running
+(DECIDED, Bill, 2026-11-16). It is the one way in for someone who does not
+live in a terminal, so it does not ask them to run `ark serve` first.
+
+- **No server running.** `ark ui` starts `ark serve` in the background from
+  its own executable, the way `ark ui install` does (no console window on
+  Windows, its own process group, out of the caller's job), says it is
+  starting the server, and waits up to 60 seconds for the server's own status
+  (`GET /status`) to report its UI running on a port. Starting the server
+  starts only what `ark serve` starts; it never starts a Claude session.
+- **A server already running.** `ark ui` waits at most 5 seconds for that
+  same report, which covers a server that is still starting.
+- **The port** comes from the server's status, not from the `ui-port` file,
+  so a file left behind by a server that died is never opened.
+- **Failure.** A server that cannot be started, or a UI the status does not
+  report in time, is an error: `ark ui` says which and exits 1. A browser that
+  cannot be opened is not; it prints the URL to visit instead.
+
+**On Windows, from the Start Menu.** The Start Menu shortcut (setup step 8,
+[main.md](main.md)) runs `ark.exe ui`, and `ark.exe` is a console program, so
+Windows gives it a console window of its own. When `ark ui` finds it is the
+only process attached to its console (started from the shortcut or Explorer,
+not from a terminal), it hides that window at once, and reports any failure,
+or the URL of a browser it could not open, in a message box instead, since no
+one would see the console. The shortcut also starts it minimized, so at most a
+taskbar button flickers before the hide. Run from a terminal, `ark ui` shares
+that terminal's console and hides nothing.
 
 `ark ui` also serves as the gateway for all UI operations,
 replacing the `.ui/mcp` shell script:

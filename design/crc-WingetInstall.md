@@ -1,5 +1,5 @@
 # WingetInstall
-**Requirements:** R3686-3689, R3793-3797
+**Requirements:** R3686-3689, R3793-3795, R3797, R3988
 
 `ark _winget-install`, the installer the winget package runs. winget downloads
 `ark.exe` to a temporary folder and runs it with this verb, on install and on
@@ -20,7 +20,7 @@ the landing dialog after a fresh install.
   - No install present (R3683): run global setup, which installs fresh or
     reinstalls over the kept data and registers (R3687); when it succeeds and
     Silent is false, Land (R3794). Silent prints nothing and starts nothing
-    (R3796).
+    (R3988).
   - Installed version older than the running one, unreadable, or not a release
     version: stop a
     running server (R3481), swap the running binary's own bytes over the
@@ -49,8 +49,9 @@ effect it drives is a Windows call.
   binary, which is winget's temporary download), WaitUI (polls the server's
   `/status` until UIRunning with a port, bounded), Open (`ark.OpenExternal`),
   Out.
-- Run(): no visible desktop, or No → print how to start later (`ark serve`,
-  then `ark ui`) and start nothing (R3796). Yes → Start unless Running, WaitUI,
+- Run(): no visible desktop, or No → print how to start later (Ark in the
+  Start Menu, or `ark ui`, which starts the server itself) and start nothing
+  (R3988). Yes → Start unless Running, WaitUI,
   Open `http://127.0.0.1:<port>` (R3795). A failed start, a UI that never
   reports, or a failed open prints what to do by hand; Run returns nothing, so
   nothing here fails the install (R3793).

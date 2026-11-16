@@ -831,7 +831,7 @@ When the marker is absent, setup runs the global install in order:
    this a default install points at a model it never fetched and search
    silently falls back to trigram-only (R1276).
 
-8. **On Windows, register the install.** Two per-user entries, neither
+8. **On Windows, register the install.** Three per-user entries, none
    needing elevation. `~\.ark` joins the user `Path` (the `HKCU\Environment`
    value), added only when no entry already names that directory, and setup
    announces the change to the system so terminals opened afterwards find
@@ -841,10 +841,19 @@ When the marker is absent, setup runs the global install in order:
    name `Zot.Ark`, the running version, the publisher, `~\.ark` as the install
    location, and `ark.exe uninstall` (with `--yes` as the quiet form) as the
    way to remove it. Windows lists ark like any installed program, and winget
-   recognizes the install by this entry. Unlike the steps above, this one does
-   not wait on the marker: every setup on Windows checks both entries and adds
-   or corrects what is missing, so an install made before this step gains it
-   from a plain re-run of `ark setup`.
+   recognizes the install by this entry. And a Start Menu shortcut, `Ark`
+   (`Ark.lnk` in the user's own Start Menu Programs folder), that runs
+   `~\.ark\ark.exe ui` from `~\.ark`, with the exe's icon, started
+   minimized: choosing Ark in the Start Menu starts ark if it is not running
+   and opens it in the browser ([embedded-ui.md](embedded-ui.md), "ark ui
+   command"). Setup writes the shortcut through PowerShell's `WScript.Shell`
+   object, which Windows ships, rather than a library of its own; it runs with
+   no window. Setup writes it only when it is absent, and leaves an existing
+   one as the user may have changed it. Unlike the steps above, this one does
+   not wait on the marker: every setup on Windows checks all three entries and
+   adds or corrects what is missing, so an install made before this step gains
+   it from a plain re-run of `ark setup`. A failure here is a warning, since
+   the install itself is complete.
 
 9. **Report, and note the next session.** Setup prints that newly
    installed agents appear in the *next* Claude session, since agent
@@ -1096,7 +1105,8 @@ server is already running) so that it outlives the installer: no console
 window, its own process group, and out of winget's job where Windows allows.
 It then waits, for a bounded time, until the server's own status says its UI
 is running and on which port, and opens that page in the default browser. No
-prints how to start ark later (`ark serve`, then `ark ui`). Nothing about the
+prints how to start ark later (Ark in the Start Menu, or `ark ui` in a new
+terminal, which starts the server itself). Nothing about the
 question can fail the install: a server that will not start, or a UI that does
 not come up in time, prints how to start it by hand, and the install still
 succeeds.
@@ -1136,7 +1146,8 @@ not stop to ask. It stops a running server first, as setup and update do
 - the llama.cpp libraries setup provisioned, and the embedding model when setup
   downloaded it. A model file that is a link (the developer case) is left alone;
 - the server's runtime files: its logs (`logs/`, `log/`) and its pid file;
-- on Windows, the `~\.ark` entry in the user `Path` and the installed-apps entry.
+- on Windows, the `~\.ark` entry in the user `Path`, the installed-apps entry,
+  and the Start Menu shortcut.
 
 **Kept:** the database, `ark.toml`, app storage, any installed file the user
 has edited (its hash no longer matches), and anything under `~/.ark` that the

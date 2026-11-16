@@ -1,12 +1,13 @@
 package main
 
-// CRC: crc-Registration.md | Test: test-InstallLifecycle.md | R3680, R3681, R3695
+// CRC: crc-Registration.md | Test: test-InstallLifecycle.md | R3680, R3681, R3695, R3986
 //
 // The registration's decisions are pure, so they run on every platform; the
 // registry calls are verified live on Windows.
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -74,5 +75,29 @@ func TestInstalledAppsEntryNamesUninstall(t *testing.T) {
 	}
 	if dwords["NoModify"] != 1 || dwords["NoRepair"] != 1 {
 		t.Errorf("NoModify/NoRepair = %v, want 1", dwords)
+	}
+}
+
+// TestShortcutScript: the shortcut is `ark.exe ui`, minimized, from arkDir,
+// and a quote in a path is doubled rather than ending the string. R3986
+func TestShortcutScript(t *testing.T) {
+	arkDir := `C:\Users\Ann O'Brien\.ark`
+	exe := arkDir + `\ark.exe`
+	lnk := `C:\Users\Ann O'Brien\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Ark.lnk`
+	got := shortcutScript(lnk, exe, arkDir)
+	for _, want := range []string{
+		`CreateShortcut('C:\Users\Ann O''Brien\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Ark.lnk')`,
+		`.TargetPath = 'C:\Users\Ann O''Brien\.ark\ark.exe'`,
+		`.Arguments = 'ui'`,
+		`.WorkingDirectory = 'C:\Users\Ann O''Brien\.ark'`,
+		`.IconLocation = 'C:\Users\Ann O''Brien\.ark\ark.exe,0'`,
+		`.WindowStyle = 7`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("script lacks %s\nscript: %s", want, got)
+		}
+	}
+	if !strings.HasSuffix(got, ".Save()") {
+		t.Errorf("script does not end by saving: %s", got)
 	}
 }

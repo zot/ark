@@ -339,9 +339,10 @@ dispatches operations via proxy or cold-start.
   from configMutationLine naming what changed and where (global or the
   source), on the server path and the cold path alike (R3677).
   Output: +/−/? prefix per line. Proxies to server if running.
-- cmdUI: gateway for all UI operations. Reads mcp-port/ui-port from
-  dbPath. No subcommand → open browser through OpenExternal
-  (crc-Opener), printing the URL if it cannot start (R3782). Subcommands:
+- cmdUI: gateway for all UI operations. Reads mcp-port from dbPath. No
+  subcommand (or `open`) → cmdUIOpen, which runs crc-UIOpener: start the
+  server when none runs, take the port from its status, open the browser
+  through OpenExternal, printing the URL if it cannot start (R3782, R3982). Subcommands:
   run, display, event, checkpoint, audit, status, open, reload, install.
   Each subcommand sends HTTP requests to the mcp-port.
   Replaces the `.ui/mcp` shell script — one binary, no separate script.

@@ -2,13 +2,18 @@
 
 package main
 
-// CRC: crc-Registration.md | Seq: seq-install.md#1.13, seq-install.md#8.8 | R3680, R3681, R3695
+// CRC: crc-Registration.md | Seq: seq-install.md#1.13, seq-install.md#8.8 | R3680, R3681, R3695, R3986, R3987
 //
 // The registry side of the registration. Both entries are under HKCU, so
 // neither needs elevation.
 
 import (
 	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
 	"syscall"
 	"unsafe"
 
@@ -53,11 +58,61 @@ func Register(arkDir, version string) (bool, error) {
 			return changed, err
 		}
 	}
+	// R3986: a shortcut failure never fails the registration, so it cannot
+	// fail a winget install or an update.
+	if err := ensureShortcut(arkDir); err != nil {
+		fmt.Fprintf(os.Stderr, "warning: could not add ark to the Start Menu: %v\n", err)
+	}
 	return changed, nil
 }
 
-// Unregister removes arkDir from the user Path and deletes the installed-apps
-// entry; either one already gone is not an error. R3695
+// shortcutPath is Ark.lnk in the user's own Start Menu Programs folder. R3986
+func shortcutPath() (string, error) {
+	dir, err := windows.KnownFolderPath(windows.FOLDERID_Programs, 0)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, shortcutName), nil
+}
+
+// ensureShortcut writes the shortcut when it is absent, through PowerShell
+// with no window; one already there is left as the user may have changed it.
+// Seq: seq-install.md#1.13.1 | R3986
+func ensureShortcut(arkDir string) error {
+	lnk, err := shortcutPath()
+	if err != nil {
+		return err
+	}
+	if _, err := os.Stat(lnk); err == nil {
+		return nil
+	}
+	cmd := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+		shortcutScript(lnk, filepath.Join(arkDir, arkExeWindows), arkDir))
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))
+	}
+	if _, err := os.Stat(lnk); err != nil {
+		return fmt.Errorf("PowerShell wrote no shortcut: %w", err)
+	}
+	return nil
+}
+
+// removeShortcut deletes the shortcut; an absent one is not an error. R3987
+func removeShortcut() error {
+	lnk, err := shortcutPath()
+	if err != nil {
+		return err
+	}
+	if err := os.Remove(lnk); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+// Unregister removes arkDir from the user Path, deletes the installed-apps
+// entry and the Start Menu shortcut; any of them already gone is not an
+// error. R3695, R3987
 func Unregister(arkDir string) error {
 	if _, err := editUserPath(func(path string) (string, bool) { return pathWithoutEntry(path, arkDir) }); err != nil {
 		return err
@@ -65,7 +120,7 @@ func Unregister(arkDir string) error {
 	if err := registry.DeleteKey(registry.CURRENT_USER, arpSubkey); err != nil && !errors.Is(err, registry.ErrNotExist) {
 		return err
 	}
-	return nil
+	return removeShortcut() // R3987
 }
 
 // editUserPath rewrites the user Path through edit, keeping the value's type

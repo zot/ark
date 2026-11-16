@@ -1416,8 +1416,9 @@ libs, and downloads the configured embedding model if it is missing. It
 copies no skills or agents — the `~/.claude/` entries are directory links
 (symlink on Unix, junction on Windows). It prints that new agents appear
 in the next Claude session. On Windows it also registers the install:
-`~\.ark` on the user `Path`, and an installed-apps entry whose uninstall
-command is `ark.exe uninstall`. With the marker present the global part does
+`~\.ark` on the user `Path`, an installed-apps entry whose uninstall
+command is `ark.exe uninstall`, and an `Ark` Start Menu shortcut that runs
+`ark.exe ui` (written only when absent). With the marker present the global part does
 nothing except that registration, which every run on Windows checks and
 repairs. Requires the running binary to be bundled.
 
@@ -1442,7 +1443,7 @@ after the process exits), every installed file whose hash still matches the
 install manifest, setup's directory links in `~/.claude/` and `~/.ark/lua/`
 (links only, never a real directory), the provisioned llama libs and a
 downloaded model (a linked model is left), and on Windows the `Path` and
-installed-apps entries. Keeps the database, `ark.toml`, app storage, edited
+installed-apps entries and the Start Menu shortcut. Keeps the database, `ark.toml`, app storage, edited
 installed files, and anything the manifest does not record, and ends by
 saying what it kept and where. Lists both and asks first unless `--yes`.
 Stops a running server first; refuses on a symlinked `~/.ark/ark`.
@@ -1769,14 +1770,15 @@ ark ui variables
 
 Most UI subcommands require the server: they send HTTP requests
 through `<dir>/ark.sock`, and most are thin wrappers over Lua API
-endpoints. Three do not need one: `open` (the no-args default);
+endpoints. Three do not need one: `open` (the no-args default), which
+starts one when it finds none;
 `patterns`, which is a plain directory walk over `~/.ark/patterns/` and
 never opens a socket; and `conflicts`, which asks the server when one is
 up and otherwise computes from disk.
 
 | Subcommand | Behavior |
 |------------|----------|
-| (none) | Read `<dir>/ui-port`, open the browser with the platform opener (`open` on macOS, `rundll32 url.dll,FileProtocolHandler` on Windows, `xdg-open` elsewhere); print the URL if it cannot start |
+| (none), `open` | Start `ark serve` in the background when no server is running and wait up to 60 s (5 s for one already running) for `GET /status` to report the UI's port; open the browser with the platform opener (`open` on macOS, `rundll32 url.dll,FileProtocolHandler` on Windows, `xdg-open` elsewhere); print the URL if it cannot start. A server that will not start or a UI not reported in time exits 1. On Windows, alone on its console (the Start Menu shortcut), it hides the console and reports in a message box ([embedded-ui.md](embedded-ui.md#ark-ui-command)) |
 | `audit APP` | `POST /api/ui_audit` — code quality audit |
 | `checkpoint CMD APP [MSG]` | Fossil-backed checkpoints (see below) |
 | `conflicts` | List viewdef-name conflicts between active apps: per losing copy, the viewdef, winning app and file, losing app and file; `no viewdef conflicts` when none. `GET /ui/conflicts` when a server is up, else computed from `~/.ark` with the same ui-engine resolver ([embedded-ui.md](embedded-ui.md#viewdef-conflicts)) |

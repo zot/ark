@@ -18,7 +18,7 @@ Opened by Bill, 2026-11-03.
       standard user at the VM's viewer. Needs Item 1. See Item 3.
 - [x] ~~**Item 4 — land in the UI after install.**~~ **LANDED (2026-11-03 — `#208`.)**
       `/mini-spec`. See Item 4.
-- [ ] **Item 5 — a Start Menu entry.** **OPEN (not queued.)** `/mini-spec`.
+- [x] ~~**Item 5 — a Start Menu entry.**~~ **LANDED (2026-11-16 — `#257`.)** `/mini-spec`.
       See Item 5.
 - [ ] **Item 6 — an `initial_ui` setting, or not.** **OPEN (not queued.)** An
       open fork; see Item 6.
@@ -209,6 +209,11 @@ websocket, and the managed-pty browser transport are all unmeasured on Windows.
   launch an app, and because it is an explicit action it never surprises
   anyone. Whether `ark ui` should start a server it finds down is part of this
   item.
+
+  DECIDED (Bill, 2026-11-16): **`ark ui` starts the server when it finds none
+  running**, then opens the browser. Starting ark is the explicit action the
+  shortcut stands for, so this surprises no one; it never starts a Claude
+  session, which stays a separate, explicit act.
 
 - **Item 6.** The original question. The risk in an ark.toml key that opens the
   browser on every `serve` start is the restart: `ark stop` plus restart, an

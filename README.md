@@ -137,6 +137,9 @@ release.
 # Start the server (one per machine, first wins)
 ~/.ark/ark serve &
 
+# Open the UI in your browser (starts the server first if none is running)
+~/.ark/ark ui
+
 # Add directories to the index
 ~/.ark/ark add ~/notes ~/work/project
 

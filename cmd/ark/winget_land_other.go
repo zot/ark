@@ -2,7 +2,7 @@
 
 package main
 
-// CRC: crc-WingetInstall.md | R3796
+// CRC: crc-WingetInstall.md | R3988
 //
 // `_winget-install` refuses off Windows before it could land; these only keep
 // the landing compiling there, and say there is no one to ask.

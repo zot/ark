@@ -54,7 +54,7 @@ func (w *WingetInstall) Run() error {
 		if err := w.Setup(); err != nil {
 			return err
 		}
-		// R3794, R3796: land after a fresh install, unless silent.
+		// R3794, R3988: land after a fresh install, unless silent.
 		if !w.Silent {
 			w.Land()
 		}

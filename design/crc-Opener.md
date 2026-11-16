@@ -18,7 +18,7 @@ learned Windows.
   background so the long-running server leaves no zombie.
 
 ## Collaborators
-- CLI (cmdUIOpen): opens the browser on the UI URL
+- UIOpener (`ark ui`): opens the browser on the UI URL
 - Server (mcp:open): opens an indexed file
 
 ## Sequences

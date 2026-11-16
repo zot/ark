@@ -619,7 +619,10 @@ or agent appears with no re-copy and Windows installs without
 privilege. Setup also downloads the configured embedding model when it
 is missing. The runtime then reads from `~/.ark/` as its unified home.
 No `apt install` and no separate service; the only things setup places
-outside `~/.ark/` are the directory links in `~/.claude/`. `ark update`
+outside `~/.ark/` are the directory links in `~/.claude/` and, on Windows,
+the per-user registration: `~\.ark` on the user `Path`, the installed-apps
+entry, and an `Ark` Start Menu shortcut that runs `ark ui`, which starts the
+server if needed and opens the UI. `ark update`
 keeps an install current, refreshing assets through an install manifest
 so user edits survive.
 

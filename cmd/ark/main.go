@@ -4363,24 +4363,6 @@ func cmdUIStatus(args []string) {
 	}
 }
 
-func cmdUIOpen(args []string) {
-	portPath := filepath.Join(arkDir, "ui-port")
-	data, err := os.ReadFile(portPath)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "UI not available — server may not be running or UI not installed")
-		os.Exit(1)
-	}
-	port := strings.TrimSpace(string(data))
-	url := "http://127.0.0.1:" + port
-	// R3781: the one platform opener
-	if err := ark.OpenExternal(url); err == nil {
-		fmt.Fprintf(os.Stderr, "opened %s\n", url)
-		return
-	}
-	// R3782: say where to go by hand
-	fmt.Fprintf(os.Stderr, "could not open browser — visit %s\n", url)
-}
-
 // CRC: crc-CLI.md
 // cmdUIConflicts lists viewdef-name conflicts, from the server when one is
 // up, else from disk; either way through the ui-engine's resolver.

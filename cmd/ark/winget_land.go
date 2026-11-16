@@ -1,6 +1,6 @@
 package main
 
-// CRC: crc-WingetInstall.md | Seq: seq-install.md#7.2 | R3793, R3794, R3795, R3796
+// CRC: crc-WingetInstall.md | Seq: seq-install.md#7.2 | R3793, R3794, R3795, R3988
 //
 // After a fresh winget install, offer to start ark and open it, so a desktop
 // user lands somewhere instead of at a closed installer. The question is a
@@ -19,8 +19,8 @@ import (
 const (
 	landCaption  = "Ark"
 	landQuestion = "Ark is installed. Start ark and open it in your browser?"
-	// landStartLater is what a user who did not land is told. R3796
-	landStartLater = "To start ark later, open a new terminal and run `ark serve`, then `ark ui` to open it in your browser.\n"
+	// landStartLater is what a user who did not land is told. R3988
+	landStartLater = "To start ark later, choose Ark in the Start Menu, or run `ark ui` in a new terminal.\n"
 	landUIWait     = 60 * time.Second
 	landPoll       = 250 * time.Millisecond
 	landStatusWait = 5 * time.Second
@@ -42,7 +42,7 @@ type Landing struct {
 // Run asks, and on Yes starts the server if needed, waits for its UI and opens
 // it. It returns nothing: whatever happens here, the install succeeded. R3793
 func (l *Landing) Run() {
-	// R3796: no one to answer, or the answer was No.
+	// R3988: no one to answer, or the answer was No.
 	if !l.Desktop() || !l.Ask() {
 		fmt.Fprint(l.Out, landStartLater)
 		return
@@ -59,7 +59,7 @@ func (l *Landing) Run() {
 		fmt.Fprintf(l.Out, "ark did not come up: %v\n%s", err, landStartLater)
 		return
 	}
-	url := fmt.Sprintf("http://127.0.0.1:%d", port)
+	url := fmt.Sprintf(uiURLFormat, port)
 	if err := l.Open(url); err != nil {
 		fmt.Fprintf(l.Out, "ark is running; visit %s\n", url)
 		return

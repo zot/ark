@@ -1,9 +1,9 @@
 # Registration
-**Requirements:** R3680, R3681, R3682, R3685, R3695
+**Requirements:** R3680, R3681, R3682, R3685, R3695, R3986, R3987
 
 The per-user Windows registration of an install: `~\.ark` on the user `Path`,
-and ark's entry in Windows' installed-apps list, which is how winget recognizes
-the install. Written by setup on every run, by the refresh an installed binary
+ark's entry in Windows' installed-apps list, which is how winget recognizes
+the install, and the `Ark` Start Menu shortcut that runs `ark.exe ui`. Written by setup on every run, by the refresh an installed binary
 runs after an exe swap, and by `_winget-install`; removed by `ark uninstall`.
 Neither entry needs elevation (both are under `HKCU`). Off Windows every
 operation is a no-op.
@@ -15,13 +15,27 @@ operation is a no-op.
   winget's catalog, and winget matched an `ark` entry to `KDE.Ark` (measured
   2026-10-29; Bill chose `Zot.Ark`)
 - publisher: `Bill Burdick`, the package's publisher
+- shortcut: `Ark.lnk` in the user's Start Menu Programs folder
+  (`FOLDERID_Programs`, per-user)
 
 ## Does
 - Register(arkDir, version): ensure the `Path` entry, then write every
   installed-apps value (R3680, R3681). Reports whether `Path` changed, so setup
   can tell the user to open a new terminal.
-- Unregister(arkDir): remove every `Path` entry naming `arkDir` and delete the
-  installed-apps key (R3695). A missing entry or key is not an error.
+- Register also ensures the shortcut, after the other two: a shortcut
+  failure is printed as a warning and not returned, so it never fails a
+  winget install or an update (R3986).
+- Unregister(arkDir): remove every `Path` entry naming `arkDir`, delete the
+  installed-apps key (R3695), and delete the shortcut (R3987). A missing
+  entry, key or shortcut is not an error.
+- ensureShortcut(arkDir): when the shortcut file is absent, run PowerShell
+  (`-NoProfile -NonInteractive -Command`, no window) with shortcutScript, then
+  check the file exists; an existing shortcut is left as the user may have
+  changed it (R3986).
+- shortcutScript(lnk, exe, arkDir) → the PowerShell that writes it through
+  the `WScript.Shell` COM object: target the exe, arguments `ui`, working
+  directory `arkDir`, the exe's icon, window style 7 (minimized), every path
+  single-quoted with `'` doubled (R3986). Pure.
 - pathWithEntry(path, dir) → (newPath, changed): append `dir` unless some entry
   already names it. Entries compare case-insensitively after expanding
   environment variables and dropping a trailing separator; empty entries are
@@ -42,7 +56,8 @@ operation is a no-op.
 - CLI: runGlobalSetup calls Register on every Windows run (R3680)
 - Updater: RefreshInstalled calls Register when the running exe is the installed one (R3685)
 - WingetInstall: calls Register in every branch that leaves an install
-- Uninstaller: calls Unregister (R3695)
+- Uninstaller: calls Unregister (R3695, R3987)
+- UIOpener: the shortcut's command, `ark.exe ui`
 
 ## Sequences
 - seq-install.md#1.13

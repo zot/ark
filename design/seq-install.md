@@ -40,6 +40,8 @@ registration; the marker without the executable reinstalls over the kept data
    1.9. Updater.ProvisionModel(cfg) — download the configured model if the file is absent (pinned SHA-256); report how to add model_url/model_sha256 when unset, no download (R3483)
    1.13. Registration.Register(arkDir, ark.Version) — Windows: ~\.ark on the user Path, the installed-apps entry;
          elsewhere nothing (R3680, R3681, R3682)
+         1.13.1. ensureShortcut: Ark.lnk absent → PowerShell WScript.Shell writes it (ark.exe ui, minimized);
+                 present → left alone; a failure is a warning, not an error (R3986)
    1.10. report, and print that new agents appear in the next Claude session
 ```
 
@@ -122,8 +124,8 @@ registration; the marker without the executable reinstalls over the kept data
 7. CLI.cmdWingetInstall → WingetInstall.Run()
    7.1. not Windows, or ~/.ark/ark a symlink → refuse, non-zero exit (R3793)
    7.2. no install present (R3683) → runGlobalSetup (1), fresh or reinstall over kept data (R3687)
-        7.2.1. setup failed → return its error; --silent → done, nothing printed or started (R3796)
-        7.2.2. Landing.Run(): no visible window station, or MessageBoxW answered No → print how to start later; done (R3794, R3796)
+        7.2.1. setup failed → return its error; --silent → done, nothing printed or started (R3988)
+        7.2.2. Landing.Run(): no visible window station, or MessageBoxW answered No → print how to start later (the Start Menu, or `ark ui`); done (R3794, R3988)
         7.2.3. Yes: no server running → startServerDetached(~\.ark\ark.exe) — no console, own group, out of winget's job if allowed (R3798)
         7.2.4. WaitUI: poll GET /status over the socket until UIRunning and UIPort, bounded; timeout → print how to start by hand (R3795)
         7.2.5. OpenExternal(http://127.0.0.1:<port>); nothing in 7.2.2–7.2.5 fails the install (R3793)
@@ -148,7 +150,8 @@ registration; the marker without the executable reinstalls over the kept data
    8.5. remove the planned files, then directories under the refreshable roots left empty (R3692)
    8.6. DirLink.RemoveDirLink for each planned link (R3693)
    8.7. remove lib dir and model as planned (R3694)
-   8.8. remove install-manifest.json, ark.new, ark.old (+ .exe forms), update.json; Registration.Unregister (R3695)
+   8.8. remove install-manifest.json, ark.new, ark.old (+ .exe forms), update.json; Registration.Unregister,
+        which also deletes the Start Menu shortcut (R3695, R3987)
    8.11. remove the server's runtime files: logs/, log/, ark.pid; tags.md, chimes.md, searching/ stay with the data (R3699)
    8.9. remove the exe: directly, or on Windows when it is the running exe, a detached helper deletes it after exit (R3696)
    8.10. report what was kept, where, and that deleting ~/.ark removes the rest (R3697)

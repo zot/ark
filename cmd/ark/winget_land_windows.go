@@ -34,7 +34,7 @@ type userObjectFlags struct {
 
 // desktopVisible reports whether this process's window station is the visible
 // one. Under ssh or a scheduled task it is not, and a modal box there would
-// wait forever for a click nobody can make. R3794, R3796
+// wait forever for a click nobody can make. R3794, R3988
 func desktopVisible() bool {
 	station, _, _ := procGetProcessWindowStation.Call()
 	if station == 0 {

@@ -63,6 +63,18 @@ downgrading an install.
 **Refs:** crc-Registration.md
 **Code:** cmd/ark/registration_test.go
 
+## Test: the shortcut runs `ark.exe ui` minimized, quoting every path
+**Purpose:** shortcutScript targets the exe with arguments `ui`, works in arkDir, takes the exe's icon, window style 7, and survives a `'` in a path (R3986)
+**Input:** a Start Menu path and an arkDir whose user name holds a space and an apostrophe (`O'Brien`)
+**Expected:** each path single-quoted with the `'` doubled; `.Arguments = 'ui'`; `.WindowStyle = 7`; `.IconLocation` the exe; ends with `.Save()`
+**Refs:** crc-Registration.md, seq-install.md#1.13.1
+**Code:** cmd/ark/registration_test.go
+**Alarm:** 12
+**Fire alarm:** stop doubling the `'`; the apostrophe row splits the quoted path
+**Inject:** cmd/ark/registration.go:psQuote
+@alarm-hash: 8d7e0c2f26d1f4a5
+**Pulled:** 2026-11-16 — rang: script lacks the doubled quote in every quoted path
+
 ## Test: the winget verb never downgrades
 **Purpose:** each branch of WingetInstall.Run with injected effects (R3687–R3689, R3793)
 **Input:** off Windows; symlinked exe; fresh; installed older; unreadable version; installed `dev`; same; installed newer
@@ -76,7 +88,7 @@ downgrading an install.
 **Pulled:** 2026-11-03 — 2026-11-03 — rang both: comparison reversed, "newer installed: steps = [stop swap refresh register], want [register]"; release check dropped, "dev build installed: steps = [register]"
 
 ## Test: only a fresh, non-silent install lands
-**Purpose:** WingetInstall.Run calls Land after a successful fresh setup, and never when silent, when setup failed, on an upgrade, or on a registration-only run (R3794, R3796)
+**Purpose:** WingetInstall.Run calls Land after a successful fresh setup, and never when silent, when setup failed, on an upgrade, or on a registration-only run (R3794, R3988)
 **Input:** fresh; fresh with Silent; fresh with a failing Setup; installed older; installed same
 **Expected:** Land once, after Setup; then no Land in every other row
 **Refs:** crc-WingetInstall.md, seq-install.md#7.2.1
@@ -88,7 +100,7 @@ downgrading an install.
 **Pulled:** 2026-11-03 — 2026-11-03 — rang: "fresh, silent: steps = [setup land], want [setup]"
 
 ## Test: the landing asks only where someone can answer
-**Purpose:** Landing.Run asks only on a visible desktop, starts a server only on Yes and only when none runs, opens the port the server reports, and every failure prints a by-hand line instead of failing (R3793, R3795, R3796)
+**Purpose:** Landing.Run asks only on a visible desktop, starts a server only on Yes and only when none runs, opens the port the server reports, and every failure prints a by-hand line instead of failing (R3793, R3795, R3988)
 **Input:** no visible desktop; No; Yes with no server; Yes with a server running; Yes with Start failing; Yes with WaitUI timing out; Yes with Open failing
 **Expected:** no Ask and the start-later line; no Start and the start-later line; Start, WaitUI, Open `http://127.0.0.1:<port>`; no Start, then Open; no WaitUI, a by-hand line; no Open, a by-hand line; the URL printed to visit by hand
 **Refs:** crc-WingetInstall.md, seq-install.md#7.2.2
