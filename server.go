@@ -4782,11 +4782,11 @@ func (srv *Server) handleShowInFolder(w http.ResponseWriter, r *http.Request) {
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "darwin":
-		cmd = exec.Command("open", "-R", req.Path)
+		cmd = hiddenCommand("open", "-R", req.Path)
 	case "windows":
-		cmd = exec.Command("explorer.exe", "/select,"+req.Path)
+		cmd = hiddenCommand("explorer.exe", "/select,"+req.Path)
 	default: // Linux
-		cmd = exec.Command("gdbus", "call", "--session",
+		cmd = hiddenCommand("gdbus", "call", "--session",
 			"--dest", "org.freedesktop.FileManager1",
 			"--object-path", "/org/freedesktop/FileManager1",
 			"--method", "org.freedesktop.FileManager1.ShowItems",

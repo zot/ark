@@ -242,7 +242,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] crc-Patterns.md → `patterns.go`
 - [ ] crc-ExtMap.md → `extmap.go`
 - [x] crc-Searcher.md → `search.go`, `shellterms.go`
-- [x] crc-Server.md → `server.go`, `watcher.go`, `recall.go`, `embed_debounce.go`, `contentlinks.go`, `ui_port.go`
+- [x] crc-Server.md → `server.go`, `watcher.go`, `recall.go`, `embed_debounce.go`, `contentlinks.go`, `ui_port.go`, `proc.go`, `proc_windows.go`, `proc_other.go`
 - [x] crc-ChatVoice.md → `chatvoice.go`, `install/html/ark-content.css`, `theme-patches/base-patch.css`
 - [x] crc-HTTPOperation.md → `httpop.go`
 - [x] crc-CLI.md → `cmd/ark/main.go`, `cmd/ark/configcheck.go`, `cmd/ark/bundlecheck.go`, `dm.go`, `verbose.go`, `cmd/ark/chats.go`, `chats.go`, `cmd/ark/flat_cli.go`, `connections_doc.go`, `cmd/ark/stop_fallback_unix.go`, `cmd/ark/stop_fallback_windows.go`, `cmd/ark/detach_windows.go`, `cmd/ark/detach_other.go`, `cmd/ark/message_cli.go`, `.claude/skills/ark/hermes-messaging.md`, `.claude/agents/ark-messenger.md`, `cmd/ark/check_index_cli.go`, `cmd/ark/emptied_dialog.go`, `cmd/ark/emptied_dialog_windows.go`, `cmd/ark/emptied_dialog_linux.go`, `cmd/ark/emptied_dialog_other.go`
@@ -454,6 +454,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] test-Config.md → `config_test.go`
 - [x] test-UIPort.md → `ui_port_test.go`, `cmd/ark/ui_status_line_test.go`
 - [x] test-LuhmannSetup.md → `luhmann_setup_test.go`, `cmd/ark/luhmann_setup_cli_test.go`
+- [x] test-HiddenCommand.md → `proc_test.go`, `proc_windows_test.go`
 - [x] test-ClaudeLocator.md → `claude_locate_test.go`, `config_test.go`
 - [x] test-TaglessChunker.md → `tagless_test.go`
 - [x] test-ConfigSave.md → `configfile_test.go`
@@ -1482,4 +1483,4 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - T383: R419 retired by R3952 (2026-11-16 #253: the reload fallback is now the [ui] port_fallback rule)
 - [x] O278: UI port wiring has no test (R3950-R3953): startUIEngine honoring a refusal, ReloadUIEngine's refusal error, and GET /status carrying uiPortTaken run only against a live flib runtime, so only the pure pieces (chooseUIPort, UIConfig, uiStatusLine) are tested. Live check 2026-11-16 (Linux, a short-HOME `ark serve` from a bundled build): with 4214 free the UI bound it and `ark ui reload` kept it; with 4214 held and defaults, the log named the taken port, the UI ran on a random port, `ark status` and `ark ui status` both printed `ui: running (port N; port 4214 was taken)`, and a reload kept port N; with `port_fallback = false` the log named the port, no UI listener was open, the server answered, and both printed the refusal line. Not reached: ReloadUIEngine's refusal, which needs another program to take the port between the reload's shutdown and its re-bind.
 - [ ] O279: Luhmann setup live check 2026-11-16 (Linux, short-HOME ark serve, Claude config isolated by CLAUDE_CONFIG_DIR, no display): ark luhmann launch printed the setup error and URL and exited 1; tmp://luhmann/launch.md carried @luhmann-setup; the page showed Signed out, then Signing in with the CLI's fallback link and code box, and the CLI's reply to a bad code; No CLI listed the places looked; Ready read against a signed-in config; ark stop killed a running sign-in. Not reached: a sign-in completing to Ready (needs a real account signed in through the page, in an isolated config), and Start Luhmann from the page (starts a paid session). Item 15.3 runs both on Windows.
-- [ ] O280: Windows: the setup check runs claude auth status (and the page claude auth login) as console programs from ark serve, with no flag hiding their console. On a desktop-started server that may flash a console window at every launch; unmeasured. Check during graphic-user 15.3, and compare with Item 25's console flicker.
+- [x] O280: Windows: the setup check runs claude auth status (and the page claude auth login) as console programs from ark serve, with no flag hiding their console. On a desktop-started server that may flash a console window at every launch; unmeasured. Check during graphic-user 15.3, and compare with Item 25's console flicker. Answered 2026-11-16 (#256): a desktop-started server ran `claude auth status` five times with no flash, since ark's detached start gives the server a hidden console its children share; the library now also creates every subprocess with `CREATE_NO_WINDOW` (R3979).

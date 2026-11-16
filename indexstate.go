@@ -61,7 +61,7 @@ func checkIndexInChild(indexPath string) (code int, detail string, started bool)
 		}
 		return code, "", true
 	}
-	out, err := exec.Command(self, "_check-index", indexPath).CombinedOutput()
+	out, err := hiddenCommand(self, "_check-index", indexPath).CombinedOutput()
 	if err == nil {
 		return CheckIndexSound, "", true
 	}

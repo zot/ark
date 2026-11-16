@@ -115,7 +115,7 @@ func checkReady(locate func() (string, error), authStatus func(string) ([]byte, 
 func runAuthStatus(cli string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), authStatusTimeout)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, cli, "auth", "status").Output()
+	out, err := hiddenCommandContext(ctx, cli, "auth", "status").Output()
 	if len(out) == 0 && err != nil {
 		return nil, err
 	}
@@ -326,7 +326,7 @@ func (s *LuhmannSetup) Code(code string) error {
 // execSignin starts the real `<cli> auth login` with stdin and merged output
 // piped. The output pipe closes when the process ends.
 func execSignin(cli string) (signinProc, io.Reader, error) {
-	cmd := exec.Command(cli, "auth", "login")
+	cmd := hiddenCommand(cli, "auth", "login")
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, nil, err

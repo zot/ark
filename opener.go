@@ -7,7 +7,6 @@ package ark
 // one learned macOS and neither learned Windows.
 
 import (
-	"os/exec"
 	"runtime"
 )
 
@@ -32,7 +31,7 @@ func openerCommand(goos, target string) (string, []string) {
 // CRC: crc-Opener.md | R3781, R411
 func OpenExternal(target string) error {
 	name, args := openerCommand(runtime.GOOS, target)
-	cmd := exec.Command(name, args...)
+	cmd := hiddenCommand(name, args...)
 	if err := cmd.Start(); err != nil {
 		return err
 	}

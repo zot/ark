@@ -65,8 +65,11 @@ Opened by Bill, 2026-11-03.
       **OPEN (not queued.)** `/mini-spec`. See Item 23.
 - [x] ~~**Item 24 — a regression test for ui-engine's Shutdown double-cancel.**~~ **LANDED (2026-11-04 — `#210`.)**
       In ui-engine. See Item 24.
-- [ ] **Item 25 — console windows flicker when a console-less ark starts subprocesses.**
-      **OPEN (not queued.)** Seen once, not reproduced. See Item 25.
+- **Item 25 — console windows flicker when a console-less ark starts subprocesses.** See Item 25.
+  - [x] ~~**25.1 — the library's subprocesses get `CREATE_NO_WINDOW`.**~~ **LANDED (2026-11-16 — `#256`.)**
+        `/mini-spec`. Defensive: the measured desktop start does not flash.
+  - [ ] **25.2 — what flickered on 2026-11-04.** **OPEN (not queued.)**
+        Unexplained; the subprocess hypothesis failed (Item 25).
 - [x] ~~**Item 26 — a standard UI port, set in ark.toml.**~~ **LANDED (2026-11-16 — `#253`.)**
       `/mini-spec`. DECIDED 2026-11-16 (`[ui] port = 4214`, `port_fallback = true`). See Item 26.
 - [x] ~~**Item 27 — the search view catches up with `<ark-search>`.**~~ **LANDED (2026-11-12 — `#233`.)**
@@ -584,6 +587,20 @@ Items 10 to 14 came out of Item 2's first run; Bill's calls on each,
   `CREATE_NO_WINDOW` on its children today. First step: reproduce by starting
   `serve` detached as #208 does and watching the desktop; then give the server's
   Windows subprocesses `CREATE_NO_WINDOW`.
+
+  **Measured 2026-11-16 (#256): the hypothesis fails for ark's own start.** On
+  `windows-gpu`, Bill at the desktop ran a script that started a fresh `ark
+  install` (which starts `serve` through `startServerDetached`), then made the
+  server run the desktop app's `claude.exe auth status` five times through the
+  setup page's state endpoint. A build without the fix (54002ee) and one with it
+  both showed no flash; each call ran the CLI (the answers were parsed
+  `loggedIn: false`, the scratch home's empty profile). The likely reason, from
+  the documentation and not measured: `CREATE_NO_WINDOW` gives the server a
+  console with no window, which its children share. So 25.1 landed as a
+  defensive rule (DECIDED, Bill, 2026-11-16: keep it, fix the spec), and 25.2
+  keeps the real question: what flickered when `serve` was relaunched right after
+  its console was closed. A next step would reproduce that sequence exactly:
+  `ark serve` in a console, close the console, relaunch at once.
 - **Item 26.** Proposed by Bill, 2026-11-11: `ark.toml` names a standard port
   for the UI's HTTP server, and ark listens on it. A second setting says what
   happens when the port is taken: true falls back to a random port (logged),

@@ -325,7 +325,7 @@ func cudaDriverVersion() (cudaVersion, bool) {
 	if _, err := exec.LookPath(nvidiaSMI); err != nil {
 		return cudaVersion{}, false
 	}
-	out, err := exec.Command(nvidiaSMI).Output()
+	out, err := hiddenCommand(nvidiaSMI).Output()
 	if err != nil {
 		return cudaVersion{}, false
 	}
@@ -406,7 +406,7 @@ func commandSucceeds(name string, args ...string) bool {
 	if _, err := exec.LookPath(name); err != nil {
 		return false
 	}
-	return exec.Command(name, args...).Run() == nil
+	return hiddenCommand(name, args...).Run() == nil
 }
 
 // llamaRelease is what provisioning fetches for one (platform, backend,

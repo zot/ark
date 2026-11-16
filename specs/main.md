@@ -517,6 +517,38 @@ The CLI tries to connect to the socket. If it connects — proxy to
 server. If not — clean up any stale socket and run the operation
 directly (cold start for embedding).
 
+### Subprocesses open no windows (Windows)
+
+On Windows a console program started by a process that has no console gets a
+console window of its own. Bill saw "a bunch of windows rapidly flickered in
+and out" on `windows-gpu` on 2026-11-04, and the server's console subprocesses
+were the suspect: the GPU probes, `ark _check-index` after an unclean stop,
+`claude auth status` at every Luhmann launch, the setup page's `claude auth
+login`, and the UI's update button running `ark update`.
+
+Measured 2026-11-16, that is not what happens when ark starts the server
+itself. Started the desktop way (Setup and Install: no console window, its own
+process group), a build without the rule below ran `claude auth status` five
+times from the server, and nothing flashed. `CREATE_NO_WINDOW` gives the server
+a console with no window rather than no console, and the children share it.
+Every way ark starts a server goes through that start. What flickered on
+2026-11-04, when a server was relaunched right after its console was closed,
+is still unexplained.
+
+Every subprocess ark's library starts is created with no console window
+(`CREATE_NO_WINDOW`) all the same. It costs nothing, its output still reaches
+ark through pipes, and it holds for a server started some other way: by a
+shortcut or another program that leaves it no console at all. GUI programs (the
+platform opener, Explorer) ignore the flag. On other platforms nothing changes.
+
+The rule is enforced rather than remembered: one helper builds these
+subprocesses, and a test fails when the library starts a process any other way.
+Two places are exempt, each for a reason the test names. The Unix pty backend
+runs only on Unix. The nano shell runs only from the `ark nano` REPL in a
+terminal, where its commands belong in that terminal's console. The Luhmann pty
+child on Windows starts through ConPTY, inside its own pseudoconsole, and is
+not a plain subprocess at all.
+
 ## CLI
 
 All commands accept `[--dir <path>]` (default `~/.ark/`). This is a global

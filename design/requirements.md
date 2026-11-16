@@ -5847,3 +5847,10 @@ reason.
 - **R3974:** The setup endpoints are on the UI port and answer 403 unless the request comes from a loopback address
 - **R3975:** `GET /luhmann/setup/state` answers JSON `{state, looked, url, prompt, detail}` with `state` one of `no-cli`, `signed-out`, `signing-in`, `ready`; it runs the check unless a sign-in is running, and reads `ready` when `[luhmann] command` is set
 - **R3976:** `POST /luhmann/setup/launch` runs the same launch as `POST /luhmann/launch`; a setup error answers with the state
+
+## Feature: Server subprocesses on Windows
+**Source:** specs/main.md
+
+- **R3979:** On Windows every subprocess ark's library starts is created with `CREATE_NO_WINDOW`, so a server without a console opens no console window for it; output is read through pipes as before
+- **R3980:** One helper builds the library's subprocesses, and a test fails when a non-test file in package `ark` calls `exec.Command` or `exec.CommandContext` outside it, except the Unix pty backend (Unix only) and the nano shell (run from a terminal REPL), each exempt with its reason
+- **R3981:** On platforms other than Windows the helper builds the command exactly as `exec.Command` would

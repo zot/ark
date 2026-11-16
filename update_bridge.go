@@ -13,7 +13,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -102,7 +101,7 @@ func newUpdateBridge(arkDir string, run func(args ...string) (string, error)) *U
 // runExe runs exe with args directly, no shell. R3540, R3541
 func runExe(exe string, args ...string) (string, error) {
 	var stdout, stderr bytes.Buffer
-	cmd := exec.Command(exe, args...)
+	cmd := hiddenCommand(exe, args...) // R3979
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
 		if msg := strings.TrimSpace(stderr.String()); msg != "" {
