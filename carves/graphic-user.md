@@ -47,10 +47,14 @@ Opened by Bill, 2026-11-03.
         `/mini-spec`; testable on Linux.
   - [x] ~~**15.2 — the app's Luhmann start button goes to the page.**~~ **LANDED (2026-11-16 — `#255`.)**
         `/ui-fast`; waits on 15.1.
-  - [ ] **15.3 — Item 2's closing test on `windows-gpu`.** **OPEN (not queued.)**
-        Waits on 15.1, 15.2 and 15.4.
+  - [x] ~~**15.3 — Item 2's closing test on `windows-gpu`.**~~ **LANDED (2026-11-16, live check by Bill.)**
+        All of Item 2's remaining scope passed; it found 15.5 and 15.6. See Item 15.
   - [x] ~~**15.4 — a repeated launch outcome is announced again.**~~ **LANDED (2026-11-16 — `#258`.)**
         `/mini-spec`; a bug found testing 15.2.
+  - [x] ~~**15.5 — pubsub callbacks push their changes to the browser.**~~ **LANDED (2026-11-16 — `#259`.)**
+        `/mini-spec` in ark plus a flib method in frictionless; found by 15.3.
+  - [ ] **15.6 — the setup page says what to do after sign-in.** **OPEN (not queued.)**
+        Found by 15.3; needs one fact checked first (see Item 15).
 - [x] ~~**Item 16 — reuse the Claude desktop app's copy of the CLI.**~~ **LANDED
       (2026-11-08.)** ark finds the CLI at every launch, desktop copy first; the
       librarian uses the same search. macOS desktop layout open (O257). See Item 16.
@@ -395,6 +399,45 @@ Items 10 to 14 came out of Item 2's first run; Bill's calls on each,
   dialog. The repair is in Go: the launch publisher forgets the document's last
   tag set before each write, so every outcome fires, with no extra tag for the
   app to see.
+
+  **15.3, the closing test (2026-11-16, Bill at the `windows-gpu` desktop).**
+  zot's CLI (the desktop app's copy, 2.1.321) was signed out first so the page
+  had to do the sign-in. Launch from the search page's Luhmann control, Set up
+  Luhmann opened the page in a new tab, Sign in ran the OAuth flow, and a second
+  Launch started Luhmann. In the pty view: it rendered, took typed input and
+  answered, reflowed on a window resize, came back intact after a reload and a
+  screen switch, and Stop ended the session (`ark luhmann status`: asleep). That
+  discharges Item 2's remaining scope. Two defects came out of it:
+
+  **15.5.** The setup dialog did not appear on the search page until Bill
+  switched screens, and the control said "launching…" until another switch
+  showed it awake. The Lua was right; the browser was not told. ark's onpublish
+  listen loop (`Server.runListenLoop`) calls the Lua callback through
+  `flib.Runtime.WithLua`, which is the passive path by design: it runs on the
+  Lua executor and skips `afterBatch`, so nothing is pushed until the browser
+  next sends something. `ACCESSING-FRICTIONLESS.md` foresaw a `WithLuaUpdate`
+  for this and called it not yet needed. DECIDED (Bill, 2026-11-16): add
+  `WithLuaUpdate(fn)` to flib, calling `r.uiServer.ExecuteInSession` (which
+  wraps the WebSocket endpoint's execute, so `afterBatch` runs when a browser is
+  connected) instead of `luaSession.ExecuteInSession`; the listen loop uses it.
+  ark's other three `WithLua` callers only register functions and stay passive.
+  The few-second lag noted live in 15.2 on Linux is likely the same defect,
+  cleared there by some unrelated cycle. Not Windows-specific.
+
+  **15.6.** After the OAuth step neither tab closed, and Bill could not tell what
+  to do next. The OAuth tab is Anthropic's, and our page was opened by a link,
+  not a script, so it cannot count on closing itself; the page has to say the
+  next step ("signed in; go back to ark and press Launch"). Not yet checked:
+  whether the page switched to signed in on its own after the OAuth step. If it
+  did not, its `auth status` polling is a second defect here.
+
+  A harness note from the install for this run: `ark uninstall --yes && ark
+  setup` chained in one command does nothing on Windows. Uninstall leaves its own
+  running exe to a detached PowerShell helper (R3696) that deletes it after
+  uninstall exits; `setup` started inside that window, saw `ark.exe` still
+  present, called the install complete, and then the helper removed the exe.
+  Running `setup` on its own afterward reinstalled correctly. A user scripting
+  the two would hit it too; not filed.
 
 - **Item 16.** DECIDED (Bill, 2026-11-03): reuse the desktop app's copy of the
   CLI. It lives at `claude-code\<version>\<hash>\claude.exe` under the app's data,

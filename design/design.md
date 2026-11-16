@@ -365,7 +365,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] seq-tvid-overlay.md → `tvid_map.go`, `store.go`, `tmp_tag_store.go`, `db.go`
 - [x] seq-ext-routing.md → `extmap.go`, `indexer.go`, `store.go`
 - [ ] seq-tag-verify.md → `cmd/ark/main.go`, `verify.go`, `extmap.go`, `store.go`, `db.go`
-- [ ] seq-tmp-subscription.md → `pubsub.go`, `db.go`, `server.go`
+- [x] seq-tmp-subscription.md → `pubsub.go`, `db.go`, `server.go`
 - [x] seq-find-connections.md → `connections.go`, `server.go`, `cmd/ark/main.go`
 - [x] seq-find-connections-substrate.md → `connections.go`, `connections_substrate.go`, `server.go`, `cmd/ark/main.go`
 - [ ] seq-recall.md → `cmd/ark/main.go`, `server.go`, `recall.go`
@@ -1491,3 +1491,4 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - T385: R275 retired by R3982 (ark ui starts the server instead of reporting it absent (#257))
 - T386: R3796 retired by R3988 (the landing's start-later hint names the Start Menu and ark ui (#257))
 - [x] O281: #257 Windows desktop check: Register's shortcut (ensureShortcut via PowerShell, read back), uninstall removing it, and ark ui from the Start Menu hiding its console (hideOwnConsole: SW_HIDE plus FreeConsole) with at most a taskbar flicker, including when Windows Terminal is the default terminal; failures land in a message box. Only the pure parts (shortcutScript, UIOpener.Run) are unit-tested.
+- [ ] O282: R3990 has no ark-level test: `Server.uiRuntime` is a concrete `*flib.Runtime` with no seam, so a test of `runListenLoop` pushing needs a running UI server and a connected websocket client. The push itself is proved in frictionless (flib `TestWithLuaUpdatePushesToBrowser`, R200; its alarm swapping in the passive path rang 2026-11-16) and live in ark (graphic-user 15.5). A seam on `uiRuntime` would make an ark test cheap; not added.

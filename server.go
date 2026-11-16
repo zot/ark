@@ -5993,10 +5993,10 @@ func (srv *Server) maybeStopListenLoop(sessionID string) {
 
 // runListenLoop drains pubsub.Listen for sessionID, compresses each
 // batch by (path, tag), and dispatches the survivors into the Lua
-// VM via uiRuntime.WithLua. One WithLua call per batch, not per
+// VM via uiRuntime.WithLuaUpdate. One call per batch, not per
 // event. Exits when stop is closed or when the session's pubsub
 // state is gone.
-// CRC: crc-Server.md | Seq: seq-tmp-subscription.md | R2294, R2295, R2296, R2297, R2298, R2302
+// CRC: crc-Server.md | Seq: seq-tmp-subscription.md | R2294, R2295, R2296, R2297, R2298, R2302, R3990
 func (srv *Server) runListenLoop(sessionID string, stop <-chan struct{}) {
 	const listenTimeout = 5 * time.Second
 	for {
@@ -6027,7 +6027,9 @@ func (srv *Server) runListenLoop(sessionID string, stop <-chan struct{}) {
 		if cb == nil || srv.uiRuntime == nil {
 			continue
 		}
-		_ = srv.uiRuntime.WithLua(func(rt *cli.LuaRuntime) error {
+		// R3990: the active path, so the callback's Lua changes reach the
+		// browser now; the passive WithLua waited for its next message.
+		_ = srv.uiRuntime.WithLuaUpdate(func(rt *cli.LuaRuntime) error {
 			L := rt.State
 			arr := buildEventArray(L, compressed)
 			if err := L.CallByParam(lua.P{Fn: cb, NRet: 0, Protect: true}, arr); err != nil {

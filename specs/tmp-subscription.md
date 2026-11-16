@@ -277,7 +277,7 @@ for {
         continue
     }
     compressed := compressBatch(events)  // (path, tag) → latest
-    srv.uiRuntime.WithLua(func(rt *cli.LuaRuntime) error {
+    srv.uiRuntime.WithLuaUpdate(func(rt *cli.LuaRuntime) error {
         L := rt.State
         cb := lookupCallback(sessionID)
         if cb == nil { return nil }
@@ -288,15 +288,21 @@ for {
 }
 ```
 
-`srv.uiRuntime.WithLua` is the existing flib closure-actor
-primitive (server.go:2834 et al.) — used throughout
-`registerLuaFunctions` to serialize Go calls into the Lua VM.
-The listening goroutine inherits this pattern.
+`srv.uiRuntime.WithLuaUpdate` is flib's **active** closure-actor
+primitive: like `WithLua` it serializes a Go call into the Lua VM,
+and then it runs ui-engine's change detection, so whatever the
+callback changed reaches the browser at once. The listening
+goroutine must use it, not the passive `WithLua` that
+`registerLuaFunctions` uses to register Go functions: a callback
+exists to change UI state, and under `WithLua` that change reached
+the browser only on the browser's next message (a Luhmann setup
+dialog that stayed hidden until the user switched screens,
+measured on `windows-gpu` 2026-11-16).
 
 ### Batched dispatch
 
 The goroutine drains one batch from `Listen` and makes **one**
-`WithLua` call per batch, regardless of event count. The
+`WithLuaUpdate` call per batch, regardless of event count. The
 callback receives the compressed array; iteration happens
 inside Lua. This keeps the Lua-VM hop count bounded by batch
 frequency, not event rate.
@@ -307,7 +313,7 @@ frequency, not event rate.
 `(path, tag)` pair seen in the batch, only the latest event
 survives. Earlier events for the same pair are dropped.
 
-**Order matters:** compression runs *before* `WithLua`. Lua
+**Order matters:** compression runs *before* `WithLuaUpdate`. Lua
 tables are constructed only for events that survive compression
 (via `buildEventArrayTable`). Avoids allocating Lua tables for
 events the bridge would immediately discard.
@@ -333,7 +339,7 @@ boundary). The UI re-renders once per batch, not per tick.
 
 ### Backpressure
 
-If the Lua VM is busy and `WithLua` queues, events accumulate
+If the Lua VM is busy and `WithLuaUpdate` queues, events accumulate
 in the per-session pubsub channel (existing behavior;
 `ps.queues[sessionID]` has a fixed capacity). Overflow
 increments `sub.Drops` per existing logic. No new flow control
@@ -452,9 +458,10 @@ the Lua side. Go callers keep the synchronous path.
   cost when idle.
 - **Compression:** O(events in batch). Hash map by `(path, tag)`,
   pointer-keep-latest. Sub-microsecond per event.
-- **Lua-VM hop:** one `WithLua` per batch. Cost dominated by
-  Lua table construction (O(events × fields)) plus user
-  callback execution.
+- **Lua-VM hop:** one `WithLuaUpdate` per batch. Cost dominated by
+  Lua table construction (O(events × fields)), user callback
+  execution, and one change-detection pass when a browser is
+  connected.
 
 ## Test strategy
 

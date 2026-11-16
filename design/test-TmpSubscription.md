@@ -104,12 +104,12 @@ for the same `(path, tag)` collapse to the latest one.
 ## Test: Listening goroutine batched dispatch
 
 **Purpose:** R2294, R2295 — listening goroutine drains a batch and
-makes a single WithLua call per batch, regardless of event count.
+makes a single WithLuaUpdate call per batch, regardless of event count.
 **Input:** subscribe + onpublish via the Lua bridge. Publish 5
 events for the same subscriber in rapid succession before any
 Listen drain. (Simulated by holding the Lua VM until they
 accumulate.)
-**Expected:** WithLua is called once; the Lua callback receives an
+**Expected:** WithLuaUpdate is called once; the Lua callback receives an
 array of 5 events (or fewer if compression applies).
 **Refs:** R2294, R2295
 

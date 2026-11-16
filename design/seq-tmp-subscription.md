@@ -1,6 +1,6 @@
 # Sequence: tmp:// Subscription
 
-**Requirements:** R2276–R2312
+**Requirements:** R2276, R3990, –R2312
 
 The flow from a sidecar (or any internal writer) updating a
 tmp:// document, through centralized publish + only-on-change
@@ -87,7 +87,7 @@ tags don't re-fire.
                          |                          |      events)               |
                          |                          |  // (path, tag) -> latest  |
                          |                          |                            |
-                         |                          |- uiRuntime.WithLua(        |
+                         |                          |- uiRuntime.WithLuaUpdate(  |
                          |                          |    func(rt) {              |
                          |                          |- L := rt.State             |
                          |                          |  cb := callbacks[          |
@@ -101,7 +101,7 @@ tags don't re-fire.
                          |                          |                            |  for _,e in ipairs(events):
                          |                          |                            |    handle e
                          |                          |                            |  (UI rebinds once)
-                         |                          |<-- WithLua returns --------|
+                         |                          |<-- WithLuaUpdate returns --|
                          |                          |                            |
                          |                          |- loop back to Listen ------+
 ```
@@ -109,8 +109,13 @@ tags don't re-fire.
 **Compression operates on Go structs.** `pubsub.CompressBatch`
 returns `[]Event` with one entry per `(path, tag)` (latest
 value). The Lua event-array table is built only from the
-survivors, inside `WithLua`. Discarded events never allocate
+survivors, inside `WithLuaUpdate`. Discarded events never allocate
 Lua tables.
+
+**The dispatch is the active path.** `WithLuaUpdate` runs ui-engine's
+change detection after the callback returns, so the callback's Lua
+changes reach a connected browser in the same step; the passive
+`WithLua` left them waiting for the browser's next message (R3990).
 
 ## Re-subscribe (replace-by-(session, tag))
 
