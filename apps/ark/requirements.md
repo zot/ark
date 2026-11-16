@@ -736,6 +736,15 @@ at `install/html/luhmann-terminal.html` (design:
   `@luhmann-hosted` ends "launching…"; `@luhmann-launch-failed` ends it
   and notifies the user with the reason. Either way the event triggers an
   event-loop cycle, so the status re-reads.
+- **Setup** — when a launch the app started fails because the Claude
+  Code CLI is missing or signed out, the outcome also carries
+  `@luhmann-setup: <url>` (specs/luhmann-setup.md). Instead of the
+  notification, the control opens a dialog that gives the reason and a
+  **Set up Luhmann** button opening that page in a new tab (a link the
+  user clicks, so no popup blocker stands in the way), plus **Close**.
+  The two tags may arrive in either order, together or apart; the dialog
+  opens either way. A setup failure from a launch the app did not start
+  (the CLI opens the page itself) only notifies.
 - **The Luhmann control** — one presentation of the Luhmann state, used
   in two places: the Luhmann view's status strip and the main page.
   It shows a lamp, a status text, and one button: **Launch…** when no

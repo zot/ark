@@ -22,5 +22,12 @@
       <sl-button slot="footer" ui-action="cancelStop()">Cancel</sl-button>
       <sl-button slot="footer" variant="danger" ui-action="confirmStop()">Stop</sl-button>
     </sl-dialog>
+
+    <sl-dialog label="Set up Luhmann" ui-attr-open="setupOpen" ui-event-sl-after-hide="closeSetup()">
+      <span ui-value="setupReason"></span>
+      <sl-button slot="footer" ui-action="closeSetup()">Close</sl-button>
+      <sl-button slot="footer" variant="primary" target="_blank" ui-attr-href="setupURL"
+                 ui-event-click="closeSetup()">Set up Luhmann</sl-button>
+    </sl-dialog>
   </div>
 </template>

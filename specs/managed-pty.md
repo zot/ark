@@ -459,6 +459,15 @@ A failure publishes too: a launch that dies at the seat-claim gate would
 otherwise leave a user who pressed the button with nothing at all, for as long
 as the timeout runs.
 
+**Every launch announces, even one whose outcome matches the last.** A `tmp://`
+replace normally fires only the tags that changed, which suits a status
+document but not an announcement: a user signed out twice in a row gets the
+same failure twice, and a second launch that published nothing would leave the
+UI waiting on "launching…" indefinitely. So the launch publisher forgets what
+the document last said before each write, and every tag of every outcome fires.
+Nothing is added to the document to force it, so subscribers see exactly the
+tags they already handle.
+
 **Publishing at the confirmation point, rather than in the binding, is what
 makes the CLI case work for free.** A `ark luhmann launch` typed in a shell
 passes through the same confirmation, so it publishes identically, so a UI with

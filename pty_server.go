@@ -177,7 +177,11 @@ func launchOutcomeContent(session string, failure error) []byte {
 // luhmann launch` reach a browser that never asked: both ways in pass through
 // there. Failures are logged rather than returned, since a launch that worked
 // must not be reported as failed because its announcement did not land. PtyEnv.
-// CRC: crc-Server.md | R3326
+//
+// The path's cached tag set is dropped first so every outcome fires, even one
+// identical to the last (R3989): a replace publishes only changed pairs, and a
+// user signed out twice would otherwise get no announcement the second time.
+// CRC: crc-Server.md | CRC: crc-PtyHost.md | R3326, R3989
 func (srv *Server) PublishLaunchOutcome(session string, failure error) {
 	if srv.db == nil {
 		return
@@ -187,6 +191,9 @@ func (srv *Server) PublishLaunchOutcome(session string, failure error) {
 		return // nothing to say
 	}
 	if err := SyncVoid(srv.db, func(db *DB) error {
+		if db.pubsub != nil {
+			db.pubsub.ClearTagSetCache(luhmannLaunchDoc) // R3989
+		}
 		if uerr := db.UpdateTmpFile(luhmannLaunchDoc, "markdown", content); uerr != nil {
 			_, aerr := db.AddTmpFile(luhmannLaunchDoc, "markdown", content)
 			return aerr

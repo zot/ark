@@ -45,10 +45,12 @@ Opened by Bill, 2026-11-03.
 - **Item 15 — Luhmann's setup page: find the CLI, then sign in.** See Item 15.
   - [x] ~~**15.1 — the page, the checks, sign-in and launch routing.**~~ **LANDED (2026-11-16 — `#254`.)**
         `/mini-spec`; testable on Linux.
-  - [ ] **15.2 — the app's Luhmann start button goes to the page.** **OPEN (#255.)**
+  - [x] ~~**15.2 — the app's Luhmann start button goes to the page.**~~ **LANDED (2026-11-16 — `#255`.)**
         `/ui-fast`; waits on 15.1.
   - [ ] **15.3 — Item 2's closing test on `windows-gpu`.** **OPEN (not queued.)**
-        Waits on 15.1 and 15.2.
+        Waits on 15.1, 15.2 and 15.4.
+  - [x] ~~**15.4 — a repeated launch outcome is announced again.**~~ **LANDED (2026-11-16 — `#258`.)**
+        `/mini-spec`; a bug found testing 15.2.
 - [x] ~~**Item 16 — reuse the Claude desktop app's copy of the CLI.**~~ **LANDED
       (2026-11-08.)** ark finds the CLI at every launch, desktop copy first; the
       librarian uses the same search. macOS desktop layout open (O257). See Item 16.
@@ -382,6 +384,17 @@ Items 10 to 14 came out of Item 2's first run; Bill's calls on each,
   program start a desktop-authenticated session. The desktop app's
   remote-control feature registers the machine with Anthropic's servers for
   sessions requested from claude.ai; it is not a local door.
+
+  **15.4, found testing 15.2 (2026-11-16).** Two launches that fail the same
+  way (signed out twice) wrote the same `@luhmann-launch-failed:` and
+  `@luhmann-setup:` pair to `tmp://luhmann/launch.md`, and the tmp:// publish
+  path sends only pairs that differ from the path's last write, so the second
+  launch announced nothing and the app's Luhmann control said "launching…"
+  indefinitely. Measured on Linux with the server's `CLAUDE_CONFIG_DIR` pointed
+  at an empty directory; recorded in `apps/ark/TESTING.md` under the setup
+  dialog. The repair is in Go: the launch publisher forgets the document's last
+  tag set before each write, so every outcome fires, with no extra tag for the
+  app to see.
 
 - **Item 16.** DECIDED (Bill, 2026-11-03): reuse the desktop app's copy of the
   CLI. It lives at `claude-code\<version>\<hash>\claude.exe` under the app's data,

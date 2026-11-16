@@ -22,6 +22,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/zot/microfts2"
 )
 
 // fakePtyEnv is an inert PtyEnv for the fan-out tests (no seat, no roster).
@@ -1069,4 +1071,33 @@ type gatedReleaseEnv struct {
 func (e *gatedReleaseEnv) ReleaseSeat(session string) {
 	<-e.gate
 	e.recordingPtyEnv.ReleaseSeat(session)
+}
+
+// Test: test-PtyHost.md — an identical launch outcome is announced again (R3989)
+func TestRepeatedLaunchOutcomeIsAnnounced(t *testing.T) {
+	db, ps, cleanup := setupTmpDB(t)
+	defer cleanup()
+	// PublishLaunchOutcome writes with the markdown strategy; line chunking
+	// is enough to carry the two tag lines.
+	if err := db.fts.AddChunker("markdown", microfts2.FuncChunker{Fn: microfts2.LineChunkFunc}); err != nil {
+		t.Fatal(err)
+	}
+	ps.Subscribe("test", []*TagSub{
+		{Predicate: mustParseSub(t, tagLuhmannLaunchFailed), FilterFiles: []string{luhmannLaunchDoc}},
+		{Predicate: mustParseSub(t, tagLuhmannSetup), FilterFiles: []string{luhmannLaunchDoc}},
+	})
+	srv := &Server{db: db}
+	failure := &LuhmannSetupError{Reason: setupSignedOut, URL: testSetupURL}
+	for launch := 1; launch <= 2; launch++ {
+		srv.PublishLaunchOutcome("", failure)
+		evts := ps.Listen("test", 200*time.Millisecond)
+		got := map[string]bool{}
+		for _, e := range evts {
+			got[e.Tag] = true
+		}
+		if len(evts) != 2 || !got[tagLuhmannLaunchFailed] || !got[tagLuhmannSetup] {
+			t.Fatalf("launch %d: want %s and %s announced, got %d events (%+v)",
+				launch, tagLuhmannLaunchFailed, tagLuhmannSetup, len(evts), evts)
+		}
+	}
 }

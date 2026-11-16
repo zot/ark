@@ -134,6 +134,27 @@ to the `ark` binary for it (Bill, 2026-11-12).
 `@luhmann-launch-failed` ends it and notifies the reason. The callback
 itself triggers a cycle, so `hosted()` re-reads.
 
+**Setup (graphic-user 15.2, #255).** It also subscribes to
+`@luhmann-setup`, which a launch that failed for a missing or signed-out
+CLI adds with the setup page's URL. `onLaunchFailed()` takes the failure
+and setup values of one batch. Publish order is not fixed (the tmp diff
+ranges over a map) and the two may land in separate batches, so it
+keeps `_failedUI` between batches: when the setup URL arrives for a
+launch this app started, the setup dialog opens in place of the
+notification.
+
+```
++-- Set up Luhmann ------------------------------------+
+| Luhmann needs the Claude Code CLI signed in, and it  |
+| is not (…). Set it up at http://localhost:4214/…     |
+|                         [Close] [Set up Luhmann ↗]   |
++------------------------------------------------------+
+```
+
+The button is an `sl-button` with `href` and `target="_blank"`: a real
+link the user clicks, so no popup blocker intervenes (Bill, 2026-11-16:
+a dialog with a link, not a scripted popup or navigating the tab away).
+
 **The view follows the state.** `syncHosted()` (bound `?priority=high` in
 the CONTROL viewdef, so it runs wherever the control shows) compares `hosted()` with `_lastHosted`; on a change it
 calls `wake()`, re-mounting the terminal (fresh probe), so the body and
@@ -164,6 +185,10 @@ events still flow through the JS→Lua bridge and add "reconnecting
 | statusBridge | string | JS→Lua bridge: JSON `{state, session, attempt}` from the status event; cleared by `processStatus()` |
 | confirmOpen | bool | Launch confirmation dialog visibility |
 | stopConfirmOpen | bool | Stop confirmation dialog visibility |
+| setupOpen | bool | Setup dialog visibility |
+| setupReason | string | The launch failure's text, shown in the setup dialog |
+| setupURL | string | The setup page's URL, from `@luhmann-setup` |
+| _failedUI | bool | The last failure was a launch this app started; carries that across batches for a `@luhmann-setup` arriving after its failure. Reset by `confirmLaunch()`, cleared when the dialog opens |
 | _launching | bool | A launch the app started, awaiting its outcome |
 | _uiLaunch | bool | A launch this app started, awaiting the `@luhmann-hosted` id. Separate from `_launching`, which `syncHosted()` clears as soon as hosted flips, before the event brings the id (found live 2026-11-16) |
 | _uiSession | string | Session id of the launch this app started (the `@luhmann-hosted` value), "" otherwise; selects bloodhound while that session runs |
@@ -491,7 +516,9 @@ silent.
 | control() | Returns self, so a view can render this object in the CONTROL namespace |
 | status() | `hosted, sessionID` from `sys.luhmannStatus()` (false, "" if absent or erroring) |
 | hosted() | First result of `status()` |
-| onLaunchEvent(events) | Pubsub callback: `luhmann-hosted` clears `_launching` and, if `_uiLaunch` was set, records the value as `_uiSession`; `luhmann-launch-failed` clears both and notifies the reason |
+| onLaunchEvent(events) | Pubsub callback: `luhmann-hosted` clears `_launching` and, if `_uiLaunch` was set, records the value as `_uiSession`; `luhmann-launch-failed` and `luhmann-setup` values of the batch go to `onLaunchFailed()` |
+| onLaunchFailed(failure, setup) | Either may be nil. Clears `_launching`/`_uiLaunch`; a failure sets `setupReason`. With a setup URL and a launch of ours (`_uiLaunch` or `_failedUI`), sets `setupURL` and opens the dialog; otherwise a failure notifies unless the dialog is already open |
+| closeSetup() | Setup dialog close |
 | huntAttr() | `<ark-search>`'s `hunt` attribute: "on" while hosted, else "off" (the element hides bloodhound and falls back) |
 | searchModeAttr() | `<ark-search>`'s `mode` attribute: "bloodhound" while the hosted session is `_uiSession`, else "" (ignored by the element). Changes only on a UI launch and on stop, so a user's later mode choice stands |
 | syncHosted() | Bound `?priority=high` in the CONTROL viewdef: on a change of `hosted()`, `wake()` the terminal |
@@ -503,7 +530,7 @@ silent.
 | canLaunch() / canStop() | Button visibility: not hosted and not launching / hosted |
 | hideLaunch() / hideStop() | Negations for `ui-class-hidden` |
 | openLaunchConfirm() / cancelLaunch() | Launch dialog open/close |
-| confirmLaunch() | Close dialog, set `_launching` and `_uiLaunch`, call `sys.luhmannLaunch()`; an immediate error clears both and notifies |
+| confirmLaunch() | Close dialog, reset `_failedUI`, set `_launching` and `_uiLaunch`, call `sys.luhmannLaunch()`; an immediate error clears both and notifies |
 | openStopConfirm() / cancelStop() | Stop dialog open/close |
 | confirmStop() | Close dialog, call `sys.luhmannStop()`; notify its error when it returns `nil, err` (nothing hosted). `syncHosted()` wakes the terminal when the state flips |
 
@@ -809,7 +836,7 @@ Read-only display object. No actions.
 |------|------|---------|
 | Ark.DEFAULT.html | Ark | Thin shell: `ui-view="currentView()"` |
 | Ark.Luhmann.DEFAULT.html | Ark.Luhmann | The CONTROL presentation as the status strip, over `<luhmann-terminal>` in a flex column; launch-confirm `sl-dialog`; script loads the element module and forwards `luhmann-terminal-status` events through the JS→Lua bridge |
-| Ark.Luhmann.CONTROL.html | Ark.Luhmann | The Luhmann control: lamp, status text, Launch…/Stop… buttons, and both confirmation dialogs; used by the Luhmann view's strip and the main page |
+| Ark.Luhmann.CONTROL.html | Ark.Luhmann | The Luhmann control: lamp, status text, Launch…/Stop… buttons, both confirmation dialogs, and the setup dialog; used by the Luhmann view's strip and the main page |
 | Ark.Searching.DEFAULT.html | Ark.Searching | Sidebar + `<ark-search>` element (`hunt` / `mode` bound to `luhmann().huntAttr()` / `searchModeAttr()`) + JS SearchAPI bridge |
 | Ark.Messaging.DEFAULT.html | Ark.Messaging | Kanban columns with message cards |
 | Ark.Message.list-item.html | Ark.Message | Card in kanban column |

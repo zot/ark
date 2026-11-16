@@ -133,6 +133,18 @@ lease, so it is exercised at integration level, not here (see the Gaps phase).
 **Expected:** the hosted tag for the first, the failed tag for the next two with all whitespace folded to single spaces, and *no content at all* for the last two — an empty-valued tag is never published.
 **Refs:** crc-Server.md
 
+## Test: an identical launch outcome is announced again
+**Purpose:** R3989 — a tmp:// replace fires only changed pairs, so a second launch that failed the same way as the first (signed out twice) published nothing, and the app's Luhmann control waited on "launching…" forever.
+**Input:** a real DB and PubSub (setupTmpDB), a subscriber on `luhmann-launch-failed` and `luhmann-setup` filtered to `tmp://luhmann/launch.md`, and `Server.PublishLaunchOutcome` called twice with the same setup error.
+**Expected:** both tags are delivered after each call, two events per launch; no other tag appears.
+**Refs:** crc-PtyHost.md
+**Code:** ptyhost_test.go
+**Alarm:** 3
+**Fire alarm:** remove the reset of the launch document's cached tag set in PublishLaunchOutcome; the second launch then publishes nothing and the test reports zero events for it.
+**Inject:** pty_server.go:Server.PublishLaunchOutcome
+@alarm-hash: f07c0d3234965247
+**Pulled:** 2026-11-16 — rang: with the ClearTagSetCache call removed, launch 1 passed and launch 2 failed at the assertion with "got 0 events ([])"; restore byte-identical, green.
+
 ## Test: ReleaseReservation frees a launch that never ran
 **Purpose:** R3325 — the asynchronous caller's panic path is the one exit `LaunchReserved` cannot clean up after, and a stuck reservation would refuse every later launch as "already hosted".
 **Input:** reserve, release, reserve again.

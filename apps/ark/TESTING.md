@@ -2,6 +2,10 @@
 
 ## Gaps
 
+### Luhmann setup dialog (#255, 2026-11-16)
+- **The dialog appeared a few seconds after the check.** The first screenshot about 3 s after the click still showed "launching…" while Lua already had `setupOpen = true`; the next showed the dialog. Not chased.
+- **New tab not seen live.** The browser pane folds `target="_blank"` into its one tab; the rendered `<a>` carries `target="_blank" rel="noreferrer noopener"`, so a desktop browser opens a tab. 15.3 on `windows-gpu` will see it.
+
 ### Luhmann-driven search mode (#246, 2026-11-16)
 - **Reload reselects bloodhound** — `searchModeAttr()` stays "bloodhound" for the whole UI-launched session, and the element applies a `mode` set before init, so a page reload during that session reselects bloodhound even if the user had switched away. Rare; left as is.
 

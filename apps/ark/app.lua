@@ -254,6 +254,7 @@ local LUHMANN_LAUNCH_DOC = "tmp://luhmann/launch.md"
 local LUHMANN_PUBSUB_SESSION = "luhmann"
 local TAG_LUHMANN_HOSTED = "luhmann-hosted"
 local TAG_LUHMANN_LAUNCH_FAILED = "luhmann-launch-failed"
+local TAG_LUHMANN_SETUP = "luhmann-setup"  -- the setup page, on a CLI failure
 
 Ark.Luhmann = session:prototype("Ark.Luhmann", {
     termStatus = "connecting",  -- element state: connecting|connected|waiting|asleep
@@ -262,6 +263,10 @@ Ark.Luhmann = session:prototype("Ark.Luhmann", {
     statusBridge = "",          -- JS→Lua bridge: JSON {state, session, attempt}
     confirmOpen = false,
     stopConfirmOpen = false,
+    setupOpen = false,          -- setup dialog (CLI missing or signed out)
+    setupReason = "",
+    setupURL = "",
+    _failedUI = false,          -- last failure was our launch (survives batches)
     _launching = false,         -- a launch the app started, awaiting its outcome
     _uiLaunch = false,          -- a UI launch awaiting its @luhmann-hosted id
     _uiSession = "",            -- session id of the launch this app started
@@ -278,6 +283,8 @@ function Luhmann:new(instance)
     mcp.subscribe(LUHMANN_PUBSUB_SESSION, { tag = TAG_LUHMANN_HOSTED,
         filterFiles = { LUHMANN_LAUNCH_DOC } })
     mcp.subscribe(LUHMANN_PUBSUB_SESSION, { tag = TAG_LUHMANN_LAUNCH_FAILED,
+        filterFiles = { LUHMANN_LAUNCH_DOC } })
+    mcp.subscribe(LUHMANN_PUBSUB_SESSION, { tag = TAG_LUHMANN_SETUP,
         filterFiles = { LUHMANN_LAUNCH_DOC } })
     return instance
 end
@@ -299,6 +306,7 @@ end
 -- event-loop cycle, so hosted() re-reads with it.
 function Luhmann:onLaunchEvent(events)
     if type(events) ~= "table" then return end
+    local failure, setup
     for _, e in ipairs(events) do
         if e.tag == TAG_LUHMANN_HOSTED then
             -- Not _launching: syncHosted() clears that as soon as hosted flips,
@@ -307,11 +315,34 @@ function Luhmann:onLaunchEvent(events)
             self._uiLaunch = false
             self._launching = false
         elseif e.tag == TAG_LUHMANN_LAUNCH_FAILED then
-            self._uiLaunch = false
-            self._launching = false
-            mcp:notify("Luhmann did not launch: " .. (e.value or "unknown reason"), "warning")
+            failure = e.value or "unknown reason"
+        elseif e.tag == TAG_LUHMANN_SETUP then
+            setup = e.value or ""
         end
     end
+    if failure or setup then self:onLaunchFailed(failure, setup) end
+end
+
+-- A failed launch; either argument may be nil. The publish order of the two
+-- tags is not fixed and they may arrive in separate batches, so _failedUI
+-- carries "this was our launch" over to a setup URL that comes second.
+function Luhmann:onLaunchFailed(failure, setup)
+    local ours = self._uiLaunch or self._failedUI
+    self._uiLaunch = false
+    self._launching = false
+    self._failedUI = ours
+    if failure then self.setupReason = failure end
+    if setup and ours then
+        self.setupURL = setup
+        self.setupOpen = true
+        self._failedUI = false
+    elseif failure and not self.setupOpen then
+        mcp:notify("Luhmann did not launch: " .. failure, "warning")
+    end
+end
+
+function Luhmann:closeSetup()
+    self.setupOpen = false
 end
 
 -- Bound ?priority=high in the DEFAULT viewdef: when the hosted state changes
@@ -423,6 +454,8 @@ function Luhmann:confirmLaunch()
         mcp:notify("Launching is not available yet; try again in a moment.", "warning")
         return
     end
+    self._failedUI = false
+    self.setupReason = ""
     self._launching = true
     self._uiLaunch = true
     local pok, ok, err = pcall(sys.luhmannLaunch)
