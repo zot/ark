@@ -20,8 +20,8 @@ Opened by Bill, 2026-11-03.
       `/mini-spec`. See Item 4.
 - [x] ~~**Item 5 — a Start Menu entry.**~~ **LANDED (2026-11-16 — `#257`.)** `/mini-spec`.
       See Item 5.
-- [ ] **Item 6 — an `initial_ui` setting, or not.** **OPEN (not queued.)** An
-      open fork; see Item 6.
+- [x] ~~**Item 6 — an `initial_ui` setting, or not.**~~ **DROPPED (Bill, 2026-11-16.)**
+      Not needed: Item 5's Start Menu entry opens the UI. See Item 6.
 - [x] ~~**Item 7 — Luhmann on the main page.**~~ **LANDED (2026-11-12 — `#238`.)**
       `/ui-fast`. See Item 7.
 - [x] ~~**Item 8 — the Luhmann view updates on launch and stop, and gets a stop
@@ -62,7 +62,7 @@ Opened by Bill, 2026-11-03.
       `/mini-spec`. Needs Item 20. See Item 21.
 - [x] ~~**Item 22 — Lua uses the facade; `contentURLPath` goes.**~~ **LANDED (2026-11-16 — `#245`.)** `/ui-thorough`. Needs Item 20. See Item 22.
 - [x] ~~**Item 23 — `/content` shows a run of chunks: `range=` … `&end=`.**~~ **LANDED (2026-11-12 — `#249`.)**
-      **OPEN (not queued.)** `/mini-spec`. See Item 23.
+      `/mini-spec`. See Item 23.
 - [x] ~~**Item 24 — a regression test for ui-engine's Shutdown double-cancel.**~~ **LANDED (2026-11-04 — `#210`.)**
       In ui-engine. See Item 24.
 - **Item 25 — console windows flicker when a console-less ark starts subprocesses.** See Item 25.
@@ -83,6 +83,10 @@ Opened by Bill, 2026-11-03.
         Needs 29.1.
 - [x] ~~**Item 30 — an open button on `/content` pages.**~~ **LANDED (2026-11-13 — `#251`.)**
       `/mini-spec`. See Item 30.
+- [ ] **Item 31 — the shell opens at full width.** **OPEN (not queued.)** `/ui-thorough`.
+      See Item 31.
+- [ ] **Item 32 — the ark search panel shows first.** **OPEN (not queued.)** `/ui-thorough`.
+      See Item 32.
 
 ## What prompted it
 
@@ -224,6 +228,12 @@ websocket, and the managed-pty browser transport are all unmeasured on Windows.
   login, or only when the user launches it?** If it starts at login, Item 5's
   shortcut becomes "open the UI", and a separate auto-open setting starts to
   make sense.
+
+  DROPPED (Bill, 2026-11-16): **no setting.** Item 5 landed (#257) with a Start
+  Menu entry that runs `ark ui`, which starts the server when none runs and
+  opens the browser. Choosing Ark is the explicit act that opens the UI, so no
+  `serve` start ever opens a tab on its own, and the restart risk above never
+  arises. ark does not start at login.
 
 Items 7 to 9 are Bill's notes from 2026-11-03 on the UI itself, so that a
 desktop user, who has no terminal habit to fall back on, can run Luhmann and use
@@ -735,6 +745,21 @@ Items 10 to 14 came out of Item 2's first run; Bill's calls on each,
   machine, not the viewer's), and its icon.~~ DECIDED (Bill, 2026-11-12): only
   when the page was requested from the local machine, and the icon is
   `box-arrow-up-right`.
+
+- **Item 31.** Bill, 2026-11-16, at the `windows-gpu` desktop after #257's
+  Start Menu check: the first thing he did on the opened page was widen it to
+  full width, which is normal, so it should be the default. The shell's
+  maximize state is `mcp.shellMaximized` in `apps/mcp/app.lua` (near line 314),
+  initialized `false`; the ↔ toggle (`mcp:toggleMaximize`) flips it. The
+  default becomes true, and the toggle still restores the margins.
+
+- **Item 32.** Bill, 2026-11-16, same check: the page opened with no app
+  showing. A session that starts with nothing displayed shows the `ark` app,
+  the search panel. Open: where the choice lives (the mcp shell's
+  initialization in `apps/mcp/app.lua`, or ark's own startup in
+  `apps/ark/`) and that it never replaces an app the user already has
+  showing. Not Item 6, which is about opening the browser on `serve`; this is
+  about what the page shows once it is open.
 
 ## Related
 
