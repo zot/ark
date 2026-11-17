@@ -106,3 +106,15 @@
 **Inject:** luhmann_setup.go:LuhmannSetup.Close
 @alarm-hash: f7700e024c69d50c
 **Pulled:** 2026-11-16 — 2026-11-16 — rang: TestCloseKillsSignin, Close left the sign-in running
+
+## Test: the Ready view says the next step
+**Purpose:** the Ready state tells a user back from the sign-in tab that Claude Code is signed in, that the tab can close, and that Start Luhmann is next (R3991)
+**Input:** the page source, `install/html/luhmann-setup.html`; its `ready` view
+**Expected:** the view mentions "signed in", "sign-in tab" and "Start Luhmann"
+**Refs:** crc-LuhmannSetup.md, ui-luhmann-setup-page.md
+**Code:** luhmann_setup_test.go
+**Alarm:** 8
+**Fire alarm:** put back the old Ready view (text "Claude Code is ready.", empty body); red: the view does not mention "signed in" or "sign-in tab"
+**Inject:** install/html/luhmann-setup.html:views
+@alarm-hash: 53ff204fcb1074bd
+**Pulled:** 2026-11-17 — 2026-11-17 — rang: TestSetupPageReadySaysNextStep, the old Ready view mentions neither "signed in" nor "sign-in tab"

@@ -5823,6 +5823,7 @@ reason.
 
 ## Feature: Luhmann Setup
 **Source:** specs/luhmann-setup.md
+- **R3991:** In the Ready state the page says what to do next: that Claude Code is signed in, that the claude.ai sign-in tab can be closed, and that **Start Luhmann** launches Luhmann
 
 ### The readiness check
 - **R3956:** Every Luhmann launch runs the readiness check after it resolves the child's argv and before it forks, unless `[luhmann] command` is set, in which case nothing is checked and the launch runs as before

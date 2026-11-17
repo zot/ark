@@ -163,9 +163,9 @@ local STEPS = {
 
 `exampleAppInstalled()` checks whether the "example" app exists in `appConsole._apps`.
 
-**Path A (no example app):** Step 8 opens the GitHub download form, pre-fills the example app URL, and defers `investigate()` via `session:setImmediate` so the step transition renders immediately (investigate does synchronous curl). After investigate completes, a 300ms `setTimeout` triggers `triggerReposition()` to re-measure the form. Step 9 selects the first Lua tab with danger highlights (reopens GitHub form if needed when navigating back). Step 10 closes the GitHub form and selects the installed app.
+**Path A (no example app):** Step 14 opens the GitHub download form, pre-fills the example app URL, and defers `investigate()` via `session:setImmediate` so the step transition renders immediately (investigate does synchronous curl). After investigate completes, a 300ms `setTimeout` triggers `triggerReposition()` to re-measure the form. Step 15 selects the first Lua tab with danger highlights (reopens GitHub form if needed when navigating back). Step 16 closes the GitHub form and selects the installed app.
 
-**Path B (example app exists):** Step 8 spotlights the app list header, describes the flow, and shows a "Delete example app" button (`deleteExampleApp()`, hidden via `deleteExampleHidden()`) so the user can remove it and re-run the tutorial for the live demo. Step 9 describes security features without opening the form. Step 10 selects the example/downloaded app.
+**Path B (example app exists):** Step 14 spotlights the app list header, describes the flow, and shows a "Delete example app" button (`deleteExampleApp()`, hidden via `deleteExampleHidden()`) so the user can remove it and re-run the tutorial for the live demo. Step 15 describes security features without opening the form. Step 16 selects the example/downloaded app.
 
 ### Navigation
 
@@ -191,7 +191,7 @@ local STEPS = {
   - `inside-bottom-right`: positions card at the bottom-right of the target's content area
 - Delayed re-measure: after 800ms, re-runs positioning to catch async rendering
 - Step 1 phase 2: after the menu opens (Lua sets `menuOpen=true`), polls for `.mcp-menu-dropdown.showing`, adds `.tut-menu-glow`, repositions card left-aligned above the dropdown (the dropdown is anchored bottom-left now)
-- Step 11: standard path — selector targets the gear icon (`.mcp-build-mode-toggle[title="Preferences"]`); the spotlight + card-above behaviour is handled by the normal `top` position branch (no special polling)
+- Step 11 (Preferences): opens the app menu and spotlights `.mcp-menu-dropdown` (position `left`); its card says the rest of the tour covers building apps and Skip tutorial ends it
 - Uses a `_repoCounter` suffix to ensure value changes trigger `ui-code`
 
 ### Draggable Tutorial Card
@@ -222,8 +222,9 @@ A 200ms `setInterval` polls `.tut-highlight-bridge` for the active step number. 
 - Step 4: cycles status bar toggles and menu toggle via `listSel` (`.mcp-build-mode-toggle, .mcp-menu-toggle`), highlights matching `data-ctrl-idx` spans in description
 - Step 5: demonstrates variable browser sorting (clicks ID header twice for desc sort, then Time header), 5s interval, highlights `data-vars-idx` spans
 - Step 6: clicks chat/lua tabs, spotlights todo column and resize handle, highlights `data-panel-idx` spans
-- Step 7: spotlights app list, new button, GitHub button, highlights `data-console-idx` spans
-- Step 10: spotlights detail actions, requirements header, known issues header, highlights `data-info-idx` spans. Has `onEnter`/`onLeave` hooks to assign/remove temporary element IDs for targeting. Items have `fn` callbacks to collapse/expand sections and trigger repositioning.
+- Steps 7–10 (Ark Search, Messages, Tag Forge, Luhmann): plain spotlights on their status-bar buttons, no cycling
+- Step 13: spotlights app list, new button, GitHub button, highlights `data-console-idx` spans
+- Step 16: spotlights detail actions, requirements header, known issues header, highlights `data-info-idx` spans. Has `onEnter`/`onLeave` hooks to assign/remove temporary element IDs for targeting. Items have `fn` callbacks to collapse/expand sections and trigger repositioning.
 
 **Configuration options:** Each cycling step can set a custom `interval` (default 3000ms). Items can have `fn` callbacks for custom behavior (e.g., triggering repositioning after DOM changes).
 
@@ -252,7 +253,7 @@ The global `mcp` object is provided by the server. This app adds:
 | _notifications | Notification[] | Active notification toasts |
 | buildMode | string | "fast" or "thorough" - global build mode setting |
 | runInBackground | boolean | Whether to run builds in background |
-| shellMaximized | boolean | Whether the shell is full-width (max-width/margin overridden via `.maximized` class) |
+| shellMaximized | boolean | Whether the shell is full-width (max-width/margin overridden via `.maximized` class); starts true, so a new session opens full-width |
 | _notifiedForDisconnect | boolean | Whether disconnect warning has been shown (prevents duplicate notifications) |
 | panelOpen | boolean | Whether chat/lua/todo panel is visible |
 | messages | ChatMessage[] | Chat message history |
@@ -410,7 +411,7 @@ Separate prototype loaded from `tutorial.lua` via `require("mcp.tutorial")`. Ins
 | Method | Description |
 |--------|-------------|
 | new(shell) | Create tutorial instance with shell reference |
-| start() | Display app-console, set active=true, go to step 1 |
+| start() | Display ark (the tour is ark-first; step 13 displays app-console), set active=true, go to step 1 |
 | finish() | Cleanup current step, close menu/GitHub form, set active=false, step=0, clear repositionCode, write tutorialCompleted to user settings |
 | next() | Advance step; if past last step, call finish(); else goToStep |
 | prev() | Go back one step (min 1) via goToStep |
@@ -598,6 +599,10 @@ During initialization (`if not session.reloading`):
 2. If `settings.checkUpdate == nil` (no preference saved yet), call `mcp:showUpdatePreferenceDialog()` to open the first-run dialog
 3. The dialog has Yes/No buttons that call `mcp:setUpdatePreference(true/false)`
 4. `setUpdatePreference` saves the preference and, if enabled, immediately calls `checkForUpdates()`
+
+### New Session Start
+
+On startup (`if not session.reloading`), through `whenSys` (loading the ark app needs ark's `sys`): if `mcp.value` is still nil (no app displayed), call `mcp:display("ark")`, so the page opens on ark's search panel; a failed display is printed to the Lua log. An app already displayed is left alone; a later display replaces this one as any display does. `shellMaximized` is initialized true, so the shell opens full-width.
 
 ### Update Check Flow
 

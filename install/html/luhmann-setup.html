@@ -61,9 +61,10 @@
           (st.prompt ? "<p>If the sign-in page shows a code, paste it here:</p><input id=\"code\" autocomplete=\"off\"><button id=\"submit\">Submit</button>" : "") +
           (st.detail ? "<p>" + esc(st.detail) + "</p>" : ""), // R3977: the CLI's reply to a code
       }),
+      // R3991: say the next step; a user back from the sign-in tab has two tabs and no instruction.
       "ready": () => ({
-        text: "Claude Code is ready.",
-        html: "",
+        text: "Claude Code is signed in.",
+        html: "<p>You can close the Claude sign-in tab. Press Start Luhmann to launch Luhmann.</p>",
         button: "Start Luhmann", act: launch,
       }),
     };

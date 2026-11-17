@@ -371,7 +371,7 @@
             {sel: '.mcp-chat-resize-handle', act: 'spotlight'}
           ]
         },
-        '7': {
+        '13': {
           attr: 'data-console-idx',
           items: [
             {sel: '.app-list', act: 'spotlight'},
@@ -379,7 +379,7 @@
             {sel: '.app-list-header sl-icon-button[label="Download from GitHub"]', act: 'spotlight'}
           ]
         },
-        '10': {
+        '16': {
           attr: 'data-info-idx',
           items: [
             {sel: '.detail-actions', act: 'spotlight', fn: function() {
@@ -408,9 +408,9 @@
           },
           onLeave: function() {
             // Collapse any expanded section
-            if (CYCLING_STEPS['10']._expanded) {
-              CYCLING_STEPS['10']._expanded.click();
-              CYCLING_STEPS['10']._expanded = null;
+            if (CYCLING_STEPS['16']._expanded) {
+              CYCLING_STEPS['16']._expanded.click();
+              CYCLING_STEPS['16']._expanded = null;
             }
             var el = document.getElementById('tut-req-header');
             if (el) el.removeAttribute('id');

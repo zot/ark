@@ -56,13 +56,15 @@ local CONTROLS_ITEMS = {
     {text = "grid icon for the app menu", idx = 1},
     {text = "speech bubble for the chat panel", idx = 2},
     {text = "ark search", idx = 3},
-    {text = "ark messenger", idx = 4},
-    {text = "wrench: go to current app in app-console", idx = 5},
-    {text = "preferences", idx = 6},
-    {text = "rocket/gem build mode (fast vs thorough)", idx = 7},
-    {text = "hourglass foreground/background", idx = 8},
-    {text = "{} variables inspector", idx = 9},
-    {text = "? help docs", idx = 10},
+    {text = "ark messages", idx = 4},
+    {text = "Tag Forge", idx = 5},
+    {text = "Luhmann", idx = 6},
+    {text = "wrench: go to current app in app-console", idx = 7},
+    {text = "preferences", idx = 8},
+    {text = "rocket/gem build mode (fast vs thorough)", idx = 9},
+    {text = "hourglass foreground/background", idx = 10},
+    {text = "{} variables inspector", idx = 11},
+    {text = "? help docs", idx = 12},
 }
 
 --------------------------------------------------------------------
@@ -192,7 +194,46 @@ local STEPS = {
             shell.panelOpen = false
         end
     },
-    -- Step 7: App Console Button
+    -- Step 7: Ark Search
+    {
+        title = "Ark Search",
+        description = "Search everything ark has indexed: your notes, projects and conversations. This is where ark opens.",
+        selector = "[ui-event-click='displayArk()']",
+        position = "top",
+    },
+    -- Step 8: Ark Messages
+    {
+        title = "Messages",
+        description = "Messages between your projects: requests and responses your Claude sessions leave for each other.",
+        selector = "[ui-event-click='displayArkMessages()']",
+        position = "top",
+    },
+    -- Step 9: Tag Forge
+    {
+        title = "Tag Forge",
+        description = "Pin passages, find what connects them, and turn the connections into tags.",
+        selector = "[ui-event-click='displayArkCuration()']",
+        position = "top",
+    },
+    -- Step 10: Luhmann
+    {
+        title = "Luhmann",
+        description = "Luhmann is a Claude session that searches your notes for you. Launching it starts a paid Claude session; nothing starts until you press Launch.",
+        selector = "[ui-event-click='displayArkLuhmann()']",
+        position = "top",
+    },
+    -- Step 11: Preferences
+    {
+        title = "Preferences",
+        description = "The Prefs app lets you change themes and update settings, and re-run this tutorial. The rest of the tour shows how to build your own apps; Skip tutorial ends it here.",
+        selector = ".mcp-menu-dropdown",
+        position = "left",
+        run = function(tut, shell)
+            shell.menuOpen = true
+        end,
+        cleanup = function(tut, shell) shell.menuOpen = false end
+    },
+    -- Step 12: App Console Button
     {
         title = "App Console",
         selector = "[ui-event-click='openTools()']",
@@ -202,7 +243,7 @@ local STEPS = {
             -- Ensure we're not already showing app-console so the button is meaningful
         end
     },
-    -- Step 8: App Console Panel
+    -- Step 13: App Console Panel
     {
         title = "App Console",
         selector = ".app-list-panel",
@@ -217,7 +258,7 @@ local STEPS = {
             end
         end
     },
-    -- Step 9: Download from GitHub
+    -- Step 14: Download from GitHub
     {
         title = "Download from GitHub",
         position = "below",
@@ -236,7 +277,7 @@ local STEPS = {
             if not exampleAppInstalled() then openExampleGitHubForm(tut) end
         end
     },
-    -- Step 10: Security Review
+    -- Step 15: Security Review
     {
         title = "Security Review",
         position = "inside-bottom-right",
@@ -267,7 +308,7 @@ local STEPS = {
             end
         end
     },
-    -- Step 11: App Info
+    -- Step 16: App Info
     {
         title = "App Info",
         selector = ".detail-panel",
@@ -292,17 +333,6 @@ local STEPS = {
                 if target then appConsole:select(target) end
             end
         end
-    },
-    -- Step 12: Preferences
-    {
-        title = "Preferences",
-        description = "The Prefs app lets you change themes and update settings. You can re-run this tutorial anytime from there.",
-        selector = ".mcp-menu-dropdown",
-        position = "left",
-        run = function(tut, shell)
-            shell.menuOpen = true
-        end,
-        cleanup = function(tut, shell) shell.menuOpen = false end
     },
 }
 
@@ -345,7 +375,8 @@ end
 --------------------------------------------------------------------
 
 function Tutorial:start()
-    self._shell:display("app-console")
+    -- Ark first: the tour opens on ark; step 13 shows the App Console itself
+    self._shell:display("ark")
     self.active = true
     goToStep(self, 1)
 end

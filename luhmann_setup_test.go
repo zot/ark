@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -242,5 +243,30 @@ func TestCloseKillsSignin(t *testing.T) {
 	close(proc.done)
 	if !killed {
 		t.Fatal("Close left the sign-in running")
+	}
+}
+
+// TestSetupPageReadySaysNextStep reads the setup page's Ready view: a user back
+// from the claude.ai sign-in tab must be told the tab can close and that Start
+// Luhmann is the next step.
+// CRC: crc-LuhmannSetup.md | Test: test-LuhmannSetup.md | R3991
+func TestSetupPageReadySaysNextStep(t *testing.T) {
+	page, err := os.ReadFile("install/html/luhmann-setup.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := string(page)
+	start := strings.Index(src, `"ready": () => ({`)
+	if start < 0 {
+		t.Fatal("no ready view in the setup page")
+	}
+	view := src[start:]
+	if end := strings.Index(view, "}),"); end > 0 {
+		view = view[:end]
+	}
+	for _, want := range []string{"signed in", "sign-in tab", "Start Luhmann"} {
+		if !strings.Contains(view, want) {
+			t.Errorf("ready view does not mention %q:\n%s", want, view)
+		}
 	}
 }

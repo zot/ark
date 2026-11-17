@@ -311,7 +311,7 @@ mcp.menuOpen = mcp.menuOpen or false
 mcp._notifications = mcp._notifications or {}
 mcp.buildMode = mcp.buildMode or "fast"  -- "fast" or "thorough"
 mcp.runInBackground = mcp.runInBackground or false  -- foreground or background execution
-mcp.shellMaximized = mcp.shellMaximized or false  -- collapse left/right margins for full-width
+if mcp.shellMaximized == nil then mcp.shellMaximized = true end  -- full-width by default; ↔ restores margins
 
 -- Chat/Lua/Todo panel state
 mcp.panelOpen = mcp.panelOpen or false
@@ -1137,6 +1137,15 @@ end
 -- Initialization
 if not session.reloading then
     mcp:scanAvailableApps()
+
+    -- A session with nothing displayed opens on ark's search panel, once ark's
+    -- sys exists (loading the ark app needs it); a display made since wins
+    whenSys(function()
+        if not mcp.value then
+            local ok, err = mcp:display("ark")
+            if not ok then print("mcp: could not show ark at start: " .. tostring(err)) end
+        end
+    end)
 
     -- Update check startup logic
     local settings = mcp:readSettings()

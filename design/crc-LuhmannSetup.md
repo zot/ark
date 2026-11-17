@@ -1,5 +1,5 @@
 # LuhmannSetup
-**Requirements:** R3956-3959, R3961-3978
+**Requirements:** R3956-3959, R3961-3978, R3991
 
 Getting Luhmann's CLI ready: the readiness check every launch runs, and the
 sign-in the setup page drives. The check is pure apart from the two programs it

@@ -96,11 +96,13 @@ Icons at the **left edge** of the status bar, grouped tightly together (status t
 
 | Icon | Action | Description |
 |------|--------|-------------|
-| ↔ arrow-left-right | toggleMaximize() | Toggle shell between centered (default 800px max-width) and full viewport width |
+| ↔ arrow-left-right | toggleMaximize() | Toggle shell between full viewport width (the default) and centered (800px max-width) |
 | ▦ grid-3x3-gap-fill | toggleMenu() | App menu |
 | 💬 chat-dots | togglePanel() | Toggle chat/lua/todo panel |
 | 🗄 archive-fill | displayArk() | Ark Search |
 | ✉ envelope-fill | displayArkMessages() | Ark Messenger |
+| 🔨 Tag Forge | displayArkCuration() | Show ark's Tag Forge (curation workshop) |
+| ▣ terminal-fill | displayArkLuhmann() | Show ark's Luhmann view |
 | 🔧 tools | openTools() | Opens app-console, selects current app |
 | ⚙ gear | displayPrefs() | Preferences |
 | 🚀/💎 | toggleBuildMode() | fast / thorough |
@@ -308,7 +310,13 @@ A first-run spotlight tutorial that introduces new users to the UI. Runs once au
 
 - `mcp.tutorial` — MCP.Tutorial instance managing the walkthrough
   - `.active` — true when the tutorial overlay is showing
-  - `.step` — current step number (0 = not running, 1-11 = active)
+  - `.step` — current step number (0 = not running, 1-16 = active)
+
+### What a New Session Shows
+
+The shell opens at full viewport width; the ↔ toggle still restores the centered margins. A person opening the page widens it first anyway (Bill, 2026-11-16, ark graphic-user Item 31).
+
+A session that starts with no app displayed shows the `ark` app (its search panel), so the page never opens empty (ark graphic-user Item 32). It never replaces an app already displayed, and any later display (the app menu, `ark ui display`) replaces it as usual.
 
 ### First-Run Detection
 
@@ -325,28 +333,33 @@ A full-screen semi-transparent backdrop with a clip-path cutout that highlights 
 - **Back** / **Next** buttons (Back hidden on step 1, Next becomes "Finish" on last step)
 - **Skip tutorial** link to end immediately
 
-### Tutorial Steps (11 total)
+### Tutorial Steps (16 total)
 
-Steps follow a spatial flow: top-right → bottom → open panel → navigate to app-console → deeper features → wrap up.
+Ark first, Frictionless last (Bill, 2026-11-17, ark graphic-user Item 11): the shell tour, then ark's own buttons, then Preferences, then the app-building steps, which a user who only wants ark can skip.
 
 1. **App Menu** — 9-dot grid button, opens app switcher with icon grid
 2. **Connection Status** — same button pulses with wait counter when Claude disconnects; use `/ui events` to reconnect
 3. **Status Bar** — bottom bar showing Claude's thinking status
-4. **Bottom Controls** — icon group: `{}` variables, `?` help, wrench tools, rocket/gem build mode, hourglass/arrows execution, speech bubble chat
+4. **Bottom Controls** — cycles every icon in bar order: ↔ width, app menu, chat, ark search, ark messages, Tag Forge, Luhmann, wrench tools, preferences, rocket/gem build mode, hourglass/arrows execution, `{}` variables, `?` help
 5. **Variables Inspector** — auto-opens panel in vars mode; demonstrates column sorting and real-time polling
 6. **Chat Panel** — auto-opens panel; todo column, chat tab, Lua tab, resize handle
-7. **App Console** — navigate to app-console, close chat; spotlight app list with status badges, (+) create, GitHub download icon
-8. **GitHub Download** — live demo if no downloaded apps exist (pre-fill example URL, auto-investigate). If downloaded app exists, just describe the flow.
-9. **Security Review** — spotlight file review tabs; orange highlights = pushState events, red = dangerous calls (os.execute, io.popen, etc.), scrollbar markers, must review all tabs before Approve
-10. **App Info Panel** — select downloaded app; describe Build, Show, Test, Fix, Analyze, Delete buttons and collapsible sections
-11. **Preferences** — spotlight app menu, explain Prefs app (themes, updates, re-run tutorial)
+7. **Ark Search** — spotlight the search button; search everything ark has indexed, and the page ark opens on
+8. **Messages** — spotlight the messages button; requests and responses between projects' Claude sessions
+9. **Tag Forge** — spotlight its button; pin passages, find connections, turn them into tags
+10. **Luhmann** — spotlight its button; a Claude session that searches your notes, and launching it starts a paid session only when the user presses Launch
+11. **Preferences** — spotlight app menu, explain Prefs app (themes, updates, re-run tutorial); say the rest of the tour covers building apps and Skip tutorial ends it
+12. **App Console** — spotlight the tools button that opens the App Console
+13. **App Console Panel** — navigate to app-console, close chat; spotlight app list with status badges, (+) create, GitHub download icon
+14. **GitHub Download** — live demo if no downloaded apps exist (pre-fill example URL, auto-investigate). If downloaded app exists, just describe the flow.
+15. **Security Review** — spotlight file review tabs; orange highlights = pushState events, red = dangerous calls (os.execute, io.popen, etc.), scrollbar markers, must review all tabs before Approve
+16. **App Info Panel** — select downloaded app; describe Build, Show, Test, Fix, Analyze, Delete buttons and collapsible sections
 
-### Conditional Logic (Steps 8–10)
+### Conditional Logic (Steps 14–16)
 
 Check whether any downloaded apps exist at runtime:
 
-- **Path A (no downloaded apps)**: Open GitHub form, pre-fill example app URL, auto-click Investigate. User reviews tabs and clicks Approve. Then select the installed app for step 10.
-- **Path B (example app exists)**: Skip actual download. Spotlight the app list header and describe the flow. Show a "Delete example app" button so the user can remove it and re-run the tutorial for the live demo. Select the example/downloaded app for step 10.
+- **Path A (no downloaded apps)**: Open GitHub form, pre-fill example app URL, auto-click Investigate. User reviews tabs and clicks Approve. Then select the installed app for step 16.
+- **Path B (example app exists)**: Skip actual download. Spotlight the app list header and describe the flow. Show a "Delete example app" button so the user can remove it and re-run the tutorial for the live demo. Select the example/downloaded app for step 16.
 
 ### Step Definitions (OO Pattern)
 
@@ -366,8 +379,10 @@ Steps with `cycling=true` auto-cycle through sub-elements (default 3 seconds, co
 - Step 4: cycles through each status bar icon, highlighting the matching description text
 - Step 5: demonstrates column sorting in the variable browser (click ID header, then Time header)
 - Step 6: clicks chat/lua tabs, spotlights todo column and resize handle in sequence
-- Step 7: spotlights app list, new button, GitHub button in sequence
-- Step 10: spotlights action buttons, requirements section, known issues in sequence
+- Step 13: spotlights app list, new button, GitHub button in sequence
+- Step 16: spotlights action buttons, requirements section, known issues in sequence
+
+The tutorial viewdef keys its cycling and per-step JS by step number, so inserting or moving a step means renumbering those keys too.
 
 A progress bar in the step counter shows position within the current cycle.
 

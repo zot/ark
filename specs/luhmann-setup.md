@@ -69,7 +69,11 @@ action:
   sign-in. The page re-reads the state every two seconds while signing in.
 - **Ready.** The CLI is found and signed in. A **Start Luhmann** button
   launches it and, once launched, opens the terminal page. Nothing starts
-  until the user presses it.
+  until the user presses it. The page says what to do next, since a user arriving
+  from the claude.ai sign-in tab is otherwise left with two open tabs and no
+  instruction (graphic-user 15.3, 2026-11-16): that Claude Code is signed in,
+  that the sign-in tab can be closed, and that **Start Luhmann** is the next
+  step.
 
 ## Sign-in
 
