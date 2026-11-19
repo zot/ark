@@ -370,7 +370,9 @@ no `--strategy`, a single file's strategy is resolved from its
 enclosing source (the same resolution the directory walk uses,
 default `lines`); a file outside every configured source has nothing
 to resolve against and is rejected as a client error (HTTP 400) — pass
-`--strategy` to add it anyway.
+`--strategy` to add it anyway. A relative PATH is resolved against the
+caller's working directory, and a PATH already in the index is a no-op that
+exits 0: `add` does not re-chunk it (the watcher and `ark refresh` do that).
 
 ### `bloodhound` — external directed hunts
 
@@ -1043,12 +1045,14 @@ ark message dm            (--from S | --from-service NAME) --to R [--to R2 ...] 
 | `new-response` | `--from`, `--to`, `--request`, `--content`\|`--content-file` (else stdin)              | Create FILE, set ark-response=ID/status=accepted/status-date=today. Body from `--content`, verbatim `--content-file`, or stdin.                                                                             |
 | `append`       | `--content`\|`--content-file` (one required), `--status`              | Add text to the end of an existing message's body (FILE must carry `@ark-request` or `@ark-response`); `--status` sets status and status-date in the same atomic write. Never replaces body text. |
 | `set-tags`     | none                                                                 | Alias for `tag set`                                                                                                                             |
-
-`new-request`, `new-response`, `append` and `set-tags` end with the confirmation stanza on stdout (`## ark message <verb>` or `## ark tag set`, then `- path:`, `- status:` and `- changed:` lines), printed only after the write; see [messaging.md](messaging.md), "The confirmation stanza".
 | `get-tags`     | `--compact`                                                          | Alias for `tag get` (bullet list default, `--compact` for TSV)                                                                                 |
 | `check`        | none                                                                 | Calls `tag check` with the standard message heading list; prints a well-formed line on success                                                  |
 | `inbox`        | see below                                                            | Server-first; pairs requests/responses by ID                                                                                                    |
 | `dm`           | `--from` ⨯ `--from-service`, `--to` (repeatable), `--subject`, `--ref`, `--content` | Server-required; appends a tagged chunk to `tmp://<sender>/dm-<to0>` where sender is the `--from` session or the `--from-service` identity (e.g. `ARK-RECALL`). Emits `@dm: r1 r2: subject` per the multi-recipient/subject grammar. See [messaging.md](messaging.md). |
+
+`new-request`, `new-response`, `append` and `set-tags` end with the confirmation stanza on stdout (`## ark message <verb>` or `## ark tag set`, then `- path:`, `- status:` and `- changed:` lines), printed only after the write; see [messaging.md](messaging.md), "The confirmation stanza".
+
+The stdin body is read only when stdin is not a terminal, and it ends at EOF or a lone `.` line. A stdin that is open but never written (a backgrounded shell, some agent harnesses) therefore waits indefinitely: pass `--content`, `--content-file`, or `</dev/null`.
 
 `message inbox` flags:
 

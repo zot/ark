@@ -516,6 +516,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] test-LocalOpenBound.md → `cmd/ark/main_test.go`
 - [x] test-ProxyThenLocal.md → `cmd/ark/main_test.go`, `store_test.go`
 - [x] test-AbsClientPath.md → `cmd/ark/absclientpath_test.go`
+- [x] test-DBAdd.md → `add_relative_test.go`
 - [x] test-ScheduleSuppression.md → `scheduler_test.go`
 - [x] test-ChatTranscript.md → `cmd/ark/chats_test.go`, `chats_render_test.go`
 - [x] test-InboxTree.md → `cmd/ark/message_cli_test.go`
@@ -1492,3 +1493,4 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - T386: R3796 retired by R3988 (the landing's start-later hint names the Start Menu and ark ui (#257))
 - [x] O281: #257 Windows desktop check: Register's shortcut (ensureShortcut via PowerShell, read back), uninstall removing it, and ark ui from the Start Menu hiding its console (hideOwnConsole: SW_HIDE plus FreeConsole) with at most a taskbar flicker, including when Windows Terminal is the default terminal; failures land in a message box. Only the pure parts (shortcutScript, UIOpener.Run) are unit-tested.
 - [ ] O282: R3990 has no ark-level test: `Server.uiRuntime` is a concrete `*flib.Runtime` with no seam, so a test of `runListenLoop` pushing needs a running UI server and a connected websocket client. The push itself is proved in frictionless (flib `TestWithLuaUpdatePushesToBrowser`, R200; its alarm swapping in the passive path rang 2026-11-16) and live in ark (graphic-user 15.5). A seam on `uiRuntime` would make an ark test cheap; not added.
+- [ ] O283: `ark ui checkpoint` finds fossil only at `~/.claude/bin/fossil`: `fossilBin()` (`cmd/ark/checkpoint.go`) never looks on PATH and, on Windows, would need `fossil.exe`. Measured 2026-11-17 in a fresh ark home (short `HOME`, server started as ark starts it): `ark ui checkpoint baseline probe` answered "Fossil is not installed", exit 1, on a machine with fossil on PATH. So a new user has no checkpoints, and app-console's GitHub install, which runs a checkpoint baseline after download, fails at that step. Repair: look on PATH first (`exec.LookPath`), then `~/.claude/bin`, with the platform executable name.

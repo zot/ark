@@ -604,6 +604,10 @@ module path, not `ark`); a plain `go build` leaves it as `dev`.
   default; `--terse` prints the bare name. See Release assets.
 - `ark add [--dir <path>] [-strategy <name>] <file-or-dir>...`
   Add files. If directory, walk per config. If file, add directly.
+  A relative path is resolved against the caller's working directory.
+  A file already in the index is left as it is and the command
+  succeeds; keeping an indexed file current is the watcher's and
+  `ark refresh`'s job.
 - `ark remove [--dir <path>] <file-or-pattern>...`
   Remove files from both engines. Accepts paths or glob patterns.
 - `ark scan [--dir <path>]`

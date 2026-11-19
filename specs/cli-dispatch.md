@@ -159,9 +159,13 @@ why`, `schedule change`, and `add`. Two kinds of argument are left untouched.
 A `tmp://` argument is a virtual key rather than a filesystem path. A
 glob-pattern argument (`remove`, the search `-files` / `-exclude-files`
 filters) is matched by the matcher against the already-absolute indexed paths,
-where a blanket absolutization would change its meaning. The local-dispatch
-arm is unaffected: it already resolves against the client's cwd, and
-`filepath.Abs` on an already-absolute path is a no-op.
+where a blanket absolutization would change its meaning. `filepath.Abs` on
+an already-absolute path is a no-op. The local-dispatch arm runs in the client
+process, and `add` there absolutizes its own arguments against that cwd
+before it stats or stores them, so the index never keys a file by a relative
+path. Before this was stated (found 2026-11-19), a local `ark add
+requests/foo.md` found the file but indexed it under the relative string,
+exited 0, and a fetch by absolute path said "not indexed".
 
 ## Server endpoints behind the proxy
 

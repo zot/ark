@@ -529,8 +529,8 @@ func proxyOK(client *http.Client, method, path string, body any) error {
 // bare open reads the wrong file. Empty strings and tmp:// paths are
 // returned unchanged: "" would resolve to the cwd, and a tmp:// path is a
 // virtual key rather than a filesystem path. filepath.Abs is idempotent, so
-// an already-absolute path is unchanged and the local-dispatch arm — which
-// already resolves against the client cwd — is unaffected.
+// an already-absolute path is unchanged. The local-dispatch arm resolves in
+// DB.Add, which absolutizes against the client process cwd itself.
 // CRC: crc-CLI.md | R3403
 func absClientPath(p string) string {
 	if p == "" || strings.HasPrefix(p, "tmp://") {

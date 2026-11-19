@@ -1738,6 +1738,15 @@ func (db *DB) Add(paths []string, strategy string) error {
 	}
 
 	for _, path := range paths {
+		// R3403: the index keys files by absolute path, so a relative
+		// argument is resolved against this process's cwd before it is
+		// stat'd or stored. Without this the local `ark add rel/path`
+		// indexed under the relative string and an absolute fetch missed it.
+		if !strings.HasPrefix(path, "tmp://") {
+			if abs, err := filepath.Abs(path); err == nil {
+				path = abs
+			}
+		}
 		info, err := os.Stat(path)
 		if err != nil {
 			if errors.Is(err, os.ErrNotExist) {
@@ -1755,7 +1764,10 @@ func (db *DB) Add(paths []string, strategy string) error {
 			if err != nil {
 				return err
 			}
-			if _, err := db.indexer.AddFile(path, fileStrategy); err != nil {
+			// R73: re-adding an indexed file is a no-op, as the directory
+			// form already is (it walks only new files); the watcher and
+			// `ark refresh` keep an indexed file current.
+			if _, err := db.indexer.AddFile(path, fileStrategy); err != nil && !errors.Is(err, microfts2.ErrAlreadyIndexed) {
 				return err
 			}
 		}
