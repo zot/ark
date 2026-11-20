@@ -180,6 +180,15 @@ embedding model (about-search, tag embeddings) or live state
 
 `fatal(err)` prints `error: <message>` to stderr and exits 1.
 
+A usage error on any command (an unknown flag, a flag missing its value)
+is a failure like any other: it prints `error: <message>` to stderr and
+exits 1, without urfave's "Incorrect Usage" line or a help dump. Until
+2026-11-20 these exited 0 on every urfave-routed subcommand, so a caller
+passing a flag a command does not have saw success; the ark app's Add
+Source form was one (it passes `--strategy` to `config add-source`).
+Commands that parse their own flags with Go's `flag` package (`status`,
+`search` and the other flat commands) still exit 2 on a flag error.
+
 ### Output formats
 
 - **Plain text** is the default for status, lists, and human-oriented

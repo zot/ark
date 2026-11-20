@@ -179,7 +179,7 @@ func TestGateFrictionlessWait(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			rec := &eventRecorder{status: http.StatusOK}
+			rec := &inProcessRecorder{status: http.StatusOK}
 			srv.gateFrictionlessWait(inner).ServeHTTP(rec, req)
 
 			if innerCalled != tc.wantInner {
@@ -403,7 +403,7 @@ func TestHandleLuhmannEventsStatuses(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			rec := &eventRecorder{status: http.StatusOK}
+			rec := &inProcessRecorder{status: http.StatusOK}
 			srv.handleLuhmannEvents(rec, req)
 			if rec.status != tc.wantStatus {
 				t.Errorf("status = %d, want %d (body %q)", rec.status, tc.wantStatus, rec.body)

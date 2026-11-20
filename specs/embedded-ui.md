@@ -240,6 +240,32 @@ answers from its running ui-engine (or computes it from disk when its UI is
 not running). With no server, the CLI computes it from `~/.ark` with ark's
 built-in app list and needs no server.
 
+## The app reaches the server in-process
+
+The ark app (`apps/ark/`) runs inside the ark server, so it reaches the server's
+operations in-process rather than by spawning the ark binary. ark gives every UI
+session one host operation (ui-engine `specs/host-ops.md`):
+
+```lua
+ui.arkOp(target, field, method, path, body)       -- result in target[field]
+ui.arkOp(target, field, method, path, body, cb)   -- then cb(result, err)
+```
+
+- `method` and `path` name one of the server's routes exactly as the CLI's proxy
+  calls it, such as `"POST", "/config/add-source"` or `"GET", "/status"`. `body`
+  is a Lua table encoded as the route's JSON request body, or nil for none; an
+  empty table encodes as a JSON object (`{}`), never an array.
+- The call returns at once. The request is served through the server's own
+  route table, in-process: no socket and no child process, and the same
+  handler the CLI reaches, so the semantics are the CLI's.
+- A 2xx reply's JSON becomes the result as plain Lua values (tables, strings,
+  numbers, booleans); an empty reply is nil. Any other status is the
+  operation's error, naming the method, path and status, with the reply's text.
+- It has no deadline: a route runs to completion, as it does for a CLI call.
+- Every session has it, including sessions the UI creates later: ark registers
+  it through flib's per-session setup hook once per UI runtime, at startup and
+  again after a UI reload, which builds a new runtime.
+
 ## No MCP server for ark
 
 Ark is accessed via the CLI. Ark itself does not register as an MCP

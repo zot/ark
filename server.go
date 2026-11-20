@@ -493,6 +493,16 @@ func Serve(dbPath string, opts ServeOpts) error {
 		srv.gracefulShutdown(fmt.Sprintf("received %s", sig))
 	}()
 
+	// The server's route table exists before the UI engine starts, because
+	// registerLuaFunctions (run by startUIEngine) gives every UI session
+	// ui.arkOp, which serves requests through it. Routes are added below; a
+	// ServeMux may be served and added to at once, so a call before a route is
+	// registered gets a 404, which arkOp reports. Assigning srv.uiMux here,
+	// before any UI goroutine exists, also orders the write before their reads.
+	// CRC: crc-ArkOp.md | R3992, R3993
+	mux := http.NewServeMux()
+	srv.uiMux = mux
+
 	// Start embedded UI engine (optional — failure is non-fatal). R2988:
 	// skipped in rebuild mode.
 	if !opts.Rebuild {
@@ -577,18 +587,17 @@ func Serve(dbPath string, opts ServeOpts) error {
 		return srv.runRebuildScan(listener)
 	}
 
-	// Set up routes
-	mux := http.NewServeMux()
+	// Set up routes on the mux created before the UI engine started.
 
 	// Mount Frictionless API routes (/api/*, /wait, /state, /variables)
 	// on the same unix socket — no separate MCP port needed.
 	if srv.uiRuntime != nil {
 		srv.uiRuntime.RegisterAPI(mux)
 	}
-	// R3146: keep the mux the event pump reads /wait from in-process. External
-	// callers reach it only through gateFrictionlessWait (installed at Serve
-	// below), so the pump bypasses its own gate by construction.
-	srv.uiMux = mux
+	// R3146: srv.uiMux (assigned above) is the mux the event pump reads /wait
+	// from in-process. External callers reach it only through
+	// gateFrictionlessWait (installed at Serve below), so the pump bypasses
+	// its own gate by construction.
 
 	mux.HandleFunc("POST /search", srv.handleSearch)              // R90
 	mux.HandleFunc("POST /add", srv.handleAdd)                    // R91
@@ -6045,6 +6054,9 @@ func (srv *Server) registerLuaFunctions() {
 	if srv.uiRuntime == nil {
 		return
 	}
+	// R3992: ui.arkOp in every session of this runtime.
+	// CRC: crc-ArkOp.md | R3992
+	srv.registerArkOp()
 	err := srv.uiRuntime.WithLua(func(rt *cli.LuaRuntime) error {
 		L := rt.State
 		mcpTable := L.GetGlobal("mcp")

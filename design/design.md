@@ -270,6 +270,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] crc-LuhmannCLI.md → `.claude/skills/luhmann/SKILL.md`, `monitoring.go`, `cmd/ark/main.go`, `server.go`, `recall_next.go`
 - [x] crc-LuhmannSend.md → `luhmann_send.go`
 - [x] crc-LuhmannEvents.md → `luhmann_events.go`
+- [x] crc-ArkOp.md → `arkop.go`
 - [x] crc-PtyHost.md → `ptyhost.go`, `pty_server.go`
 - [x] crc-PtyBackend.md → `pty_backend.go`, `pty_backend_unix.go`, `pty_backend_windows.go`
 - [x] crc-PtyAttach.md → `cmd/ark/luhmann_attach.go`, `cmd/ark/luhmann_winch_unix.go`, `cmd/ark/luhmann_winch_windows.go`
@@ -517,6 +518,8 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] test-ProxyThenLocal.md → `cmd/ark/main_test.go`, `store_test.go`
 - [x] test-AbsClientPath.md → `cmd/ark/absclientpath_test.go`
 - [x] test-DBAdd.md → `add_relative_test.go`
+- [x] test-CLIUsageError.md → `cmd/ark/usage_error_test.go`
+- [x] test-ArkOp.md → `arkop_test.go`
 - [x] test-ScheduleSuppression.md → `scheduler_test.go`
 - [x] test-ChatTranscript.md → `cmd/ark/chats_test.go`, `chats_render_test.go`
 - [x] test-InboxTree.md → `cmd/ark/message_cli_test.go`

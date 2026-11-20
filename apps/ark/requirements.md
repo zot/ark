@@ -18,14 +18,24 @@ icon). Each sets the view mode and displays the ark app.
 ## Architecture
 
 **Lua + in-process Go:** The app uses `mcp:search_grouped()` for search
-and `mcp:inbox()` for messaging (both in-process Go functions). Config
-operations use `ark` CLI commands.
+and `mcp:inbox()` for messaging (both in-process Go functions). Config,
+scan, refresh, remove and status reach the ark server in-process too,
+through the same routes the `ark` CLI calls.
 
-**Portable on Windows.** The app runs the CLI with no shell: each call
-is an argument list handed to `ui.exec` (no `PATH=` prefix, no stderr
-redirect, no hand-quoted paths), so it works the same on Windows. A
-failed call returns its error (exit status and stderr) instead of
-discarding stderr. Directory listings and is-directory tests use
+**The app never spawns ark.** It runs inside the ark server, so each
+operation goes to the server's own route in-process (`ui.arkOp`): no
+child process and no shell, so it works the same on Windows. A failed
+operation reports its error (the route, the status and the server's
+message) instead of being silent.
+
+**Server calls never block the session.** Every server operation runs
+off the session, so the UI stays responsive while ark works. Whatever depends on a call's result (reading the config, a
+file's include/exclude reason, the server status) happens when the
+call finishes. Calls that must happen in order (pattern edits, the
+chat-source setup, scan then refresh) each start after the previous
+one finishes, and the source list reloads after the last. The status
+bar's server light is on whenever the status call succeeds, since the
+app runs inside the server. Directory listings and is-directory tests use
 `ui.listDir` / `ui.isDir`; a link to a directory counts as a directory.
 The home directory is `HOME`, falling back to `USERPROFILE`.
 
@@ -162,7 +172,9 @@ component as absolute-positioned overlays:
 
 - Default state: search visible, no overlay
 - Selecting a source: tree overlay slides in from the right
-- "Add Source" button: form overlay slides in from the right
+- "Add Source" button: form overlay slides in from the right. It asks
+  only for the directory (`ark config add-source <dir>`); there is no
+  strategy picker, since chunking strategies are set per glob, not per source
 - Re-clicking the selected source toggles the tree off
 - X button in the overlay header closes it
 - Search remains mounted underneath so its state survives

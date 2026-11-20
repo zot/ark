@@ -122,7 +122,7 @@ func (srv *Server) pollUIEvents(ctx context.Context) (int, []byte) {
 	if err != nil {
 		return http.StatusInternalServerError, nil
 	}
-	rec := &eventRecorder{status: http.StatusOK}
+	rec := &inProcessRecorder{status: http.StatusOK}
 	srv.uiMux.ServeHTTP(rec, req)
 	return rec.status, rec.body
 }
@@ -187,25 +187,26 @@ func (srv *Server) handleLuhmannEvents(w http.ResponseWriter, r *http.Request) {
 	// success the same way.
 }
 
-// eventRecorder is the minimal ResponseWriter the pump's in-process /wait call
-// writes into — enough for flib's handler (headers, status, body) without
-// pulling in net/http/httptest. R3146
-type eventRecorder struct {
+// inProcessRecorder is the minimal ResponseWriter an in-process call into the
+// server's mux writes into: the pump's /wait call (R3146) and the app's arkOp
+// (R3993). Enough for a handler (headers, status, body) without pulling in
+// net/http/httptest.
+type inProcessRecorder struct {
 	header http.Header
 	body   []byte
 	status int
 }
 
-func (e *eventRecorder) Header() http.Header {
+func (e *inProcessRecorder) Header() http.Header {
 	if e.header == nil {
 		e.header = make(http.Header)
 	}
 	return e.header
 }
 
-func (e *eventRecorder) Write(b []byte) (int, error) {
+func (e *inProcessRecorder) Write(b []byte) (int, error) {
 	e.body = append(e.body, b...)
 	return len(b), nil
 }
 
-func (e *eventRecorder) WriteHeader(status int) { e.status = status }
+func (e *inProcessRecorder) WriteHeader(status int) { e.status = status }

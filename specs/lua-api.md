@@ -268,13 +268,24 @@ host owns.
 | `ui.isDir(path)`                             | `true` if `path` is a directory, following links and junctions; `false` otherwise, never an error |
 | `ui.listDir(path)`                           | Entries sorted by name, hidden included: array of `{name, isDir}` (`isDir` follows links), or `(nil, err)` |
 | `ui.base64Decode(text)`                      | Standard base64 to a byte string, or `(nil, err)`                       |
-| `ui.exec(argv)`                              | Run `argv[1]` with the rest as arguments, **no shell**; returns stdout, or `(nil, err)` with the exit status and stderr. Blocks the session while it runs |
+| `ui.exec(argv)`                              | **Deprecated** (ui-engine R250-R253). Run `argv[1]` with the rest as arguments, **no shell**; returns stdout, or `(nil, err)` with the exit status and stderr. Blocks the session while it runs. ark's app no longer calls it |
 | `ui.platform()`                              | `{os, arch}` from the server's `GOOS` / `GOARCH`                        |
 
 The six functions after `viewdefCollisions` are the portable OS primitives
 (ui-engine `specs/interfaces.md`, R146–R151 there). Apps use them instead of
 `os.execute` / `io.popen`, because `mkdir -p`, `ls`, `test -d`, `base64 -d` and
 POSIX shell syntax (`VAR=x cmd`, `2>/dev/null`) do not exist on Windows.
+
+### Host operations
+
+A host operation returns at once and runs its work off the session executor;
+the result lands in `target[field]`, or the error in `target[field .. "Error"]`,
+then an optional trailing `cb(result, err)` runs (ui-engine `specs/host-ops.md`).
+
+| Operation                                              | Owner     | Behavior |
+|--------------------------------------------------------|-----------|----------|
+| `ui.execAsync(target, field, argv [, cb])`             | ui-engine | `ui.exec` off the executor: stdout is the result. 60-second limit by default, `argv.timeout` seconds when set, 0 for none |
+| `ui.arkOp(target, field, method, path, body [, cb])`   | ark       | Serve one server route in-process, no socket and no child process: `method` and `path` as the CLI's proxy calls them, `body` a Lua table sent as JSON. A 2xx reply's JSON is the result as plain Lua values (nil when empty); any other status is the error. No deadline. Defined in every session through flib's `OnSessionSetup` ([embedded-ui.md](embedded-ui.md), R3992-R3996) |
 
 ## Cross-cutting concerns
 

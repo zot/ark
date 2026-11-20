@@ -476,7 +476,7 @@ report the removal, and both name where the write landed from
 `result.disposition` ("written into the file" / "routed via @ext
 mirror").
 
-## CLI bridge and file helpers (portable)
+## Server bridge and file helpers (portable)
 
 Module-level helpers in `app.lua`. None goes through a shell, so the app
 works on Windows (carve `done/windows-support.md`, Item 7).
@@ -484,15 +484,38 @@ works on Windows (carve `done/windows-support.md`, Item 7).
 | Helper | Description |
 |--------|-------------|
 | `HOME` | `os.getenv("HOME")`, falling back to `USERPROFILE` |
-| `arkCmd(cmd, ...)` | `ui.exec({ARK_BIN, cmd, "--dir", DB_PATH, ...})`: each argument is one argv element, never quoted by hand. Returns stdout, or `(nil, err)` with the exit status and stderr |
-| `arkJSON(cmd, ...)` | `arkCmd` + JSON decode; nil on error or bad JSON |
+| `arkExec(method, path, body, cb)` | The one door to the ark server: `ui.arkOp(opResult, "result", method, path, body, cb)`, which serves that route in-process (`specs/embedded-ui.md`, "The app reaches the server in-process"): no socket, no child process, the CLI's own handlers. Returns at once; `cb(result, err)` runs when the route finishes, `result` being the reply's JSON as Lua values (nil for an empty reply), `err` naming the route, status and message. No deadline |
+| `patternList(spec)` | A source's own include or exclude list from `ark config`'s JSON, where each is a `PatternSpec` `{Replace, Add}` (replace the defaults, or extend them; never both). `Add` when it has patterns, else `Replace`, matching Go's `appendToPatternSpec`; a plain list is taken as is. Feeds `_includePatterns` / `_excludePatterns` and the editor text |
+| `arkSeq(ops, each, done)` | Runs a list of `{method, path, body}` operations through `arkExec` one after another, each starting after the previous finishes; `each(result, err)` (optional) sees every result, then `done()` (optional) runs |
 | `listDir(path)` | `ui.listDir`, sorted directories first then by name; a link to a directory counts as a directory |
 | `ui.isDir(path)` | Used directly by the project-path decoder (no `test -d`) |
-| `checkServer()` | `ui.exec({ARK_BIN, "status"})` without `arkCmd`: `status` takes no `--dir` (it reads the default `~/.ark`, which is `DB_PATH`). Running when the `server:` line starts with `running` (it carries a pid) |
+| `checkServer()` | `GET /status`. The app runs inside the server, so a successful reply means running; `_statusCounts` takes `files`, `stale` and `unresolved` from it (`missing` stays 0: the server no longer reports it) |
 
-Callers that report config errors (`Source` pattern diffing) record `err`
-as well as an `error` line in stdout, so a failed CLI call is no longer
-silent.
+Callers that report config errors (`Source` pattern diffing) record `err`,
+so a failed operation is not silent.
+
+**Routes used** (bodies use these field names): `GET /config`;
+`POST /config/show-why` `{path}`; `POST /config/add-source` and
+`/config/remove-source` `{dir}`; `POST /config/add-strategy`
+`{pattern, strategy}`; `POST /config/add-include`, `/config/add-exclude`,
+`/config/remove-pattern` `{pattern, source}`; `POST /scan` (no body);
+`POST /refresh` `{}`; `POST /remove` `{patterns}`; `GET /status`.
+
+**No call blocks the session.** Every server operation is asynchronous, so each
+site does its follow-up work in the callback:
+
+| Site | Shape |
+|------|-------|
+| `Searching:loadConfig(done)` | `GET /config`; the callback hands the config to `applyConfig(cfg)` (rebuilds `_sources`, reusing existing `Source`s, then `checkServer()` and `buildDisplayItems()`), then `done()` |
+| `Searching:refresh()` | `arkSeq` of `scan` then `refresh`, then `loadConfig`, then reload the selected source's tree |
+| `Searching:addSource()` | captures `newDir`, clears the form, `POST /config/add-source {dir}` (directory only; no strategy picker), then `loadConfig` and select the new source |
+| `Searching:removeSource()`, `DataSource:removeMe()` | deselect at once; `remove-source`, then `loadConfig` |
+| `Searching:onConfigChanged` | `loadConfig`, and the deselect check in its `done` |
+| `Searching:saveProjects()` | closes the editor at once; builds the whole operation list (strategies, sources, includes, removals) and runs it with `arkSeq`, then `loadConfig` and the added/removed notice |
+| `Source:savePatterns(done)` | removals then additions through `arkSeq`, collecting errors in `each`; then `_patternError`, `loadConfig`, tree reload, `done()`. `saveSelectedPatterns` notifies in `done` |
+| `applyWhy(node, done)` | sets `_whyLoaded` at once (so `whyTooltip()` asks only once), then `POST /config/show-why` fills the node's fields, then `done()` |
+| `Node:cycleState()` | ignored while `_cycling` (private boolean on `Ark.Node`); the pattern edits through `arkSeq`, then `applyWhy`, then `refreshCounts()` |
+| `Node:applyException()` | clears `exceptionPattern` at once; the pattern edit, then `reloadChildren()` |
 
 ## Methods
 

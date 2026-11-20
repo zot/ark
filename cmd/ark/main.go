@@ -64,9 +64,40 @@ func main() {
 	// R3645: every command checks ark.toml before it runs, bar the exempt few.
 	// CRC: crc-CLI.md | R3645, R3646
 	guardConfigActions(root.Commands, "")
-	// Errors are handled by the root's ExitErrHandler (which exits); a
-	// returned error here would already have been rendered.
-	_ = root.Run(context.Background(), append([]string{"ark"}, args...))
+	// R2926, R2927: a flag-parse failure reaches ExitErrHandler only through
+	// OnUsageError, so every node gets one.
+	installUsageErrors(root)
+	// Errors urfave hands to the root's ExitErrHandler exit there. Anything
+	// Run still returns was never handed over; it must not exit 0.
+	// CRC: crc-CLITree.md | R2926, R2927
+	if err := root.Run(context.Background(), append([]string{"ark"}, args...)); err != nil {
+		fmt.Fprintf(os.Stderr, "error: %v\n", err)
+		os.Exit(errorExitCode)
+	}
+}
+
+// errorExitCode is the exit status of a failed command (R2926), the code
+// fatal() uses.
+const errorExitCode = 1
+
+// installUsageErrors gives cmd and every command below it an OnUsageError.
+// Without one, urfave v3 prints "Incorrect Usage:" and help for a bad flag
+// and returns the error without calling ExitErrHandler, so the process
+// exited 0 (measured 2026-11-20). The hook returns the error as an exit
+// coder, which urfave passes to ExitErrHandler: `error: <msg>`, exit 1.
+// CRC: crc-CLITree.md | R2926, R2927
+func installUsageErrors(cmd *ucli.Command) {
+	cmd.OnUsageError = usageError
+	for _, c := range cmd.Commands {
+		installUsageErrors(c)
+	}
+}
+
+// usageError turns a flag-parse failure into an exit-1 error for
+// ExitErrHandler to render.
+// CRC: crc-CLITree.md | R2926, R2927
+func usageError(_ context.Context, _ *ucli.Command, err error, _ bool) error {
+	return ucli.Exit(err.Error(), errorExitCode)
 }
 
 // buildArkCommand constructs the ark urfave command tree: the command

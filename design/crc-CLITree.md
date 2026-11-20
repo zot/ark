@@ -176,13 +176,21 @@ CLITree owns how those bodies are *reached* and how their help is
   unchanged — `connections recall next` `2`=done/`0`=doc; removed
   connections flags → hint + exit `2`. The bodies exit the process
   themselves, so urfave never regains control on those paths.
-- Error format (R2927): the root `ExitErrHandler` catches errors urfave
-  itself raises (flag-parse failure, unknown flag), renders them as
-  `error: <msg>` on stderr (the `fatal()` shape), and calls `os.Exit` with
-  the error's `ExitCoder` code (else `1`) — it must exit itself, or the
-  code is lost to `1` and the message double-prints (spike-verified).
-  urfave's own "Incorrect Usage:" + help dump on a flag error can be
-  quieted via `OnUsageError` if the terse ark format is wanted (cosmetic).
+- Error format (R2927): the root `ExitErrHandler` renders errors that
+  reach it as `error: <msg>` on stderr (the `fatal()` shape) and calls
+  `os.Exit` with the error's `ExitCoder` code (else `1`); it must exit
+  itself, or the code is lost and the message double-prints.
+- Usage errors (R2926, R2927): a flag-parse failure does **not** reach
+  `ExitErrHandler` on its own. urfave v3 hands it to the command's
+  `OnUsageError` when one is set, and otherwise prints "Incorrect Usage:"
+  plus help and returns the error without the handler, so `main` saw it
+  and exited 0 (measured 2026-11-20 on every urfave-routed subcommand).
+  `installUsageErrors` walks the tree once at startup and gives the root
+  and every node an `OnUsageError` that returns the error as an exit
+  coder with code `1`, which urfave then passes to `ExitErrHandler`.
+  `main` also exits 1 on any error `Run` still returns, so a path urfave
+  never hands to the handler cannot exit 0. Flat commands parse their own
+  flags with Go's `flag` package and keep its exit 2.
 - Aliases / shims (R2929): sibling alias subcommands (`message set-tags` ≈
   `tag set`, `get-tags` ≈ `tag get`, `check` ≈ `tag check`) are nodes
   whose `Action` calls the shared underlying logic, or use urfave

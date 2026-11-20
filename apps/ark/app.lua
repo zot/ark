@@ -107,8 +107,6 @@ local Searching, Messaging, MessageColumn, Message, Luhmann
 -- Ark.HotChunk, Ark.RelatedTag, Ark.DriftPair) live in ark.curation,
 -- loaded via require near the bottom of this file.
 
--- No extension: on Windows, exec resolves it to ark.exe
-local ARK_BIN = DB_PATH .. "/ark"
 
 -- The server replaces this doc with `@config-changed: N` each time it
 -- installs a config (specs/config-tracking.md), so the source list can
@@ -117,20 +115,37 @@ local CONFIG_DOC_PATH = "tmp://ark/config.md"
 local TAG_CONFIG_CHANGED = "config-changed"
 local CONFIG_PUBSUB_SESSION = "ark-config"
 
--- Helper: run an ark command with the db path, no shell (works on Windows).
--- Each argument is one argv element; --dir is inserted after the command name.
--- Returns stdout, or (nil, err) with the exit status and stderr.
-local function arkCmd(cmd, ...)
-    return ui.exec({ARK_BIN, cmd, "--dir", DB_PATH, ...})
+-- ui.arkOp writes each result here as well as handing it to the callback;
+-- nothing reads it, every caller works from the callback.
+local opResult = {}
+
+-- Helper: the one door to the ark server. The app runs inside the server,
+-- so ui.arkOp serves the route in-process (no socket, no child process,
+-- the CLI's own handlers) and returns at once. cb(result, err) runs when
+-- it finishes: result is the reply's JSON as Lua values (nil when empty),
+-- err names the route, status and message. body is a table, or nil.
+local function arkExec(method, path, body, cb)
+    ui.arkOp(opResult, "result", method, path, body, cb)
 end
 
--- Helper: parse JSON from ark output, return table or nil
-local function arkJSON(...)
-    local output = arkCmd(...)
-    if not output or output == "" then return nil end
-    local ok, result = pcall(json.decode, output)
-    if ok then return result end
-    return nil
+-- Helper: run {method, path, body} operations one after another, each
+-- starting when the previous finishes. each(result, err) sees every
+-- result; done() runs last.
+local function arkSeq(ops, each, done)
+    local i = 0
+    local function step()
+        i = i + 1
+        local op = ops[i]
+        if not op then
+            if done then done() end
+            return
+        end
+        arkExec(op[1], op[2], op[3], function(result, err)
+            if each then each(result, err) end
+            step()
+        end)
+    end
+    step()
 end
 
 -- Helper: list directory entries with type info, directories first.
@@ -144,16 +159,33 @@ local function listDir(dirPath)
     return entries
 end
 
--- Helper: query show-why for a path and apply results to a node
-local function applyWhy(node)
-    local why = arkJSON("config", "show-why", node.fullPath)
-    if why then
-        node.state = why.status or "unresolved"
-        node.whyPatterns = why.patterns and table.concat(why.patterns, ", ") or ""
-        node.whySources = why.sources and table.concat(why.sources, ", ") or ""
-        node.whyConflict = why.conflict or false
-    end
+-- Helper: query show-why for a path and apply results to a node, then
+-- done(). _whyLoaded is set at once so whyTooltip() asks only once.
+local function applyWhy(node, done)
     node._whyLoaded = true
+    arkExec("POST", "/config/show-why", {path = node.fullPath}, function(why)
+        if type(why) == "table" then
+            node.state = why.status or "unresolved"
+            node.whyPatterns = why.patterns and table.concat(why.patterns, ", ") or ""
+            node.whySources = why.sources and table.concat(why.sources, ", ") or ""
+            node.whyConflict = why.conflict or false
+        end
+        if done then done() end
+    end)
+end
+
+-- Helper: a source's own include or exclude list from `ark config`. Each is
+-- a PatternSpec, {Replace, Add}: replace the defaults or extend them, never
+-- both. As in Go's appendToPatternSpec, Add is the form in use when it has
+-- patterns, else Replace. A plain list (the older shape) is taken as is.
+local function patternList(spec)
+    if type(spec) ~= "table" then return {} end
+    if spec[1] ~= nil then return spec end
+    local add = spec.Add or spec.add
+    if type(add) == "table" and #add > 0 then return add end
+    local replace = spec.Replace or spec.replace
+    if type(replace) == "table" then return replace end
+    return {}
 end
 
 -- Helper: build the pattern string for a node (appends / for dirs, /** for dir includes)
@@ -497,7 +529,6 @@ Ark.Searching = session:prototype("Ark.Searching", {
     selectedSource = EMPTY,
     showAddForm = false,
     newDir = "",
-    newStrategy = "markdown",
     _dbPath = DB_PATH,
     _serverRunning = false,
     _statusCounts = EMPTY,
@@ -621,11 +652,12 @@ function Searching:onConfigChanged(events)
     if type(events) ~= "table" then return end
     for _, e in ipairs(events) do
         if e.tag == TAG_CONFIG_CHANGED then
-            self:loadConfig()
-            for _, s in ipairs(self._sources) do
-                if s == self.selectedSource then return end
-            end
-            self.selectedSource = nil
+            self:loadConfig(function()
+                for _, s in ipairs(self._sources) do
+                    if s == self.selectedSource then return end
+                end
+                self.selectedSource = nil
+            end)
             return
         end
     end
@@ -636,10 +668,18 @@ function Searching:luhmann()
     return ark and ark._luhmann
 end
 
-function Searching:loadConfig()
-    local cfg = arkJSON("config")
-    if not cfg then return end
+-- Re-read the config off the session and rebuild the source list, then
+-- done() (also when the read fails).
+function Searching:loadConfig(done)
+    arkExec("GET", "/config", nil, function(cfg)
+        if type(cfg) == "table" then
+            self:applyConfig(cfg)
+        end
+        if done then done() end
+    end)
+end
 
+function Searching:applyConfig(cfg)
     -- Rebuild sources from config
     local oldSources = {}
     for _, s in ipairs(self._sources or {}) do
@@ -651,8 +691,8 @@ function Searching:loadConfig()
     for _, src in ipairs(sources) do
         local dir = src.Dir or src.dir or ""
         local strategy = src.Strategy or src.strategy or ""
-        local inc = src.Include or src.include or {}
-        local exc = src.Exclude or src.exclude or {}
+        local inc = patternList(src.Include or src.include)
+        local exc = patternList(src.Exclude or src.exclude)
         local fromGlob = src.FromGlob or src.from_glob or ""
 
         -- Reuse existing Source to preserve loaded state
@@ -685,13 +725,14 @@ function Searching:loadConfig()
 end
 
 function Searching:refresh()
-    arkCmd("scan")
-    arkCmd("refresh")
-    self:loadConfig()
-    if self.selectedSource and self.selectedSource._loaded then
-        self.selectedSource._loaded = false
-        self.selectedSource:loadRootNodes()
-    end
+    arkSeq({{"POST", "/scan"}, {"POST", "/refresh", {}}}, nil, function()
+        self:loadConfig(function()
+            if self.selectedSource and self.selectedSource._loaded then
+                self.selectedSource._loaded = false
+                self.selectedSource:loadRootNodes()
+            end
+        end)
+    end)
 end
 
 function Searching:selectSource(source)
@@ -717,39 +758,44 @@ end
 function Searching:cancelAddForm()
     self.showAddForm = false
     self.newDir = ""
-    self.newStrategy = "markdown"
 end
 
 function Searching:addSource()
     if self.newDir == "" then return end
-    arkCmd("config", "add-source", "--strategy", self.newStrategy, self.newDir)
+    local dir = self.newDir
+    arkExec("POST", "/config/add-source", {dir = dir}, function()
+        self:loadConfig(function()
+            -- Select the newly added source
+            for _, s in ipairs(self._sources) do
+                -- Match by expanded home path or original
+                if s.dir == dir or s.dir:match(dir:gsub("~/", "")) then
+                    self:selectSource(s)
+                    break
+                end
+            end
+        end)
+    end)
     self:cancelAddForm()
-    self:loadConfig()
-    -- Select the newly added source
-    for _, s in ipairs(self._sources) do
-        -- Match by expanded home path or original
-        if s.dir == self.newDir or s.dir:match(self.newDir:gsub("~/", "")) then
-            self:selectSource(s)
-            break
-        end
-    end
 end
 
 function Searching:removeSource()
     if not self.selectedSource then return end
-    arkCmd("config", "remove-source", self.selectedSource.dir)
+    arkExec("POST", "/config/remove-source", {dir = self.selectedSource.dir}, function()
+        self:loadConfig()
+    end)
     self.selectedSource = nil
-    self:loadConfig()
 end
 
 function Searching:saveSelectedPatterns()
-    if not self.selectedSource then return end
-    self.selectedSource:savePatterns()
-    if (self.selectedSource._patternError or "") == "" then
-        mcp:notify("Patterns saved", "success")
-    else
-        mcp:notify("Pattern errors: " .. self.selectedSource._patternError, "danger")
-    end
+    local source = self.selectedSource
+    if not source then return end
+    source:savePatterns(function()
+        if (source._patternError or "") == "" then
+            mcp:notify("Patterns saved", "success")
+        else
+            mcp:notify("Pattern errors: " .. source._patternError, "danger")
+        end
+    end)
 end
 
 function Searching:togglePatterns()
@@ -776,24 +822,17 @@ function Searching:collapseResolved()
 end
 
 function Searching:checkServer()
-    -- status takes no --dir; it reads the default ~/.ark, which is DB_PATH
-    local output = ui.exec({ARK_BIN, "status"})
-    if not output or output == "" then
-        self._serverRunning = false
-        return
-    end
-    -- Parse "key: value" lines
-    local counts = {}
-    for key, val in output:gmatch("(%w+):%s*(.-)%s*\n") do
-        counts[key] = val
-    end
-    self._serverRunning = (counts.server or ""):match("^running") ~= nil
-    self._statusCounts = {
-        included = tonumber(counts.files) or 0,
-        stale = tonumber(counts.stale) or 0,
-        missing = tonumber(counts.missing) or 0,
-        unresolved = tonumber(counts.unresolved) or 0,
-    }
+    -- The app runs inside the server, so a status reply means it is running
+    arkExec("GET", "/status", nil, function(st)
+        self._serverRunning = type(st) == "table"
+        if not self._serverRunning then return end
+        self._statusCounts = {
+            included = tonumber(st.files) or 0,
+            stale = tonumber(st.stale) or 0,
+            missing = 0, -- the server no longer reports missing files
+            unresolved = tonumber(st.unresolved) or 0,
+        }
+    end)
 end
 
 function Searching:visibleNodes()
@@ -951,29 +990,32 @@ end
 function Searching:saveProjects()
     local claudeDir = HOME .. "/.claude/projects"
     local added, removed = 0, 0
+    -- Every edit, in order; they run one after another below
+    local ops = {}
+    local function op(path, body) ops[#ops + 1] = {"POST", path, body} end
 
     for _, c in ipairs(self._projectCandidates or {}) do
         if c.selected and not c._wasConfigured then
             -- Newly selected: add sources
-            arkCmd("config", "add-strategy", "*.jsonl", "chat-jsonl")
-            arkCmd("config", "add-strategy", "*.md", "markdown")
+            op("/config/add-strategy", {pattern = "*.jsonl", strategy = "chat-jsonl"})
+            op("/config/add-strategy", {pattern = "*.md", strategy = "markdown"})
             local dir = claudeDir .. "/" .. c.slug
-            arkCmd("config", "add-source", dir)
-            arkCmd("config", "add-include", "*.jsonl", "--source", dir)
-            arkCmd("config", "add-include", "memory/*.md", "--source", dir)
+            op("/config/add-source", {dir = dir})
+            op("/config/add-include", {pattern = "*.jsonl", source = dir})
+            op("/config/add-include", {pattern = "memory/*.md", source = dir})
             if c._resolvedPath ~= "" then
-                arkCmd("config", "add-source", c._resolvedPath)
+                op("/config/add-source", {dir = c._resolvedPath})
             end
             added = added + 1
         elseif not c.selected and c._wasConfigured then
             -- Deselected: remove sources
             local dir = claudeDir .. "/" .. c.slug
-            arkCmd("config", "remove-source", dir)
-            arkCmd("remove", dir .. "/**")
+            op("/config/remove-source", {dir = dir})
+            op("/remove", {patterns = {dir .. "/**"}})
             -- Remove file source if it was matched
             for _, p in ipairs(self._projects or {}) do
                 if p.slug == c.slug and p._fileSource then
-                    arkCmd("config", "remove-source", p._fileSource.dir)
+                    op("/config/remove-source", {dir = p._fileSource.dir})
                     break
                 end
             end
@@ -982,14 +1024,15 @@ function Searching:saveProjects()
     end
 
     self:closeProjectSearch()
-    self:loadConfig()
-
-    if added > 0 or removed > 0 then
-        local parts = {}
-        if added > 0 then table.insert(parts, added .. " added") end
-        if removed > 0 then table.insert(parts, removed .. " removed") end
-        mcp:notify(table.concat(parts, ", "), "success")
-    end
+    arkSeq(ops, nil, function()
+        self:loadConfig()
+        if added > 0 or removed > 0 then
+            local parts = {}
+            if added > 0 then table.insert(parts, added .. " added") end
+            if removed > 0 then table.insert(parts, removed .. " removed") end
+            mcp:notify(table.concat(parts, ", "), "success")
+        end
+    end)
 end
 
 function Searching:hasProjectChanges()
@@ -1671,7 +1714,9 @@ local function parsePatterns(text)
     return patterns
 end
 
-function Source:savePatterns()
+-- Apply the edited pattern text as config edits, one after another, then
+-- reload and call done(); _patternError holds any failures.
+function Source:savePatterns(done)
     local newInc = parsePatterns(self.includeText)
     local newExc = parsePatterns(self.excludeText)
     local oldInc = self._includePatterns or {}
@@ -1686,16 +1731,10 @@ function Source:savePatterns()
     for _, p in ipairs(oldExc) do oldExcSet[p] = true end
     for _, p in ipairs(newExc) do newExcSet[p] = true end
 
-    local errors = {}
-    -- Run one pattern edit for this source, recording a failed call or an
-    -- error reported on stdout
+    -- The pattern edits for this source, in order
+    local ops = {}
     local function patternCmd(sub, p)
-        local out, err = arkCmd("config", sub, p, "--source", self.dir)
-        if err then
-            table.insert(errors, err)
-        elseif out:match("error") then
-            table.insert(errors, out)
-        end
+        ops[#ops + 1] = {"POST", "/config/" .. sub, {pattern = p, source = self.dir}}
     end
 
     -- Remove old includes not in new
@@ -1726,20 +1765,25 @@ function Source:savePatterns()
         end
     end
 
-    if #errors > 0 then
+    -- Record each failed edit
+    local errors = {}
+    local function check(_, err)
+        if err then table.insert(errors, err) end
+    end
+
+    arkSeq(ops, check, function()
         self._patternError = table.concat(errors, "\n")
-    else
-        self._patternError = ""
-    end
 
-    -- Reload to sync state
-    searching:loadConfig()
+        -- Reload to sync state
+        searching:loadConfig()
 
-    -- Refresh tree if loaded
-    if self._loaded then
-        self._loaded = false
-        self:loadRootNodes()
-    end
+        -- Refresh tree if loaded
+        if self._loaded then
+            self._loaded = false
+            self:loadRootNodes()
+        end
+        if done then done() end
+    end)
 end
 
 
@@ -1901,13 +1945,16 @@ function DataSource:fullDir()
 end
 
 function DataSource:removeMe()
-    if self._source then
-        arkCmd("config", "remove-source", self._source.dir)
-    end
     if searching.selectedSource == self._source then
         searching.selectedSource = nil
     end
-    searching:loadConfig()
+    if self._source then
+        arkExec("POST", "/config/remove-source", {dir = self._source.dir}, function()
+            searching:loadConfig()
+        end)
+    else
+        searching:loadConfig()
+    end
 end
 
 ------------------------------------------------------------------------
@@ -1994,23 +2041,31 @@ end
 
 function Node:cycleState()
     local source = searching.selectedSource
-    if not source then return end
+    if not source or self._cycling then return end
 
+    local function edit(sub, pattern)
+        return {"POST", "/config/" .. sub, {pattern = pattern, source = source.dir}}
+    end
+    local ops
     if self.state == "included" then
         -- Switch to excluded: remove current pattern, add exclude
-        arkCmd("config", "remove-pattern", self.name, "--source", source.dir)
-        arkCmd("config", "add-exclude", nodePattern(self, "exclude"), "--source", source.dir)
+        ops = {edit("remove-pattern", self.name), edit("add-exclude", nodePattern(self, "exclude"))}
     elseif self.state == "excluded" then
         -- Clear to unresolved: remove the exclude pattern
-        arkCmd("config", "remove-pattern", nodePattern(self, "exclude"), "--source", source.dir)
+        ops = {edit("remove-pattern", nodePattern(self, "exclude"))}
     else
         -- Unresolved → included
-        arkCmd("config", "add-include", nodePattern(self, "include"), "--source", source.dir)
+        ops = {edit("add-include", nodePattern(self, "include"))}
     end
 
-    -- Re-classify this node
-    applyWhy(self)
-    source:refreshCounts()
+    -- Ignore further clicks until this one has re-classified the node
+    self._cycling = true
+    arkSeq(ops, nil, function()
+        applyWhy(self, function()
+            self._cycling = false
+            source:refreshCounts()
+        end)
+    end)
 end
 
 function Node:stateIcon()
@@ -2096,14 +2151,11 @@ function Node:applyException()
 
     local pattern = self.relPath .. "/" .. self.exceptionPattern
 
-    if self.state == "included" then
-        arkCmd("config", "add-exclude", pattern, "--source", source.dir)
-    else
-        arkCmd("config", "add-include", pattern, "--source", source.dir)
-    end
-
+    local sub = self.state == "included" and "add-exclude" or "add-include"
+    arkExec("POST", "/config/" .. sub, {pattern = pattern, source = source.dir}, function()
+        self:reloadChildren()
+    end)
     self.exceptionPattern = ""
-    self:reloadChildren()
 end
 
 function Node:showIgnoreCheckbox()

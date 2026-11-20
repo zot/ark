@@ -5864,3 +5864,12 @@ reason.
 - **R3979:** On Windows every subprocess ark's library starts is created with `CREATE_NO_WINDOW`, so a server without a console opens no console window for it; output is read through pipes as before
 - **R3980:** One helper builds the library's subprocesses, and a test fails when a non-test file in package `ark` calls `exec.Command` or `exec.CommandContext` outside it, except the Unix pty backend (Unix only) and the nano shell (run from a terminal REPL), each exempt with its reason
 - **R3981:** On platforms other than Windows the helper builds the command exactly as `exec.Command` would
+
+## Feature: The app reaches the server in-process
+**Source:** specs/embedded-ui.md
+
+- **R3992:** ark defines a host operation `arkOp` in every UI session through flib's per-session setup hook (`Runtime.OnSessionSetup`), registered once per UI runtime: at startup and again after a UI reload, which builds a new runtime. Sessions the UI creates later have it too.
+- **R3993:** `ui.arkOp(target, field, method, path, body [, cb])` serves one request through the server's own route table in-process, with no socket and no child process. `method` and `path` name a route as the CLI's proxy calls it; `body`, a Lua table or nil, is encoded as the request's JSON body, an empty table as `{}`. A `method` or `path` that is not a string fails the call.
+- **R3994:** A 2xx reply's JSON body becomes the operation's result as plain Lua values (tables, strings, numbers, booleans), never a Go struct; an empty body is nil.
+- **R3995:** A reply with any other status is the operation's error, naming the method, path and status and carrying the reply's text.
+- **R3996:** `arkOp` has no deadline: the route runs to completion, as it does for a CLI call.
