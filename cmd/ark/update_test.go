@@ -9,12 +9,14 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -446,5 +448,50 @@ func TestRefreshSeesThroughInjectedThemeBlock(t *testing.T) {
 	}
 	if !bytes.Contains(out.Bytes(), []byte("preserved user-modified html/edited.html")) {
 		t.Errorf("the edited file was not reported preserved:\n%s", out)
+	}
+}
+
+// CRC: crc-Updater.md | Test: test-Updater.md | Seq: seq-install.md#3.3.4 | R4012
+//
+// The refresh every update path runs brings the llama.cpp libs to the running
+// binary's pin; a failure there only reports, since the exe is already swapped.
+func TestRefreshProvisionsLlamaLibs(t *testing.T) {
+	refresh := func(t *testing.T, toml string) (calls int, out string) {
+		t.Helper()
+		arkRoot := t.TempDir()
+		if err := os.WriteFile(filepath.Join(arkRoot, "ark.toml"), []byte(toml), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(arkRoot, "m.gguf"), []byte("model"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		var buf bytes.Buffer
+		u := &Updater{
+			ArkDir: arkRoot,
+			Assets: fakeAssets{files: map[string][]byte{}},
+			Out:    &buf,
+			ProvisionLibs: func(ark.EmbeddingConfig) error {
+				calls++
+				return errors.New("download failed")
+			},
+		}
+		if err := u.RefreshInstalled(); err != nil {
+			t.Fatalf("a lib provisioning failure failed the refresh: %v", err)
+		}
+		return calls, buf.String()
+	}
+
+	calls, out := refresh(t, "[embedding]\nmodel = \"m.gguf\"\n")
+	if calls != 1 {
+		t.Fatalf("the refresh never provisioned the llama libs (calls = %d)", calls)
+	}
+	for _, want := range []string{"download failed", "ark embed install"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("refresh output %q does not name %q", out, want)
+		}
+	}
+
+	if calls, _ := refresh(t, "[embedding]\n"); calls != 0 {
+		t.Fatalf("no model configured, but the libs were provisioned %d time(s)", calls)
 	}
 }

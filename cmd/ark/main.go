@@ -2996,7 +2996,7 @@ func cmdStatus(args []string) {
 				fatal(fmt.Errorf("--tokenize requires [embedding] model in ark.toml"))
 			}
 			modelPath := filepath.Join(arkDir, emb.Model)
-			tok, err := ark.NewTokenizer(emb.ResolveLibDir(arkDir), modelPath)
+			tok, err := ark.NewTokenizer(emb.ResolveLibDir(arkDir), emb.ResolveLlamaVersion(), modelPath)
 			if err != nil {
 				fatal(err)
 			}

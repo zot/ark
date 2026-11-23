@@ -61,12 +61,24 @@ func llamaLibsInstalled(libDir string) bool {
 }
 
 // requireLlamaLibs returns a clear, actionable error when the llama.cpp
-// libs are not present in libDir — never a silent drop to FTS-only. R2970
-func requireLlamaLibs(libDir string) error {
-	if llamaLibsInstalled(libDir) {
+// libs are not present in libDir — never a silent drop to FTS-only (R2970) —
+// or when they are another build's than version: yzma would hand that build
+// parameter structs of the wrong layout, so they are refused before llama.cpp
+// is loaded (R4011).
+// CRC: crc-LlamaLibs.md | R2970, R4011
+func requireLlamaLibs(libDir, version string) error {
+	if !llamaLibsInstalled(libDir) {
+		return fmt.Errorf("llama.cpp libraries not found in %s; run `ark embed install` to provision them", libDir)
+	}
+	found := readBuildStamp(libDir)
+	if found == version {
 		return nil
 	}
-	return fmt.Errorf("llama.cpp libraries not found in %s; run `ark embed install` to provision them", libDir)
+	have := "record no build"
+	if found != "" {
+		have = "are build " + found
+	}
+	return fmt.Errorf("llama.cpp libraries in %s %s, but this ark needs %s; run `ark embed install` to provision them", libDir, have, version)
 }
 
 // embedGpuLayers is the GPU-offload count requested at model load. 99 is
@@ -85,7 +97,13 @@ var (
 
 // ensureLlamaLoaded dlopens the llama.cpp shared libs from libDir exactly
 // once per process and initializes the ggml backends. Idempotent. R2961
-func ensureLlamaLoaded(libDir string) error {
+func ensureLlamaLoaded(libDir, version string) error {
+	// R2970, R4011: missing libs, or another build's, fail here with the
+	// command that fixes them, before yzma touches the library. Checked ahead
+	// of the latch, so every load path is refused the same way.
+	if err := requireLlamaLibs(libDir, version); err != nil {
+		return err
+	}
 	llamaMu.Lock()
 	defer llamaMu.Unlock()
 	if llamaLoaded {
@@ -106,7 +124,9 @@ func ensureLlamaLoaded(libDir string) error {
 	if verbosity < llamaVerboseLevel {
 		yz.LogSet(yz.LogSilent())
 	}
-	yz.Init()
+	if err := yz.Init(); err != nil {
+		return fmt.Errorf("load llama.cpp backends from %s: %w", libDir, err)
+	}
 	llamaLoaded = true
 	return nil
 }
@@ -143,8 +163,8 @@ type embedContext struct {
 
 // loadEmbedModel ensures the libs are loaded, then loads the GGUF model
 // with GPU offload. R2961, R2962
-func loadEmbedModel(libDir, modelPath string) (*embedModel, error) {
-	if err := ensureLlamaLoaded(libDir); err != nil {
+func loadEmbedModel(libDir, version, modelPath string) (*embedModel, error) {
+	if err := ensureLlamaLoaded(libDir, version); err != nil {
 		return nil, err
 	}
 	mp := yz.ModelDefaultParams()

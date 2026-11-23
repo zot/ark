@@ -866,7 +866,7 @@ llama.cpp shared libs and needs only the `[embedding]` config.
 | `bench tags`   | `--ctx N` (default 2048), `--parallel N` (default 8) | Embed every (tag,value) compound, compare batch vs single          |
 | `bench chunks` | as above                                             | Sample 200 chunks via file-first sampling, compare batch vs single |
 | `validate`     | `--fix`, `-v`                                        | Cross-check EC/EF records against FTS chunks                       |
-| `install`      | `--force`, `--backend B`, `--version bNNNN`          | Provision the llama.cpp libs into the lib dir (R2969); `--force` re-downloads, flags override `[embedding]` backend/llama_version. On Windows x64 it also fetches the MSVC runtime DLLs into the lib dir when neither System32 nor the lib dir has them, even when the libs were already present (R3486). With `backend = "cuda"` on Windows it picks the CUDA build the NVIDIA driver supports and also fetches its CUDA runtime zip (R3489) |
+| `install`      | `--force`, `--backend B`, `--version bNNNN`          | Provision the llama.cpp libs into the lib dir (R2969); a lib dir whose `llama-build` stamp is missing or names another build is provisioned again, and a successful run writes the stamp; `--force` re-downloads, flags override `[embedding]` backend/llama_version. On Windows x64 it also fetches the MSVC runtime DLLs into the lib dir when neither System32 nor the lib dir has them, even when the libs were already present (R3486). With `backend = "cuda"` on Windows it picks the CUDA build the NVIDIA driver supports and also fetches its CUDA runtime zip (R3489) |
 
 `embed validate` exits 1 if any problem is found (orphan EC, missing
 EC, orphan EF, dimension inconsistency); `--fix` deletes orphan EC,
@@ -1502,7 +1502,10 @@ it against the release's published checksum, and swaps it into `~/.ark/`
 refreshes the remaining assets from its own bundle. The refresh is
 manifest-aware through `~/.ark/install-manifest.json`, so it never
 clobbers a user-edited file and never replaces a link with a copy, and it
-downloads the model if missing. Any failure leaves the old binary and
+downloads the model if missing. When a model is configured it also
+re-provisions the llama.cpp libs if the lib dir's build stamp is not the new
+binary's pin, reporting rather than failing if that download fails
+(`llama-libs.md`). Any failure leaves the old binary and
 `~/.ark/` intact. On a symlinked `~/.ark/ark` (a developer install), plain
 `update` gripes and tells the user to use `--no-exe`. On Windows, an update that replaces the executable also sets the version in
 ark's installed-apps entry.

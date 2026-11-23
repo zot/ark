@@ -338,6 +338,8 @@ llama.cpp functions). yzma prepares every llama.cpp function at library load,
 which is why the crash lands at the model load, and only when a collection is
 marking then, which the startup PDF scans make likely. Upstream fixed it in
 ffi v0.8.0 (JupiterRider/ffi#19); yzma v1.16.1 still asks for v0.6.0.
+*Superseded 2026-11-23 (#232):* ark is now on yzma v1.33.0, which requires
+ffi v0.8.0 itself; the floor's reasoning lives in `specs/llama-libs.md`.
 
 Measured: a v0.6.0 server died in 4 of 31 rig starts, every time on a `Cif`;
 a v0.8.0 server ran 80 starts clean (at the v0.6.0 rate, about 1 chance in 60,000).

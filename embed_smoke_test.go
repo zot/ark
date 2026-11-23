@@ -22,32 +22,36 @@ func smokePaths(t *testing.T) (libDir, modelPath string) {
 	if modelPath == "" {
 		modelPath = filepath.Join(home, ".ark", "nomic-embed-text-v1.5.Q8_0.gguf")
 	}
-	libDir = os.Getenv("ARK_TEST_LIBDIR")
-	if libDir == "" {
-		for _, cand := range []string{
-			filepath.Join(home, ".ark", "lib"),
-			filepath.Join("..", "ark", ".scratch", "yzma-spike", "lib"),
-			filepath.Join(".scratch", "yzma-spike", "lib"),
-		} {
-			if llamaLibsInstalled(cand) {
-				libDir = cand
-				break
-			}
-		}
-	}
 	if _, err := os.Stat(modelPath); err != nil {
 		t.Skipf("no model at %s (set ARK_TEST_MODEL)", modelPath)
 	}
-	if libDir == "" || !llamaLibsInstalled(libDir) {
-		t.Skip("no llama.cpp libs (set ARK_TEST_LIBDIR)")
+	// An explicit ARK_TEST_LIBDIR of another build is an error, not a skip:
+	// whoever set it meant this test to run. R4011
+	if libDir = os.Getenv("ARK_TEST_LIBDIR"); libDir != "" {
+		if err := requireLlamaLibs(libDir, defaultLlamaVersion); err != nil {
+			t.Fatalf("ARK_TEST_LIBDIR: %v", err)
+		}
+		return libDir, modelPath
 	}
-	return libDir, modelPath
+	// A discovered lib dir must hold the pinned build; another build's
+	// libs would get structs of the wrong layout. R4011
+	for _, cand := range []string{
+		filepath.Join(home, ".ark", "lib"),
+		filepath.Join("..", "ark", ".scratch", "yzma-spike", "lib"),
+		filepath.Join(".scratch", "yzma-spike", "lib"),
+	} {
+		if requireLlamaLibs(cand, defaultLlamaVersion) == nil {
+			return cand, modelPath
+		}
+	}
+	t.Skipf("no llama.cpp libs of build %s (set ARK_TEST_LIBDIR)", defaultLlamaVersion)
+	return "", ""
 }
 
 func TestEmbedEngineSmoke(t *testing.T) {
 	libDir, modelPath := smokePaths(t)
 
-	model, err := loadEmbedModel(libDir, modelPath)
+	model, err := loadEmbedModel(libDir, defaultLlamaVersion, modelPath)
 	if err != nil {
 		t.Fatalf("loadEmbedModel: %v", err)
 	}

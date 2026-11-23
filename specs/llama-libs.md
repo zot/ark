@@ -65,8 +65,8 @@ The user downloads one binary; ark assembles the rest.
   The driver's maximum is the `CUDA Version: X.Y` field of plain
   `nvidia-smi` output, and ark reads it before choosing a CUDA build.
 - On Windows, ggml-org publishes several CUDA builds per release. For the
-  pinned release (`b9592`) these are CUDA 13.3 and CUDA 12.4. Ark picks the
-  newest one the driver supports (driver 13.3 or newer gets 13.3, 12.4 or
+  pinned release (`b12347`) these are CUDA 13.5 and CUDA 12.4. Ark picks the
+  newest one the driver supports (driver 13.5 or newer gets 13.5, 12.4 or
   newer gets 12.4) and downloads two archives into `lib_dir`: the llama.cpp
   build (`llama-<build>-bin-win-cuda-<cuda>-x64.zip`) and the matching CUDA
   runtime (`cudart-llama-bin-win-cuda-<cuda>-x64.zip`, which carries
@@ -85,11 +85,23 @@ The user downloads one binary; ark assembles the rest.
 
 ### Version pin
 - `[embedding] llama_version` names the llama.cpp release build to provision
-  (e.g. `b9592`), kept within yzma's tested range so the loaded ABI matches.
+  (e.g. `b12347`), kept within yzma's tested range so the loaded ABI matches.
   Pinning (vs. always-latest) keeps release builds reproducible.
+- The pin and the yzma version move together. yzma mirrors llama.cpp's
+  parameter structs in Go and passes them to C by value, and those structs
+  change shape between builds (between `b9592` and `b12347` the model
+  parameters lost their mmap/mlock flags for a load mode and the context
+  parameters gained fields). A binary built on one yzma loading libs from a
+  build outside its range hands llama.cpp a struct of the wrong layout. The
+  pinned build is the first one in yzma's tested range for the release ark
+  requires: yzma v1.33.0 lists `b12347+`, and v1.33.0 was released and tested
+  against `b12347`. yzma's own CI installs whatever build is newest on the day
+  it runs, so a later build in an open-ended range has not been tested
+  against that release.
 - The Go binding yzma calls libffi through, `github.com/jupiterrider/ffi`, is
-  required at **v0.8.0 or later**, which ark's `go.mod` states itself rather than
-  leaving it to whatever yzma asks for (yzma v1.16.1 asks for v0.6.0). Earlier
+  required at **v0.8.0 or later**. yzma v1.29.0 and later require it
+  themselves, and ark's `go.mod` requires it directly as well, since its
+  floor test (`ffi_floor_test.go`) imports the package. Earlier
   versions hand a Go-allocated argument-type array to libffi's C `ffi_prep_cif`,
   which stores it into the Go-allocated call descriptor with no write barrier.
   When a collection is marking at that moment, it never sees the array, frees
@@ -108,11 +120,35 @@ The user downloads one binary; ark assembles the rest.
 - A provisioning step downloads the libs for `(platform, backend, version)`
   into `lib_dir`. It runs as part of `ark setup` and is also available as a
   standalone command for re-provisioning or switching backends.
-- Provisioning is idempotent: if `lib_dir` already holds the libs it is
-  skipped, unless an upgrade is requested.
+- Provisioning is idempotent: if `lib_dir` already holds the libs of the
+  pinned build it is skipped, unless an upgrade is requested.
+- After a successful provisioning run, ark writes a **build stamp** into
+  `lib_dir`: a file named `llama-build` holding the build it fetched (for
+  example `b12347`). It is written last, so an interrupted run leaves none.
+  The libs count as present only when the llama library is there **and** the
+  stamp names the configured build (`llama_version`, else the pin). A lib dir
+  with no stamp (every install provisioned before the stamp existed) or with
+  another build's stamp is provisioned again, over the old files. This is
+  what moves an existing install to a new pin: without it, a new ark binary
+  would keep loading the old build's libs, because the llama library's file
+  name does not change between builds.
+- Re-provisioning over an old build leaves the old build's fully versioned
+  shared-object files behind on Linux (`libggml-base.so.0.14.0` beside the new
+  `libggml-base.so.0.29.0`, measured between `b9592` and `b12347`). They are
+  harmless: the `.so` and `.so.0` names are replaced and point at the new
+  build, and ggml's backend scan only picks up names ending in `.so`. Both
+  builds ship the same set of backend libraries.
+- `ark update` brings the libs to the new binary's pin. The refresh the new
+  binary runs from its own bundle (the same step `update --no-exe`, the staged
+  update at serve startup and the winget upgrade run) provisions the libs when
+  a model is configured, after the model step, so the build that is checked is
+  the new binary's pin, never the old binary's. A failure there is reported
+  and does not fail the update: the executable has already been swapped, and
+  loading then refuses the old libs with the error below, which names the
+  command that repairs it.
 - On Windows with `backend = "cuda"`, the libs count as present only when
   `lib_dir` also holds the CUDA runtime of the build the driver selects
-  (`cudart64_12.dll` for the 12.4 build, `cudart64_13.dll` for 13.3). A lib
+  (`cudart64_12.dll` for the 12.4 build, `cudart64_13.dll` for 13.5). A lib
   dir with the llama.cpp libs but no runtime, or a runtime for a different
   CUDA major, is provisioned again.
 - Provisioning may also fetch the GGUF embedding model when absent.
@@ -122,6 +158,12 @@ The user downloads one binary; ark assembles the rest.
   fail with a clear error naming the provisioning command — not a silent
   drop to FTS-only. (No `model` configured remains the intended FTS-only
   path.)
+- Libs of another build count as missing. When `lib_dir` holds the llama
+  library but its stamp is absent or names a build other than the configured
+  one, loading fails before llama.cpp is touched, with an error naming the
+  build found (or that none is recorded), the build this ark needs, and
+  `ark embed install`. Loading them anyway would pass parameter structs of the
+  wrong layout to llama.cpp.
 
 ## Out of scope
 - Lazy provisioning on first embedding use (v1 provisions explicitly via the

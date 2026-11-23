@@ -83,7 +83,11 @@ type Updater struct {
 	// own bundle (the second phase). Injected so tests do not replace the
 	// process. Nil defaults to the real re-exec.
 	ExecNew func(arkExe string) error
-	Out     io.Writer
+	// ProvisionLibs provisions the llama.cpp libs for the configured
+	// [embedding]. Injected so tests do not download. Nil defaults to
+	// LlamaLibs.Provision at the running binary's pin. R4012
+	ProvisionLibs func(cfg ark.EmbeddingConfig) error
+	Out           io.Writer
 }
 
 func (u *Updater) out() io.Writer {
@@ -157,9 +161,10 @@ func (u *Updater) Update(noExe bool) error {
 // RefreshInstalled is the refresh an installed binary runs from its own bundle:
 // the assets, the model if missing, and, when the running exe is the one in
 // ~/.ark, the Windows registration with its own version, so the installed-apps
-// entry names the version actually installed. Shared by `update --no-exe`, the
+// entry names the version actually installed; then the llama.cpp libs at its
+// own pin when a model is configured. Shared by `update --no-exe`, the
 // staged update finished at serve startup, and the winget upgrade.
-// CRC: crc-Updater.md | Seq: seq-install.md#3.3 | R3478, R3539, R3685
+// CRC: crc-Updater.md | Seq: seq-install.md#3.3 | R3478, R3539, R3685, R4012
 func (u *Updater) RefreshInstalled() error {
 	if err := u.RefreshAssets(u.Assets); err != nil {
 		return err
@@ -172,7 +177,29 @@ func (u *Updater) RefreshInstalled() error {
 			fmt.Fprintf(u.out(), "warning: could not update the Windows registration: %v\n", err)
 		}
 	}
+	u.provisionLibs()
 	return nil
+}
+
+// provisionLibs brings the llama.cpp libs to this binary's pin when a model
+// is configured, so a lib dir stamped with the old build is provisioned over.
+// A failure is reported, not returned: the exe is already swapped, and the
+// load refuses the old libs naming `ark embed install`.
+// CRC: crc-Updater.md | Seq: seq-install.md#3.3.4 | R4012
+func (u *Updater) provisionLibs() {
+	cfg, err := ark.LoadConfig(filepath.Join(u.ArkDir, "ark.toml"))
+	if err != nil || cfg.Embedding.Model == "" {
+		return
+	}
+	provision := u.ProvisionLibs
+	if provision == nil {
+		provision = func(emb ark.EmbeddingConfig) error {
+			return ark.NewLlamaLibs(emb, u.ArkDir).Provision(false)
+		}
+	}
+	if err := provision(cfg.Embedding); err != nil {
+		fmt.Fprintf(u.out(), "warning: could not provision the llama.cpp libraries: %v\n  embedding stays off until `ark embed install` succeeds\n", err)
+	}
 }
 
 // fetchVerified downloads latest's platform binary and checks it against the

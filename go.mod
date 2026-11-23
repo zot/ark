@@ -9,10 +9,8 @@ require (
 	github.com/creack/pty v1.1.24
 	github.com/fsnotify/fsnotify v1.9.0
 	github.com/gorilla/websocket v1.5.3
-	github.com/hybridgroup/yzma v1.16.1
+	github.com/hybridgroup/yzma v1.33.0
 	github.com/itlightning/dateparse v0.2.1
-	// v0.8.0 is a floor, not yzma's choice: earlier versions let the GC free
-	// a libffi call's argument types (JupiterRider/ffi#19). R3881, specs/llama-libs.md
 	github.com/jupiterrider/ffi v0.8.0
 	github.com/urfave/cli/v3 v3.9.0
 	github.com/yuin/goldmark v1.7.16
@@ -46,4 +44,11 @@ require (
 	golang.org/x/sys v0.45.0
 	golang.org/x/text v0.36.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
+)
+
+require (
+	github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc // indirect
+	github.com/pmezard/go-difflib v1.0.1-0.20181226105442-5d4384ee4fb2 // indirect
+	github.com/rogpeppe/go-internal v1.14.1 // indirect
+	gopkg.in/check.v1 v1.0.0-20201130134442-10cb98267c6c // indirect
 )

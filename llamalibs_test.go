@@ -254,10 +254,10 @@ func TestLlamaAssetWindowsCUDA(t *testing.T) {
 		archives     []string
 		marker       string
 	}{
-		{12, 5, []string{"llama-b9592-bin-win-cuda-12.4-x64.zip", "cudart-llama-bin-win-cuda-12.4-x64.zip"}, "cudart64_12.dll"},
-		{13, 4, []string{"llama-b9592-bin-win-cuda-13.3-x64.zip", "cudart-llama-bin-win-cuda-13.3-x64.zip"}, "cudart64_13.dll"},
-		{13, 3, []string{"llama-b9592-bin-win-cuda-13.3-x64.zip", "cudart-llama-bin-win-cuda-13.3-x64.zip"}, "cudart64_13.dll"},
-		{13, 0, []string{"llama-b9592-bin-win-cuda-12.4-x64.zip", "cudart-llama-bin-win-cuda-12.4-x64.zip"}, "cudart64_12.dll"},
+		{12, 5, []string{"llama-b12347-bin-win-cuda-12.4-x64.zip", "cudart-llama-bin-win-cuda-12.4-x64.zip"}, "cudart64_12.dll"},
+		{13, 6, []string{"llama-b12347-bin-win-cuda-13.5-x64.zip", "cudart-llama-bin-win-cuda-13.5-x64.zip"}, "cudart64_13.dll"},
+		{13, 5, []string{"llama-b12347-bin-win-cuda-13.5-x64.zip", "cudart-llama-bin-win-cuda-13.5-x64.zip"}, "cudart64_13.dll"},
+		{13, 0, []string{"llama-b12347-bin-win-cuda-12.4-x64.zip", "cudart-llama-bin-win-cuda-12.4-x64.zip"}, "cudart64_12.dll"},
 	}
 	for _, c := range cases {
 		rel, err := llamaAsset("amd64", goosWindows, backendCUDA, v, driverAt(c.major, c.minor))
@@ -296,16 +296,16 @@ func TestLlamaAssetCUDADriverTooOld(t *testing.T) {
 }
 
 func TestLlamaAssetLinuxCUDA(t *testing.T) {
-	const builder = "https://github.com/hybridgroup/llama-cpp-builder/releases/download/b9592"
+	const builder = "https://github.com/hybridgroup/llama-cpp-builder/releases/download/b12347"
 	cases := []struct {
 		arch         string
 		major, minor int
 		want         string
 	}{
-		{"amd64", 13, 0, "llama-b9592-bin-ubuntu-cuda-13-x64.tar.gz"},
-		{"amd64", 12, 5, "llama-b9592-bin-ubuntu-cuda-x64.tar.gz"},
-		{"arm64", 13, 2, "llama-b9592-bin-ubuntu-cuda-13-arm64.tar.gz"},
-		{"arm64", 12, 0, "llama-b9592-bin-ubuntu-cuda-arm64.tar.gz"},
+		{"amd64", 13, 0, "llama-b12347-bin-ubuntu-cuda-13-x64.tar.gz"},
+		{"amd64", 12, 5, "llama-b12347-bin-ubuntu-cuda-x64.tar.gz"},
+		{"arm64", 13, 2, "llama-b12347-bin-ubuntu-cuda-13-arm64.tar.gz"},
+		{"arm64", 12, 0, "llama-b12347-bin-ubuntu-cuda-arm64.tar.gz"},
 	}
 	for _, c := range cases {
 		rel, err := llamaAsset(c.arch, goosLinux, backendCUDA, defaultLlamaVersion, driverAt(c.major, c.minor))
@@ -323,6 +323,7 @@ func TestLlamaAssetLinuxCUDA(t *testing.T) {
 func TestInstalledWindowsCUDANeedsRuntime(t *testing.T) {
 	dir := t.TempDir()
 	l := &LlamaLibs{libDir: dir, backend: backendCUDA, version: defaultLlamaVersion}
+	stamp(t, dir, defaultLlamaVersion) // R4010 has its own test
 	if l.installedOn(goosWindows, "amd64", driverAt(12, 5)) {
 		t.Fatal("empty lib dir counted as installed")
 	}
@@ -343,6 +344,7 @@ func TestInstalledWindowsCUDANeedsRuntime(t *testing.T) {
 	}
 	vk := &LlamaLibs{libDir: t.TempDir(), backend: backendVulkan, version: defaultLlamaVersion}
 	touch(t, vk.libDir, llamaLibName())
+	stamp(t, vk.libDir, defaultLlamaVersion)
 	if !vk.installedOn(goosWindows, "amd64", noDriver) {
 		t.Fatal("vulkan install needs no CUDA runtime")
 	}
@@ -360,7 +362,7 @@ func TestFetchReleaseAllArchives(t *testing.T) {
 	t.Cleanup(srv.Close)
 	rel := llamaRelease{baseURL: srv.URL, archives: []string{"llama.zip", "cudart.zip"}, marker: "cudart64_12.dll"}
 	libDir := t.TempDir()
-	if err := fetchRelease(rel, libDir); err != nil {
+	if err := fetchRelease(rel, libDir, defaultLlamaVersion); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{lib, "cudart64_12.dll"} {
@@ -369,8 +371,120 @@ func TestFetchReleaseAllArchives(t *testing.T) {
 		}
 	}
 	rel.archives = []string{"llama.zip", "missing.zip"}
-	err := fetchRelease(rel, t.TempDir())
+	err := fetchRelease(rel, t.TempDir(), defaultLlamaVersion)
 	if err == nil || !strings.Contains(err.Error(), srv.URL+"/missing.zip") {
 		t.Fatalf("unpublished archive: error %v should name its URL", err)
+	}
+}
+
+// stamp writes a build stamp into dir.
+func stamp(t *testing.T, dir, build string) {
+	t.Helper()
+	if err := writeBuildStamp(dir, build); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// CRC: crc-LlamaLibs.md | Test: test-LlamaLibs.md | R4009
+//
+// The stamp is the last thing a fetch writes, so a run that fails partway
+// leaves a lib dir that is provisioned again.
+func TestFetchReleaseStampsBuild(t *testing.T) {
+	src := t.TempDir()
+	lib := llamaLibName()
+	writeZip(t, filepath.Join(src, "llama.zip"), []string{lib}, map[string]string{lib: "L"})
+	srv := httptest.NewServer(http.FileServer(http.Dir(src)))
+	t.Cleanup(srv.Close)
+
+	good := t.TempDir()
+	if err := fetchRelease(llamaRelease{baseURL: srv.URL, archives: []string{"llama.zip"}}, good, "b12347"); err != nil {
+		t.Fatal(err)
+	}
+	if got := readBuildStamp(good); got != "b12347" {
+		t.Fatalf("successful fetch stamped %q, want b12347", got)
+	}
+
+	failed := t.TempDir()
+	if err := fetchRelease(llamaRelease{baseURL: srv.URL, archives: []string{"llama.zip", "missing.zip"}}, failed, "b12347"); err == nil {
+		t.Fatal("fetch with an unpublished archive succeeded")
+	}
+	if got := readBuildStamp(failed); got != "" {
+		t.Fatalf("failed fetch left the lib dir stamped %q; it would never be provisioned again", got)
+	}
+}
+
+// CRC: crc-LlamaLibs.md | Test: test-LlamaLibs.md | R4010
+//
+// The llama lib's file name is the same in every build, so only the stamp
+// tells an old install from a current one.
+func TestInstalledNeedsMatchingStamp(t *testing.T) {
+	dir := t.TempDir()
+	touch(t, dir, llamaLibName())
+	l := &LlamaLibs{libDir: dir, backend: backendVulkan, version: "b12347"}
+	if l.installedOn(goosLinux, "amd64", nil) {
+		t.Fatal("no stamp counted as installed")
+	}
+	stamp(t, dir, "b9592")
+	if l.installedOn(goosLinux, "amd64", nil) {
+		t.Fatal("another build's stamp counted as installed")
+	}
+	stamp(t, dir, "b12347")
+	if !l.installedOn(goosLinux, "amd64", nil) {
+		t.Fatal("the configured build's stamp not counted as installed")
+	}
+	if err := os.WriteFile(filepath.Join(dir, llamaBuildStamp), []byte("b12347\r\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !l.installedOn(goosLinux, "amd64", nil) {
+		t.Fatal("a stamp with a trailing newline not counted as installed")
+	}
+}
+
+// CRC: crc-LlamaLibs.md | Test: test-LlamaLibs.md | R2970, R4011
+func TestRequireLlamaLibsRefusesOtherBuild(t *testing.T) {
+	dir := t.TempDir()
+	touch(t, dir, llamaLibName())
+	cases := []struct {
+		stamp string
+		want  []string
+	}{
+		{"", []string{"record no build", "b12347", "ark embed install"}},
+		{"b9592", []string{"b9592", "b12347", "ark embed install"}},
+	}
+	for _, c := range cases {
+		os.Remove(filepath.Join(dir, llamaBuildStamp))
+		if c.stamp != "" {
+			stamp(t, dir, c.stamp)
+		}
+		err := requireLlamaLibs(dir, "b12347")
+		if err == nil {
+			t.Fatalf("stamp %q: another build's libs accepted", c.stamp)
+		}
+		for _, w := range c.want {
+			if !strings.Contains(err.Error(), w) {
+				t.Errorf("stamp %q: error %q does not name %q", c.stamp, err, w)
+			}
+		}
+	}
+	stamp(t, dir, "b12347")
+	if err := requireLlamaLibs(dir, "b12347"); err != nil {
+		t.Fatalf("the configured build refused: %v", err)
+	}
+	if err := requireLlamaLibs(t.TempDir(), "b12347"); err == nil || !strings.Contains(err.Error(), "not found") {
+		t.Fatalf("empty lib dir: error %v should say the libs are not found", err)
+	}
+}
+
+// CRC: crc-LlamaLibs.md | Test: test-LlamaLibs.md | R4011
+//
+// The refusal is wired into the one door every load takes (Librarian,
+// Tokenizer, smoke test), ahead of yzma: no real library is needed to see it.
+func TestLoadRefusesOtherBuildLibs(t *testing.T) {
+	dir := t.TempDir()
+	touch(t, dir, llamaLibName())
+	stamp(t, dir, "b9592")
+	_, err := loadEmbedModel(dir, "b12347", filepath.Join(dir, "model.gguf"))
+	if err == nil || !strings.Contains(err.Error(), "are build b9592") {
+		t.Fatalf("loading another build's libs: error %v should refuse them by build", err)
 	}
 }

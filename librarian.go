@@ -39,6 +39,7 @@ type Librarian struct {
 	tiers      []EmbedTier   // sorted by byte limit ascending
 	modelPath  string        // full path to GGUF file
 	libDir     string        // dir holding the runtime-loaded llama.cpp libs (R2966)
+	llamaVer   string        // build libDir must be stamped with (R4011)
 	modelTimer *time.Timer
 	modelTTL   time.Duration
 	ctxSize    int // embedding context window size override (bench only) R1793
@@ -80,6 +81,7 @@ func NewLibrarian(db *DB, dbPath string) *Librarian {
 		ctxSize:                2048,
 		tiers:                  cfg.Embedding.Tiers, // R1594: sorted at config load
 		libDir:                 cfg.Embedding.ResolveLibDir(dbPath),
+		llamaVer:               cfg.Embedding.ResolveLlamaVersion(),
 		connectionsResults:     make(map[string]*ConnectionsRecord),
 		connectionsAvailWindow: 60 * time.Second, // R2320
 	}
@@ -2475,11 +2477,11 @@ type Tokenizer struct {
 // NewTokenizer loads a GGUF model for tokenization only.
 // Caller must call Close() when done.
 // CRC: crc-Librarian.md | R1529, R1530
-func NewTokenizer(libDir, modelPath string) (*Tokenizer, error) {
+func NewTokenizer(libDir, llamaVersion, modelPath string) (*Tokenizer, error) {
 	if modelPath == "" {
 		return nil, fmt.Errorf("no embedding model configured")
 	}
-	model, err := loadEmbedModel(libDir, modelPath)
+	model, err := loadEmbedModel(libDir, llamaVersion, modelPath)
 	if err != nil {
 		return nil, err
 	}
@@ -2514,12 +2516,10 @@ func (l *Librarian) ensureModel() error {
 	if l.model != nil {
 		return nil
 	}
-	// R2970: a configured model with no provisioned libs fails with a
-	// clear error naming the provisioning command — never a silent drop.
-	if err := requireLlamaLibs(l.libDir); err != nil {
-		return err
-	}
-	model, err := loadEmbedModel(l.libDir, l.modelPath)
+	// R2970, R4011: a configured model with no provisioned libs, or another
+	// build's, fails in the load with a clear error naming the provisioning
+	// command — never a silent drop.
+	model, err := loadEmbedModel(l.libDir, l.llamaVer, l.modelPath)
 	if err != nil {
 		return err
 	}

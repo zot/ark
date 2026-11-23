@@ -1,5 +1,5 @@
 # LlamaLibs
-**Requirements:** R2966, R2968-2970, R3485-3493, R3881
+**Requirements:** R2966, R2968-2970, R3485-3493, R3881, R4009-4013
 
 Provisions the llama.cpp shared libraries the yzma engine `dlopen`s at
 runtime. Selects the backend, downloads the matching prebuilt release into the
@@ -8,19 +8,25 @@ lib directory beside the database, and reports clearly when libs are missing.
 ## Knows
 - libDir: string — `[embedding] lib_dir`, default `<dir>/lib` (R2966)
 - backend: string — `[embedding] backend`: auto|cpu|vulkan|cuda|metal|rocm (R3487)
-- version: string — `[embedding] llama_version`, pinned llama.cpp build (R2968)
+- version: string — `[embedding] llama_version`, else `defaultLlamaVersion`
+  (`resolveLlamaVersion`). The pin is the first build of the tested range yzma
+  lists for the release ark requires (v1.33.0: `b12347`), and moves with it,
+  since yzma passes llama.cpp's parameter structs by value (R2968, R4013)
+- llamaBuildStamp (package constant): `llama-build`, the file in libDir naming
+  the build provisioned there (R4009)
 - msvcRuntimeURL / msvcRuntimeSHA256 / msvcRuntimeDLLs (package constants): ark's
   published Windows x64 MSVC runtime zip (14.51.36247), its pinned hash, and the
   three DLL names the llama.cpp DLLs import (R3486)
 - winCUDABuilds / linuxCUDABuilds (package tables, newest first): the CUDA
   builds of the pinned release, each with the minimum driver CUDA version it
-  needs and the fragment its asset names carry. Windows: 13.3, 12.4. Linux
+  needs and the fragment its asset names carry. Windows: 13.5, 12.4. Linux
   (hybridgroup builder): `cuda-13` (13.0), `cuda` (12.0). Written for
   `defaultLlamaVersion`; another `llama_version` reuses the names (R3489,
   R3490, R3492)
 
 - ffi floor (go.mod): the libffi binding yzma calls through is required at
-  v0.8.0 or later in ark's own `go.mod`, above yzma's v0.6.0. Older versions
+  v0.8.0 or later. yzma v1.29.0 and later require it themselves; ark's `go.mod`
+  requires it directly because ffi_floor_test.go imports it. Older versions
   let the collector free a call descriptor's argument types when the library
   load overlaps a mark (JupiterRider/ffi#19); ffi_floor_test.go guards it (R3881)
 
@@ -58,11 +64,17 @@ pulled.
   lib dir holds one consistent runtime version rather than a mix. (R3486)
 - systemDir() (package-level, `dllpath_windows.go` / `dllpath_other.go`):
   `windows.GetSystemDirectory()` on Windows; "" elsewhere. (R3486)
-- fetchRelease(rel, libDir) (package-level): download and extract every
-  archive of `rel` in order via `downloadAndExtract`, then require the llama
-  lib and `rel.marker`; a failed download names its URL. (R2969, R3489, R3492)
+- fetchRelease(rel, libDir, version) (package-level): download and extract
+  every archive of `rel` in order via `downloadAndExtract`, then require the
+  llama lib and `rel.marker`; a failed download names its URL. Only then
+  `writeBuildStamp(libDir, version)`, last, so an interrupted or failed run
+  leaves no stamp and is provisioned again. (R2969, R3489, R3492, R4009)
+- readBuildStamp(libDir) / writeBuildStamp(libDir, version) (package-level):
+  the trimmed content of `llama-build`, "" when absent (R4009, R4010)
 - installed() → installedOn(goos, arch, driver probe), the injectable form:
-  `llamaLibsInstalled(libDir)`, and on Windows with an explicit
+  `llamaLibsInstalled(libDir)` and a build stamp naming `version`
+  (`readBuildStamp`; missing or different counts as not installed, so the
+  old build is provisioned over, R4010), and on Windows with an explicit
   `cuda` backend also the marker of the build `llamaAsset` selects for the
   driver (`cudart64_<major>.dll`); a selection error counts as not installed
   so `provisionLibs` reports it. Other backends and platforms check the
@@ -90,9 +102,13 @@ pulled.
   `cuda` tarball, no marker. A wrong asset name for a non-default version
   surfaces as the download's HTTP error naming the URL. (R2969, R3489-3492)
 - LibDir() string: the directory yzma's `Load()` points at. (R2966)
-- requireLlamaLibs(libDir) (package-level, embed.go): when a model is configured
-  but libDir has no libs, return a clear error naming `ark embed install` —
-  never a silent FTS fallback. (R2970)
+- requireLlamaLibs(libDir, version) (package-level, embed.go; called by
+  ensureLlamaLoaded ahead of its latch, so every load path): when a model is
+  configured but libDir has no libs, return a clear error naming
+  `ark embed install` — never a silent FTS fallback (R2970). Libs whose stamp
+  is absent or names another build are refused the same way, before llama.cpp
+  is loaded, naming the build found (or "none recorded") and the build needed:
+  their parameter structs have another layout (R4011)
 - addDllSearchDir(libDir) (package-level, `dllpath_windows.go` /
   `dllpath_other.go`): on Windows, `SetDllDirectoryW(libDir)` so a DLL loaded
   by full path from libDir finds its sibling DLLs (`ggml-base.dll`, the MSVC
@@ -109,7 +125,9 @@ pulled.
   Librarian loads the model only after `requireLlamaLibs` passes
 - golang.org/x/sys/windows: `SetDllDirectory`, `GetSystemDirectory` (Windows only)
 - modelprovision.go `downloadFileVerified`: the SHA-256-checked fetch for the runtime zip
-- Setup (`ark setup`) / `ark embed install`: invoke Provision()
+- Setup (`ark setup`) / `ark embed install` / Updater.RefreshInstalled: invoke
+  Provision(); the refresh reports a failure instead of returning it (R4012)
+- Librarian: passes its lib dir and resolved version to requireLlamaLibs (R4011)
 
 ## Sequences
 - (none yet)

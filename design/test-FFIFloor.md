@@ -15,6 +15,6 @@ the behavior.
 **Refs:** crc-LlamaLibs.md, R3881
 **Code:** ffi_floor_test.go
 **Alarm:** 1
-**Fire alarm:** require `github.com/jupiterrider/ffi v0.6.0` in go.mod (with its go.sum lines). Red: "lost an argument-type array ... fatal error: checkmark found unmarked object"
+**Fire alarm:** force ffi v0.6.0 with a `replace github.com/jupiterrider/ffi => github.com/jupiterrider/ffi v0.6.0` line in go.mod (with its go.sum lines). Lowering the `require` no longer reaches the property: yzma v1.29.0 and later require v0.8.0 themselves, so minimal version selection lifts any lower requirement back to it. Red: "lost an argument-type array ... fatal error: checkmark found unmarked object"
 **Inject:** go.mod
-**Pulled:** 2026-11-11 — rang 3 of 3: with go.mod requiring ffi v0.6.0, "lost an argument-type array ... exit status 2: fatal error: checkmark found unmarked object" in 0.02-0.03s; green again after restoring v0.8.0
+**Pulled:** 2026-11-23 — rang 3 of 3 with the `replace` to v0.6.0 (`go list -m` showed `v0.8.0 => v0.6.0`): `lost an argument-type array ... fatal error: checkmark found unmarked object`. Measured the same day: lowering the `require` to v0.6.0 instead resolves to v0.8.0 and the test stays green, so that injection no longer reaches the property *Earlier —* 2026-11-11 — rang 3 of 3: with go.mod requiring ffi v0.6.0, "lost an argument-type array ... exit status 2: fatal error: checkmark found unmarked object" in 0.02-0.03s; green again after restoring v0.8.0

@@ -28,10 +28,26 @@ import (
 	"time"
 )
 
-// defaultLlamaVersion pins a known-good llama.cpp build within yzma
-// v1.16.1's tested range — the build the migration spike validated on
-// Deck/Vulkan. Keeps provisioning reproducible (R2968).
-const defaultLlamaVersion = "b9592"
+// defaultLlamaVersion pins the llama.cpp build yzma v1.33.0 was released and
+// tested against, the first of its listed range (b12347+). It moves with the
+// yzma version: yzma passes llama.cpp's parameter structs by value, and their
+// layout changes between builds. Keeps provisioning reproducible.
+// R2968, R4013
+const defaultLlamaVersion = "b12347"
+
+// llamaBuildStamp names the file in the lib dir recording the build
+// provisioned there. R4009, R4010
+const llamaBuildStamp = "llama-build"
+
+// ResolveLlamaVersion is the configured llama_version, else the pin: the
+// build a lib dir must be stamped with to be loaded or kept.
+// CRC: crc-LlamaLibs.md | R2968, R4010, R4011
+func (e EmbeddingConfig) ResolveLlamaVersion() string {
+	if e.LlamaVersion != "" {
+		return e.LlamaVersion
+	}
+	return defaultLlamaVersion
+}
 
 // Backend names accepted by [embedding] backend. R3487
 const (
@@ -59,14 +75,10 @@ type LlamaLibs struct {
 
 // NewLlamaLibs builds a provisioner from the [embedding] config. R2966-R2968
 func NewLlamaLibs(cfg EmbeddingConfig, dbPath string) *LlamaLibs {
-	version := cfg.LlamaVersion
-	if version == "" {
-		version = defaultLlamaVersion
-	}
 	return &LlamaLibs{
 		libDir:  cfg.ResolveLibDir(dbPath),
 		backend: cfg.Backend,
-		version: version,
+		version: cfg.ResolveLlamaVersion(),
 	}
 }
 
@@ -96,13 +108,15 @@ func (l *LlamaLibs) installed() bool {
 }
 
 // installedOn is installed for a given platform and driver probe. The llama
-// lib is always required; on Windows an explicit cuda backend also needs the
-// CUDA runtime of the build the driver selects, so a lib dir holding the
-// llama.cpp DLLs without it is provisioned again. A selection error counts as
-// not installed, so provisionLibs reports it.
-// CRC: crc-LlamaLibs.md | R2969, R3493
+// lib is always required, with a build stamp naming the configured build: a
+// lib dir from another build, or from before the stamp existed, is provisioned
+// over. On Windows an explicit cuda backend also needs the CUDA runtime of the
+// build the driver selects, so a lib dir holding the llama.cpp DLLs without it
+// is provisioned again. A selection error counts as not installed, so
+// provisionLibs reports it.
+// CRC: crc-LlamaLibs.md | R2969, R3493, R4010
 func (l *LlamaLibs) installedOn(goos, arch string, driver func() (cudaVersion, bool)) bool {
-	if !llamaLibsInstalled(l.libDir) {
+	if !llamaLibsInstalled(l.libDir) || readBuildStamp(l.libDir) != l.version {
 		return false
 	}
 	if goos != goosWindows || l.backend != backendCUDA {
@@ -128,13 +142,14 @@ func (l *LlamaLibs) provisionLibs() error {
 		return fmt.Errorf("create lib dir %s: %w", l.libDir, err)
 	}
 	log.Printf("llamalibs: provisioning %s/%s (%s) → %s: %s", l.version, backend, runtime.GOOS+"/"+runtime.GOARCH, l.libDir, strings.Join(rel.archives, ", "))
-	return fetchRelease(rel, l.libDir)
+	return fetchRelease(rel, l.libDir, l.version)
 }
 
-// fetchRelease downloads and extracts every archive of rel into libDir, then
-// checks that the llama lib and rel's marker landed.
-// CRC: crc-LlamaLibs.md | R2969, R3489
-func fetchRelease(rel llamaRelease, libDir string) error {
+// fetchRelease downloads and extracts every archive of rel into libDir,
+// checks that the llama lib and rel's marker landed, and only then stamps
+// libDir with version, so a failed or interrupted run leaves no stamp.
+// CRC: crc-LlamaLibs.md | R2969, R3489, R4009
+func fetchRelease(rel llamaRelease, libDir, version string) error {
 	for _, name := range rel.archives {
 		// R3492: a name the release does not publish fails here, naming the URL
 		url := rel.baseURL + "/" + name
@@ -147,6 +162,25 @@ func fetchRelease(rel llamaRelease, libDir string) error {
 	}
 	if rel.marker != "" && !fileExists(libDir, rel.marker) {
 		return fmt.Errorf("provision completed but %s is missing from %s", rel.marker, libDir)
+	}
+	return writeBuildStamp(libDir, version)
+}
+
+// readBuildStamp is the build recorded in libDir, "" when none is.
+// CRC: crc-LlamaLibs.md | R4010
+func readBuildStamp(libDir string) string {
+	b, err := os.ReadFile(filepath.Join(libDir, llamaBuildStamp))
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(b))
+}
+
+// writeBuildStamp records version as the build provisioned in libDir.
+// CRC: crc-LlamaLibs.md | R4009
+func writeBuildStamp(libDir, version string) error {
+	if err := os.WriteFile(filepath.Join(libDir, llamaBuildStamp), []byte(version+"\n"), 0o644); err != nil {
+		return fmt.Errorf("record llama.cpp build in %s: %w", libDir, err)
 	}
 	return nil
 }
@@ -342,7 +376,7 @@ type cudaBuild struct {
 // llama_version reuses these names; if its release publishes different ones
 // the download fails naming the URL. R3489, R3490, R3492
 var (
-	winCUDABuilds   = []cudaBuild{{cudaVersion{13, 3}, "13.3"}, {cudaVersion{12, 4}, "12.4"}}
+	winCUDABuilds   = []cudaBuild{{cudaVersion{13, 5}, "13.5"}, {cudaVersion{12, 4}, "12.4"}}
 	linuxCUDABuilds = []cudaBuild{{cudaVersion{13, 0}, "cuda-13"}, {cudaVersion{12, 0}, "cuda"}}
 )
 
@@ -461,7 +495,7 @@ func llamaAsset(arch, goos, backend, version string, cudaDriver func() (cudaVers
 			if arch != "amd64" {
 				return bad("linux arm64 rocm unavailable")
 			}
-			return one(rel.baseURL, fmt.Sprintf("llama-%s-bin-ubuntu-rocm-7.2-x64.tar.gz", version))
+			return one(rel.baseURL, fmt.Sprintf("llama-%s-bin-ubuntu-rocm-10.0-x64.tar.gz", version))
 		default:
 			return bad("unknown backend")
 		}
@@ -496,7 +530,7 @@ func llamaAsset(arch, goos, backend, version string, cudaDriver func() (cudaVers
 			rel.marker = fmt.Sprintf(winCUDARTMarker, b.min.major)
 			return rel, nil
 		case backendROCm:
-			return one(rel.baseURL, fmt.Sprintf("llama-%s-bin-win-hip-radeon-x64.zip", version))
+			return one(rel.baseURL, fmt.Sprintf("llama-%s-bin-win-rocm-10.0-x64.zip", version))
 		default:
 			return bad("unknown backend")
 		}

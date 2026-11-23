@@ -584,7 +584,8 @@ module path, not `ark`); a plain `go build` leaves it as `dev`.
 - `ark update [--no-exe]`
   Refresh an install to the running project's latest GitHub release.
   Version-checked (no-op when current, never downgrades), two-phase,
-  manifest-aware, downloads the model if missing, and leaves everything
+  manifest-aware, downloads the model if missing, re-provisions the llama
+  libs when their build is not the new pin, and leaves everything
   intact on failure. Gripes on a symlinked `~/.ark/ark`. `--no-exe`
   refreshes assets from the running binary's own bundle without touching
   the exe. See Setup and Install.
@@ -831,7 +832,7 @@ When the marker is absent, setup runs the global install in order:
    overrides a user one when someone needs that.
 
 6. **Provision the llama.cpp libraries** when a model is configured and
-   they are absent (R2969).
+   they are absent or of another build than the pin (R2969, `llama-libs.md`).
 
 7. **Download the configured embedding model** when the model file is
    absent, from the configured per-model URL, verifying the download
@@ -939,7 +940,10 @@ edits survive an update. An app that this update extracts for the first
 time (no `~/.ark/apps/<app>` before the refresh) is activated as setup
 activates it; an app already present keeps whatever activation the user
 left it with, so update never re-activates an app the user deactivated. Update also downloads the configured embedding
-model when it is missing, the same way setup does (R3475). Any failure — a
+model when it is missing, the same way setup does (R3475), and brings the
+llama.cpp libraries to the new binary's pinned build when the lib dir holds
+another build or none (`llama-libs.md`); a failure there is reported, not
+fatal, since the swap is already done. Any failure — a
 failed download, a bad checksum, a failed swap — leaves the old binary and
 `~/.ark/` intact (R3476).
 

@@ -9,6 +9,7 @@
 - applink (Frictionless's `applink` package; app activation, crc-AppActivation.md)
 - Updater (crc-Updater.md)
 - Registration (crc-Registration.md)
+- LlamaLibs (crc-LlamaLibs.md)
 - WingetInstall (crc-WingetInstall.md)
 - Uninstaller (crc-Uninstaller.md)
 - Bundle (embedded zip assets)
@@ -74,7 +75,8 @@ registration; the marker without the executable reinstalls over the kept data
         3.3.1. Updater.RefreshAssets — manifest-aware; never clobber a user-edited file, never replace a link with a copy
         3.3.2. Updater.ProvisionModel(cfg) — download the configured model if the file is absent; report how to add model_url/model_sha256 when unset, no download (R3483)
         3.3.3. running exe is ~/.ark's? → Registration.Register(arkDir, ark.Version), so the entry names the new version (R3685)
-        (3.3.1–3.3.3 are Updater.RefreshInstalled, shared with 5.4.1 and 7.3.3)
+        3.3.4. model configured? → LlamaLibs.Provision(false) at this binary's pin; old or missing build stamp → re-fetch; failure printed (R4012)
+        (3.3.1–3.3.4 are Updater.RefreshInstalled, shared with 5.4.1 and 7.3.3)
 ```
 
 ## Diagram 4: `ark update --stage` (a requested update, staged)

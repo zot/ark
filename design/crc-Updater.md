@@ -1,5 +1,5 @@
 # Updater
-**Requirements:** R3463, R3471-3484, R3517, R3547-3551, R3669, R3685, R3692, R3698
+**Requirements:** R3463, R3471-3484, R3517, R3547-3551, R3669, R3685, R3692, R3698, R4012
 
 `ark update` and the shared refresh machinery it lends to `ark setup`. Brings
 an install up to the running project's latest GitHub release, or (with
@@ -93,9 +93,16 @@ install manifest and the model provisioner, both reused by setup.
 - RefreshInstalled(): the refresh an installed binary runs from its own
   bundle — RefreshAssets, then ProvisionModel, then, when the running exe is
   `~/.ark`'s, crc-Registration.md Register with its own version, so the
-  installed-apps entry names the version actually installed (R3685). Shared by
-  `update --no-exe` (the re-run second phase), the staged update finished at
-  `ark serve` startup, and the winget upgrade.
+  installed-apps entry names the version actually installed (R3685), then,
+  when a model is configured, provisionLibs: crc-LlamaLibs.md Provision at the
+  running binary's own pin, so a lib dir stamped with the old build is
+  provisioned over. A failure there is printed, not returned: the exe is
+  already swapped, and loading refuses the old libs naming `ark embed install`
+  (R4012). Shared by `update --no-exe` (the re-run second phase), the staged
+  update finished at `ark serve` startup, and the winget upgrade.
+- provisionLibs(): through the `ProvisionLibs` field when set (tests), else
+  `ark.NewLlamaLibs(cfg.Embedding, ArkDir).Provision(false)`; skipped when no
+  config or no model is configured (R4012)
 - InstallManifest.Unchanged(path, disk): whether the file on disk still has
   the content the manifest recorded (the same comparison ShouldWrite makes,
   injected theme block seen through), for `ark uninstall` (R3692).
