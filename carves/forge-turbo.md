@@ -1,6 +1,6 @@
 # Carve: Find Connections turbo
 
-**Opened** 2026-11-12, split out of [cleanup](cleanup.md) Item 1.
+**Opened** 2026-11-12, split out of [cleanup](done/cleanup.md) Item 1.
 
 Turbo is the agent mode of the Tag Forge's Find Connections. You pin a set of
 chunks, and a Haiku sidecar (the `ark-connections` agent) reads them and

@@ -15,10 +15,12 @@ that belong to no other carve, so they are not lost before someone takes them up
 
 ## Status
 
+**FINISHED (Bill, 2026-11-23).** Every item landed; the last three (#271, #272, #273) and the two gaps they turned up (O290 as #274, O291 as #275) on 2026-11-23. New leftovers and danglers go to a new carve.
+
 - [x] ~~**Item 1 — retire the dead sidecars' LLM steps.**~~ **LANDED (2026-11-12 — `#26`.)**
       `/mini-spec`. Spectral is gone; `<ark-search>` gained a related-tags
       row over per-term nomic vectors and a `bloodhound` mode. Find
-      Connections turbo moved to [forge-turbo](forge-turbo.md). See Item 1.
+      Connections turbo moved to [forge-turbo](../forge-turbo.md). See Item 1.
 - [x] ~~**Item 2 — the `ark-connections` sidecar.**~~ **FOLDED into Item 1 (Bill,
       2026-11-08.)** See Item 2.
 - [x] ~~**Item 3 — trajectory validation debt.**~~ **LANDED (2026-11-23 — `#273`.)**
@@ -54,7 +56,7 @@ Not a defect, recorded so nobody repairs it: ark's vendored `mini-spec` and
 ## Item 1
 
 `specs/spectral-search.md` opens with a SUPERSEDED banner: the feature is slated
-for removal in favor of the bloodhound ([bloodhound.md](../specs/bloodhound.md)).
+for removal in favor of the bloodhound ([bloodhound.md](../../specs/bloodhound.md)).
 The original `claude --print` co-process was retired 2026-07-03. What remains is
 the Gen-2 sidecar, and its spectral-toggle UI (R1255–R1265) was never built, so
 no consumer ever called it. The pieces still in place (2026-09-24):
@@ -127,7 +129,7 @@ this. How a class names its skill, and who hands it to the secretary, stays
 blurry until that class is built.
 
 DECIDED (Bill, 2026-11-12): **turbo is deferred to its own carve,
-[forge-turbo](forge-turbo.md).** The Tag Forge has never been used in earnest,
+[forge-turbo](../forge-turbo.md).** The Tag Forge has never been used in earnest,
 so whether turbo becomes a forge-side hunt, its own class, or nothing is a call
 to make after using it. This item now retires spectral's LLM steps only, and the
 generic pool above is turbo's concern, not this item's.
