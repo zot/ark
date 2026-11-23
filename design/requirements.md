@@ -521,6 +521,9 @@
 - **R3983:** `ark ui` takes the UI's port from the server's `GET /status` (`uiRunning` with `uiPort`), never from the `ui-port` file, and with a server already running waits at most 5 seconds for that report
 - **R3984:** When the server cannot be started, or its status does not report the UI within the wait, `ark ui` says which and exits 1; a browser it cannot open is not an error and prints the URL to visit (R3782)
 - **R3985:** On Windows, `ark ui` that is the only process attached to its console (started from the Start Menu shortcut or Explorer, not a terminal) hides that console window when it starts, and reports a failure (R3984), or the URL of a browser it could not open, in a message box instead of the console; run from a terminal it hides nothing
+- **R3999:** App activation is Frictionless's `applink` package (`github.com/zot/frictionless/applink`) run with `~/.ark` as its base directory: setup, update, reinstall-over-data and `ark ui linkapp` activate with `applink.Activate`, `ark ui linkapp remove` deactivates with `applink.Deactivate`, and ark keeps no activation link code of its own; `applink` owns the link's form (a relative symlink `../apps/<app>` on Unix, a junction on Windows), app-name validation, the refusals, and old-scheme cleanup
+- **R4000:** `ark ui linkapp add|remove|list [APP]` runs `applink.Command` against `~/.ark` and prints its output (`Done: APP active`, `Done: APP inactive`, or `Active apps:` and the names); an error, usage errors included, is printed to stderr and exits 1
+- **R4001:** Before starting the ui-engine, `ark serve` runs `applink.Repair` over `~/.ark`, logging through the server log: a link that no longer resolves is made again when its app directory exists, reported and left when it does not, and an absent link is never created
 
 ### Dependency
 - **R259:** Ark imports `github.com/zot/ui-engine/cli` as a Go library dependency
@@ -555,8 +558,8 @@
 - **R271:** On SIGTERM/SIGINT, the ui-engine server shuts down before the ark DB closes
 - **R272:** (inferred) The ui-engine server is started in a goroutine so it doesn't block the ark API server
 - **R3515:** Every ui-engine start passes the names of the apps ark's bundle ships (the top-level directories under the bundle's `apps/`) as `flib.Config.BuiltinApps`, so those apps rank first when viewdef names collide; an unbundled binary passes none
-- **R3521:** `ark ui linkapp add APP` activates an app by making the one directory link `~/.ark/lua/APP` → `~/.ark/apps/APP` with the directory-link helper; `remove APP` deletes that link; nothing else is linked
-- **R3522:** Before starting the ui-engine, `ark serve` repairs activation links: an entry under `~/.ark/lua/` that is a link no longer resolving is re-made to `~/.ark/apps/<entry>` when that directory exists, and left with a log line when it does not; the repair never creates an absent entry
+- **~~R3521:~~** (Retired T396 — see R4000) `ark ui linkapp add APP` activates an app by making the one directory link `~/.ark/lua/APP` → `~/.ark/apps/APP` with the directory-link helper; `remove APP` deletes that link; nothing else is linked
+- **~~R3522:~~** (Retired T397 — see R4001) Before starting the ui-engine, `ark serve` repairs activation links: an entry under `~/.ark/lua/` that is a link no longer resolving is re-made to `~/.ark/apps/<entry>` when that directory exists, and left with a log line when it does not; the repair never creates an absent entry
 - **R3523:** `ark ui conflicts` lists the live viewdef-name conflicts between active apps, one line per losing copy naming the viewdef, the winning app and its file, and the losing app and its file; with none it prints `no viewdef conflicts`
 - **R3524:** With a server running, `ark ui conflicts` asks it (`GET /ui/conflicts`), and the server answers from its running ui-engine's list (`flib.Runtime.ViewdefCollisions`), or, when its UI is not running, computes the list from disk as the CLI does
 - **R3525:** With no server, `ark ui conflicts` computes the list from `~/.ark` with ark's built-in app list through the ui-engine's resolver (`cli.ResolveViewdefCollisions`), so it agrees with the log and with `ui.viewdefCollisions()`
@@ -5507,7 +5510,7 @@ reason.
 - **R3457:** When the marker is absent, `ark setup` creates `~/.ark/` if it does not exist.
 - **R3458:** `ark setup` copies the running executable into `~/.ark/` (`ark.exe` on Windows); the copy is skipped when setup is already running from `~/.ark/`.
 - **R3459:** `ark setup` extracts the bundled assets (html/, lua/, viewdefs/, apps/, skills/, agents/) into `~/.ark/`.
-- **R3516:** After extracting the bundle, `ark setup` activates every bundled app: one directory link `~/.ark/lua/<app>` → `~/.ark/apps/<app>` for each top-level directory under the bundle's `apps/`, made with the directory-link helper (symlink on Unix, junction on Windows); library apps with no `app.lua` are activated the same way
+- **~~R3516:~~** (Retired T395 — see R4003) After extracting the bundle, `ark setup` activates every bundled app: one directory link `~/.ark/lua/<app>` → `~/.ark/apps/<app>` for each top-level directory under the bundle's `apps/`, made with the directory-link helper (symlink on Unix, junction on Windows); library apps with no `app.lua` are activated the same way
 - **R3517:** `ark update` (with or without `--no-exe`) activates an app it extracts for the first time, as setup does, and leaves every app that already existed with the activation the user left it
 - **R3460:** `ark setup` creates the database through a DB-setup function shared with `ark rebuild`, so setup does not run `ark init` and the old init→setup recursion cannot return; creating the database is what leaves the marker.
 - **R3461:** `ark setup` makes one directory link per bundled skill directory into `~/.claude/skills/`, globbing `~/.ark/skills/*` with no hardcoded list, via the directory-link helper (R3453).
@@ -5572,6 +5575,8 @@ reason.
 - **R3986:** On Windows, every global `ark setup` run writes the Start Menu shortcut `Ark.lnk` in the user's own Start Menu Programs folder when it is absent: target the installed `ark.exe`, arguments `ui`, working directory `~\.ark`, the exe's icon, run minimized. It is written through PowerShell's `WScript.Shell` object, started with no window; an existing shortcut is left as it is, and a failure is a warning
 - **R3987:** `ark uninstall` on Windows deletes the Start Menu shortcut `Ark.lnk`; an absent one is not an error
 - **R3988:** On No, or with no visible window station, `ark _winget-install` prints how to start ark later (Ark in the Start Menu, or `ark ui` in a new terminal, which starts the server itself) and starts nothing. With `--silent` it shows nothing, prints no such line, and starts nothing.
+- **R4002:** The link helper's ownership test (`IsOurLink`) reads a relative link target against the link's own directory, so a relative app activation link `~/.ark/lua/<app>` → `../apps/<app>` is recognized as pointing at `~/.ark/apps/<app>`, and `ark uninstall` removes it
+- **R4003:** After extracting the bundle, `ark setup` activates every bundled app through `applink` (R3999): one link `~/.ark/lua/<app>` → `~/.ark/apps/<app>` for each top-level directory under the bundle's `apps/`; library apps with no `app.lua` are activated the same way
 
 ## Feature: Requested update, staged for the next serve
 **Source:** specs/main.md

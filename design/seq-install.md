@@ -6,6 +6,7 @@
 ## Participants
 - CLI
 - DirLink (crc-DirLink.md)
+- applink (Frictionless's `applink` package; app activation, crc-AppActivation.md)
 - Updater (crc-Updater.md)
 - Registration (crc-Registration.md)
 - WingetInstall (crc-WingetInstall.md)
@@ -24,12 +25,12 @@ registration; the marker without the executable reinstalls over the kept data
 1. CLI.cmdSetup()
    1.1. install present (marker and ~/.ark/ark both exist)? → 1.13 only, return (R3683)
    1.14. marker present, executable absent → reinstall over the kept data: run 1.11–1.10 with 1.4 replaced by
-         Updater.RefreshAssets(own bundle) then ActivateApp for every bundled app, and without 1.12 or 1.5 (R3684)
+         Updater.RefreshAssets(own bundle) then applink.Activate for every bundled app, and without 1.12 or 1.5 (R3684)
    1.11. stop a running server first, via the graceful `ark stop` path (never start one); runs before 1.2 (R3481)
    1.2. create ~/.ark if absent
    1.3. copy the running exe into ~/.ark (ark.exe on Windows); skip if already running from ~/.ark
    1.4. Bundle.ExtractBundle → ~/.ark (html/, lua/, viewdefs/, apps/, skills/, agents/); the bundle holds no symlinks
-      1.4.1. AppActivation.ActivateApp for each AppActivation.BundledAppNames() → one ~/.ark/lua/<app> directory link each (R3516)
+      1.4.1. applink.Activate(~/.ark, app) for each AppActivation.BundledAppNames() → one ~/.ark/lua/<app> link each (R4003)
    1.12. Updater.SeedManifest — record each extracted refreshable asset's hash into install-manifest.json (R3484)
    1.5. setupDatabase() — shared with cmdRebuild; creating the DB leaves the marker (no init→setup recursion)
    1.6. installLinks(~/.claude)

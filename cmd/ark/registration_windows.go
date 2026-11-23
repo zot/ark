@@ -66,9 +66,11 @@ func Register(arkDir, version string) (bool, error) {
 	return changed, nil
 }
 
-// shortcutPath is Ark.lnk in the user's own Start Menu Programs folder. R3986
-func shortcutPath() (string, error) {
-	dir, err := windows.KnownFolderPath(windows.FOLDERID_Programs, 0)
+// shortcutPath is Ark.lnk in the user's own Start Menu Programs folder. With
+// flags 0 the folder must exist; KF_FLAG_DONT_VERIFY returns its path anyway,
+// since a missing folder only means there is no shortcut to remove. R3986, R3987
+func shortcutPath(flags uint32) (string, error) {
+	dir, err := windows.KnownFolderPath(windows.FOLDERID_Programs, flags)
 	if err != nil {
 		return "", err
 	}
@@ -79,7 +81,7 @@ func shortcutPath() (string, error) {
 // with no window; one already there is left as the user may have changed it.
 // Seq: seq-install.md#1.13.1 | R3986
 func ensureShortcut(arkDir string) error {
-	lnk, err := shortcutPath()
+	lnk, err := shortcutPath(0)
 	if err != nil {
 		return err
 	}
@@ -100,7 +102,7 @@ func ensureShortcut(arkDir string) error {
 
 // removeShortcut deletes the shortcut; an absent one is not an error. R3987
 func removeShortcut() error {
-	lnk, err := shortcutPath()
+	lnk, err := shortcutPath(windows.KF_FLAG_DONT_VERIFY) // R3987: a missing folder holds no shortcut
 	if err != nil {
 		return err
 	}

@@ -1,6 +1,6 @@
 package ark
 
-// CRC: crc-DirLink.md | Test: test-DirLink.md | R3453, R3454, R3455
+// CRC: crc-DirLink.md | Test: test-DirLink.md | R3453, R3454, R3455, R4002
 //
 // Pure filesystem logic over a temp dir — no server, no DB. On this host the
 // link is a symlink; the Windows junction path is exercised by the cross-build.
@@ -91,5 +91,30 @@ func TestMakeAndReadDirLink(t *testing.T) {
 	want, _ := filepath.Abs(target)
 	if dest != want {
 		t.Fatalf("readlink = %q, want %q", dest, want)
+	}
+}
+
+// TestIsOurLinkRelativeTarget: a relative target is read against the link's
+// own directory, not the working directory, so an applink activation link
+// (lua/demo -> ../apps/demo) counts as ours. R4002
+func TestIsOurLinkRelativeTarget(t *testing.T) {
+	tmp := t.TempDir()
+	appDir := filepath.Join(tmp, "apps", "demo")
+	other := filepath.Join(tmp, "apps", "other")
+	for _, d := range []string{appDir, other, filepath.Join(tmp, "lua")} {
+		if err := os.MkdirAll(d, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link := filepath.Join(tmp, "lua", "demo")
+	if err := os.Symlink(filepath.Join("..", "apps", "demo"), link); err != nil {
+		t.Skipf("no relative symlink here: %v", err)
+	}
+	t.Chdir(t.TempDir()) // a working directory where ../apps/demo means nothing
+	if !IsOurLink(link, appDir) {
+		t.Error("IsOurLink does not recognize a relative activation link")
+	}
+	if IsOurLink(link, other) {
+		t.Error("IsOurLink claims a relative link points at a directory it does not")
 	}
 }

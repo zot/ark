@@ -102,10 +102,11 @@ func uiCommand() *ucli.Command {
 			},
 			{
 				Name:  "linkapp",
-				Usage: "manage app symlinks (lua + viewdefs)",
+				Usage: "activate, deactivate or list apps (Frictionless applink on ~/.ark)",
 				Commands: []*ucli.Command{
-					{Name: "add", Usage: "link an app's lua + viewdefs into ~/.ark", ArgsUsage: "APP", Action: uiDelegate(cmdUILinkapp, "add")},
-					{Name: "remove", Usage: "unlink an app", ArgsUsage: "APP", Action: uiDelegate(cmdUILinkapp, "remove")},
+					{Name: "add", Usage: "activate an app: link ~/.ark/lua/APP to ~/.ark/apps/APP", ArgsUsage: "APP", Action: uiDelegate(cmdUILinkapp, "add")},
+					{Name: "remove", Usage: "deactivate an app: remove its ~/.ark/lua/APP link", ArgsUsage: "APP", Action: uiDelegate(cmdUILinkapp, "remove")},
+					{Name: "list", Usage: "list the active apps", Action: uiDelegate(cmdUILinkapp, "list")},
 				},
 			},
 		},

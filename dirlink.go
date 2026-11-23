@@ -1,10 +1,12 @@
 package ark
 
-// CRC: crc-DirLink.md | Seq: seq-install.md | R3453, R3454, R3455
+// CRC: crc-DirLink.md | Seq: seq-install.md | R3453, R3454, R3455, R4002
 //
 // Portable directory-link primitive: a symbolic link on Unix, a directory
 // junction on Windows (see dirlink_unix.go / dirlink_windows.go for the
-// platform makeDirLink). Shared by setup, --local, and the updater.
+// platform makeDirLink). Links ark's skills and agents into a .claude
+// directory (setup, --local) and lets uninstall remove them; app activation
+// is Frictionless's applink, not this.
 
 import (
 	"fmt"
@@ -61,8 +63,8 @@ func RemoveDirLink(linkPath string) error {
 // IsOurLink reports whether linkPath is a link whose target is targetDir. On
 // Windows os.Readlink returns a junction's absolute target, so this
 // distinguishes "already our link" from someone else's link or a real
-// directory.
-// CRC: crc-DirLink.md | R3455
+// directory. A relative target is read against linkPath's directory.
+// CRC: crc-DirLink.md | R3455, R4002
 func IsOurLink(linkPath, targetDir string) bool {
 	dest, err := os.Readlink(linkPath)
 	if err != nil {
@@ -74,6 +76,11 @@ func IsOurLink(linkPath, targetDir string) bool {
 	}
 	if dest == want || dest == targetDir {
 		return true
+	}
+	// R4002: a relative target is relative to the link's own directory, not
+	// the working directory; applink's activation links are relative on Unix.
+	if !filepath.IsAbs(dest) {
+		dest = filepath.Join(filepath.Dir(linkPath), dest)
 	}
 	if got, err := filepath.Abs(dest); err == nil {
 		return got == want

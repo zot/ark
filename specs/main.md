@@ -738,9 +738,8 @@ Windows.
 
 ### The portable directory-link helper
 
-Skills, agents, and Frictionless apps are wired into the places the
-runtime and Claude Code look by a **directory link**. One helper makes
-that link portably: a symbolic link on Unix and a directory junction on
+Skills and agents are wired into the places Claude Code looks by a
+**directory link**. One helper makes that link portably: a symbolic link on Unix and a directory junction on
 Windows (R3453). A junction needs no privilege and no Developer Mode, so
 the shipped Windows binary can install without elevation; it is created
 through `golang.org/x/sys/windows` reparse points, not by shelling out to
@@ -751,7 +750,13 @@ Two properties keep the helper from destroying data. Removing a link uses
 directory at the destination, since a non-link directory there is
 someone's data (R3454). Re-linking is idempotent: `os.Readlink` reports a
 link's target, so the helper recognizes a link it already owns and leaves
-it in place (R3455).
+it in place (R3455). A relative target is read against the link's own
+directory, so the helper also recognizes an app activation link, which is
+relative on Unix, as pointing at its app (R4002).
+
+Frictionless apps are activated by a link too, but not with this helper:
+activation is Frictionless's `applink` package (see "App activation links"
+in [embedded-ui.md](embedded-ui.md)).
 
 ### `ark setup` — the install path
 
@@ -802,7 +807,7 @@ When the marker is absent, setup runs the global install in order:
 
    Then **activate every bundled app**: one directory link
    `~/.ark/lua/<app>` → `~/.ark/apps/<app>` for each top-level directory
-   under the bundle's `apps/`, made with the directory-link helper (a
+   under the bundle's `apps/`, made by Frictionless's `applink` (a relative
    symlink on Unix, a junction on Windows). Activation is that one link;
    the runtime reads the app's entry file, modules, viewdefs and static
    files through it (see ui-engine's app-discovery spec). Library apps

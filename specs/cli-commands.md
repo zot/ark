@@ -1769,7 +1769,7 @@ ark ui conflicts
 ark ui display APP
 ark ui event
 ark ui install
-ark ui linkapp (add|remove) APP
+ark ui linkapp (add APP|remove APP|list)
 ark ui patterns
 ark ui progress APP PCT STAGE
 ark ui reload
@@ -1798,7 +1798,7 @@ up and otherwise computes from disk.
 | `display APP` | `POST /api/ui_display` — show app in browser |
 | `event` | `GET /wait?timeout=120` — block until next UI event; retries on transient. Errors (409, exit 1) while a Luhmann orchestrator owns event routing (`ark luhmann events`), which reroutes these events onto its own tube — not retryable, since only that owner releases it. Unaffected when no orchestrator has asked. |
 | `install` | Per-project setup (alias `ark install`): runs `init --if-needed`, starts server if down, symlinks `~/.ark/skills/{ark,ui}` and every `~/.ark/agents/*.md` into `.claude/`, prints crank-handle prompt |
-| `linkapp add APP` / `remove APP` | Activate or deactivate an app: make or remove the one directory link `~/.ark/lua/<app>` (a junction on Windows) |
+| `linkapp add APP` / `remove APP` / `list` | Frictionless's `applink` command run against `~/.ark`: activate or deactivate an app by making or removing the one link `~/.ark/lua/<app>` (a relative symlink on Unix, a junction on Windows), or list the active apps. Prints `Done: APP active`, `Done: APP inactive`, or `Active apps:` and one indented name per line; an error (missing app, bad name, a real directory in the way) is printed and exits 1 ([embedded-ui.md](embedded-ui.md#app-activation-links)) |
 | `patterns` | List `~/.ark/patterns/*.md` with frontmatter description |
 | `progress APP PCT STAGE` | `mcp:appProgress` + agent-thinking line |
 | `reload` | `POST /ui/reload` — fresh Lua VM on the same port; a taken port follows `[ui] port_fallback` ([embedded-ui.md](embedded-ui.md), "The UI port") |

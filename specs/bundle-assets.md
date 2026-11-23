@@ -31,8 +31,8 @@ Graft a directory onto a binary as a zip appendix.
 This is a build-time command used by the Makefile, not by end users.
 
 The bundle ships **no symlinks**: apps are activated at install time by
-links ark makes itself (a junction on Windows, where a standard user
-cannot create a symlink). `ark bundle` refuses a directory that contains a
+links made on the user's machine through Frictionless's `applink` (a
+junction on Windows, where a standard user cannot create a symlink). `ark bundle` refuses a directory that contains a
 symlink, naming it, and refuses one where two apps under `apps/` ship a
 viewdef of the same file name, naming the viewdef and both apps, so the
 built-in app set is collision-free by construction.
@@ -86,8 +86,8 @@ The build pipeline layers assets from three sources:
    remove the apps ark does not ship: `claude-panel` (outdated; Bill,
    2026-11-12)
 3. Layer ark's own assets (apps/ark/) on top, then delete every symlink
-   from the cache (the frictionless image ships activation links; ark makes
-   its own at install time)
+   from the cache (the frictionless image ships activation links; ark
+   activates its apps at install time)
 4. Patch the bundled themes: each `theme-patches/THEME-patch.css` is
    prepended to the cache's `html/themes/THEME.css`, so ark can reach every
    page through the theme links it already loads (every page links all the

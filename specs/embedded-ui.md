@@ -212,16 +212,28 @@ them to `~/.ark/` and activates each bundled app with one directory link
 
 ## App activation links
 
-`ark ui linkapp add APP` activates an app by making the directory link
-`~/.ark/lua/APP` → `~/.ark/apps/APP` (a symlink on Unix, a junction on
-Windows); `remove` deletes that link. Nothing else is linked.
+An app is active when `~/.ark/lua/APP` links to `~/.ark/apps/APP`. Making,
+removing, listing and repairing those links is Frictionless's `applink`
+package (`github.com/zot/frictionless/applink`), run with `~/.ark` as its base
+directory; ark keeps no activation code of its own, so fixes flow from
+Frictionless. `applink` owns the link's form and every rule about it (its
+`specs/applink.md`): a relative symlink `../apps/APP` on Unix, so a moved
+`~/.ark` keeps resolving, and a junction on Windows; an app whose directory
+is missing is refused, as is an app name holding a path separator or `..`;
+a real directory at `lua/APP` is never replaced or removed; and links from
+the old per-file scheme (`lua/APP.lua`, `viewdefs/` links into the app) are
+removed on add and remove.
 
-Before starting the ui-engine, `ark serve` repairs activation links: an
-entry under `~/.ark/lua/` that is a link no longer resolving is re-made to
-`~/.ark/apps/<entry>` when that directory exists, and left (with a log
-line) when it does not. A junction stores an absolute target, so this is
-what lets a moved `~/.ark` heal. The repair never creates an entry that
-is absent: deactivating an app survives a restart. Updates to the ark binary bring new UI assets —
+`ark ui linkapp add|remove|list [APP]` is `applink`'s own command run against
+`~/.ark`: `add` activates, `remove` deactivates, `list` names the active apps,
+and each prints what `applink` prints. An error is printed and exits 1.
+
+Before starting the ui-engine, `ark serve` runs `applink`'s repair over
+`~/.ark`, logging to the server log: a link that no longer resolves is made
+again when its app directory exists and reported and left when it does not. A
+junction stores an absolute target, so this is what lets a moved `~/.ark` heal
+on Windows. The repair never creates a link that was not there: deactivating
+an app survives a restart. Updates to the ark binary bring new UI assets —
 `ark init` refreshes them.
 
 ## Viewdef conflicts

@@ -40,6 +40,7 @@ import (
 	"github.com/yuin/goldmark/text"
 	"github.com/yuin/goldmark/util"
 	lua "github.com/yuin/gopher-lua"
+	"github.com/zot/frictionless/applink"
 	"github.com/zot/frictionless/flib"
 	"github.com/zot/microfts2"
 	"github.com/zot/ui-engine/cli"
@@ -925,8 +926,8 @@ func (srv *Server) startUIEngine(dbPath string) {
 	// in ~/.ark/staging/.claude/skills/ — ark init copies them to
 	// ~/.ark/skills/ where projects can symlink to them.
 	stagingDir := filepath.Join(dbPath, "staging")
-	// CRC: crc-Server.md | R3522
-	RepairActivationLinks(dbPath, log.Printf)
+	// CRC: crc-Server.md | R4001
+	applink.Repair(dbPath, log.Printf)
 	// CRC: crc-Server.md | Seq: seq-server-startup.md | R3947, R3950, R3951
 	ui := srv.uiPortConfig()
 	choice := chooseUIPort(ui.EffectivePort(), ui.EffectivePortFallback())

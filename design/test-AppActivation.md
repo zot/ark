@@ -1,27 +1,17 @@
 # Test Design: App Activation
 **Source:** crc-AppActivation.md, crc-CLI.md, crc-Updater.md
 
-## Test: activate makes the one link, deactivate removes it
-**Purpose:** `lua/<app>` is a directory link to `apps/<app>` and nothing else is made; removing it leaves the app directory (R3521)
-**Input:** arkDir with `apps/demo/`; ActivateApp then DeactivateApp
-**Expected:** `lua/demo` resolves to a directory and is the only `lua/` entry; after deactivation it is gone and `apps/demo` remains
-**Refs:** crc-AppActivation.md
-**Code:** appactivation_test.go
-**Alarm:** 1
-**Fire alarm:** make DeactivateApp a no-op. Red: `lua/demo survived deactivation`.
-**Inject:** appactivation.go:DeactivateApp
-**Pulled:** 2026-10-07 — rang: `lua/demo survived deactivation`
+App activation itself (the link's form, refusals, repair) is Frictionless's
+`applink` and is tested there; these tests pin ark's wiring to it and what ark
+still owns. The two activation tests that lived here went with ark's own
+activation code (#266, 2026-11-23).
 
-## Test: repair re-makes a dangling link, leaves an unrepairable one, creates nothing
-**Purpose:** a link left by a moved `~/.ark` is re-made to `~/.ark/apps/<entry>`; a dangling link with no app is logged and left; an app with no entry stays inactive (R3522)
-**Input:** `lua/moved` pointing at a deleted old home while `apps/moved` exists; `lua/gone` dangling with no `apps/gone`; `apps/off` with no entry
-**Expected:** `lua/moved` → `apps/moved`; `lua/gone` still present and logged; no `lua/off`
-**Refs:** crc-AppActivation.md
-**Code:** appactivation_test.go
-**Alarm:** 2
-**Fire alarm:** (a) skip the re-make, red: `lua/moved` not re-made; (b) treat reconcile as "activate every installed app", the user-override bug, red: `repair activated an app that had no entry`.
-**Inject:** appactivation.go:RepairActivationLinks
-**Pulled:** 2026-10-07 — rang: (a) `dangling lua/moved was not re-made`, (b) `repair activated an app that had no entry`
+## Test: ark ui linkapp adds, lists and removes through applink in ~/.ark
+**Purpose:** `ark ui linkapp` is `applink.Command` with `~/.ark` as the base: `add` makes `lua/<app>` (relative `../apps/<app>` on Unix), `list` names it, `remove` deletes it and leaves the app (R4000, R3999)
+**Input:** arkDir with `apps/demo/`; cmdUILinkapp `add demo`, `list`, `remove demo`
+**Expected:** after add, `lua/demo` reads `../apps/demo` and resolves; list prints `Active apps:` and `  demo`; after remove, no `lua/demo` and `apps/demo` remains
+**Refs:** crc-CLI.md, crc-AppActivation.md
+**Code:** cmd/ark/linkapp_test.go
 
 ## Test: a clean bundle source passes
 **Purpose:** distinct viewdefs across apps and no symlinks pass the check (R3518, R3519)

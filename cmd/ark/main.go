@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"github.com/zot/ark"
+	"github.com/zot/frictionless/applink"
 	bolterrors "go.etcd.io/bbolt/errors"
 
 	ucli "github.com/urfave/cli/v3"
@@ -776,8 +777,8 @@ func copyRunningExe(arkDir string) error {
 
 // extractBundleAssets extracts the grafted bundle (html/, lua/, viewdefs/,
 // apps/, skills/, agents/) into ~/.ark and activates every bundled app with
-// one lua/<app> directory link.
-// CRC: crc-CLI.md | Seq: seq-install.md#1.4, seq-install.md#1.4.1 | R3459, R3516
+// one lua/<app> link, through Frictionless's applink.
+// CRC: crc-CLI.md | Seq: seq-install.md#1.4, seq-install.md#1.4.1 | R3459, R3999, R4003
 func extractBundleAssets(arkDir string) error {
 	bundled, err := cli.IsBundled()
 	if err != nil || !bundled {
@@ -788,7 +789,7 @@ func extractBundleAssets(arkDir string) error {
 	}
 	fmt.Println("Extracted bundled assets to", arkDir)
 	for _, app := range ark.BundledAppNames() {
-		if err := ark.ActivateApp(arkDir, app); err != nil {
+		if err := applink.Activate(arkDir, app); err != nil {
 			return fmt.Errorf("activate app %s: %w", app, err)
 		}
 	}
@@ -4422,33 +4423,12 @@ func printViewdefConflicts(w io.Writer, conflicts []cli.ViewdefCollision) {
 	}
 }
 
+// cmdUILinkapp is Frictionless's linkapp command (add|remove|list [APP]) run
+// against ~/.ark. Its output is applink's; an error exits 1.
+// CRC: crc-CLI.md | R3999, R4000
 func cmdUILinkapp(args []string) {
-	// CRC: crc-CLI.md | R3521
-	if len(args) < 2 {
-		fmt.Fprintln(os.Stderr, "Usage: ark ui linkapp add|remove <app>")
-		os.Exit(1)
-	}
-	action, app := args[0], args[1]
-	switch action {
-	case "add":
-		appDir := filepath.Join(arkDir, "apps", app)
-		if info, err := os.Stat(appDir); err != nil || !info.IsDir() {
-			fmt.Fprintf(os.Stderr, "Error: app '%s' not found in %s/\n", app, filepath.Dir(appDir))
-			os.Exit(1)
-		}
-		if err := ark.ActivateApp(arkDir, app); err != nil {
-			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
-			os.Exit(1)
-		}
-		fmt.Printf("Activated: %s\n", app)
-	case "remove":
-		if err := ark.DeactivateApp(arkDir, app); err != nil {
-			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
-			os.Exit(1)
-		}
-		fmt.Printf("Deactivated: %s\n", app)
-	default:
-		fmt.Fprintln(os.Stderr, "Usage: ark ui linkapp add|remove <app>")
+	if err := applink.Command(args, arkDir, os.Stdout); err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
 	}
 }

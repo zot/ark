@@ -177,34 +177,34 @@ func (u *Uninstaller) Run(p *UninstallPlan) error {
 		return err // R3691: a live server holds files uninstall must remove
 	}
 	var errs []error
-	note := func(err error) {
+	note := func(what string, err error) {
 		if err != nil {
-			fmt.Fprintf(u.out(), "could not remove: %v\n", err)
+			fmt.Fprintf(u.out(), "could not remove %s: %v\n", what, err)
 			errs = append(errs, err)
 		}
 	}
 	for _, l := range p.Links {
-		note(ark.RemoveDirLink(l)) // R3693: links only, never a real directory
+		note(l, ark.RemoveDirLink(l)) // R3693: links only, never a real directory
 	}
 	for _, f := range p.Files {
-		note(removeIfPresent(f))
+		note(f, removeIfPresent(f))
 	}
 	u.removeEmptyDirs() // R3692
 	if p.LibDir != "" {
-		note(os.RemoveAll(p.LibDir))
+		note(p.LibDir, os.RemoveAll(p.LibDir))
 	}
 	if p.Model != "" {
-		note(removeIfPresent(p.Model))
+		note(p.Model, removeIfPresent(p.Model))
 	}
 	for _, f := range p.Bookkeeping {
-		note(removeIfPresent(f))
+		note(f, removeIfPresent(f))
 	}
 	for _, f := range p.Runtime {
-		note(os.RemoveAll(f)) // R3699
+		note(f, os.RemoveAll(f)) // R3699
 	}
-	note(u.Unregister(u.ArkDir)) // R3695
+	note("its PATH entry, installed-apps entry or Start Menu shortcut", u.Unregister(u.ArkDir)) // R3695
 	if p.Exe != "" {
-		note(u.RemoveExe(p.Exe)) // R3696
+		note(p.Exe, u.RemoveExe(p.Exe)) // R3696
 	}
 	u.report(p)
 	return errors.Join(errs...)

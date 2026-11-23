@@ -1,14 +1,13 @@
 package ark
 
-// CRC: crc-AppActivation.md | Seq: seq-install.md#1.4.1 | R3515, R3516, R3517, R3521, R3522
+// CRC: crc-AppActivation.md | R3515, R3517, R3525, R3999
 //
-// App activation: an app is active when ~/.ark/lua/<app> is a directory link
-// to ~/.ark/apps/<app>. ui-engine reads the app's entry file, modules,
-// viewdefs and static files through that one link.
+// App activation: an app is active when ~/.ark/lua/<app> links to
+// ~/.ark/apps/<app>. Making, removing and repairing that link is Frictionless's
+// applink package, called with ~/.ark as its base directory (R3999); this file
+// names the apps ark's bundle ships and computes viewdef conflicts.
 
 import (
-	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 
@@ -18,59 +17,9 @@ import (
 // bundleAppsDir is the bundle directory whose children are apps.
 const bundleAppsDir = "apps"
 
-// activationDir is the ~/.ark directory holding the activation links.
-const activationDir = "lua"
-
-// ActivateApp makes ~/.ark/lua/<app> a directory link to ~/.ark/apps/<app>
-// (a junction on Windows). Idempotent.
-// CRC: crc-AppActivation.md | R3516, R3521
-func ActivateApp(arkDir, app string) error {
-	return MakeDirLink(filepath.Join(arkDir, activationDir, app), filepath.Join(arkDir, bundleAppsDir, app))
-}
-
-// DeactivateApp removes ~/.ark/lua/<app>. It refuses a real directory there.
-// CRC: crc-AppActivation.md | R3521
-func DeactivateApp(arkDir, app string) error {
-	return RemoveDirLink(filepath.Join(arkDir, activationDir, app))
-}
-
-// RepairActivationLinks re-makes every activation link that no longer
-// resolves, pointing it at ~/.ark/apps/<entry> when that directory exists
-// (a junction stores an absolute target, so a moved ~/.ark needs this), and
-// logs the ones it cannot repair. It never creates an absent entry, so a
-// deactivated app stays deactivated.
-// CRC: crc-AppActivation.md | R3522
-func RepairActivationLinks(arkDir string, logf func(format string, args ...any)) {
-	luaDir := filepath.Join(arkDir, activationDir)
-	entries, err := os.ReadDir(luaDir)
-	if err != nil {
-		return
-	}
-	for _, entry := range entries {
-		link := filepath.Join(luaDir, entry.Name())
-		fi, err := os.Lstat(link)
-		if err != nil || !isLink(fi) {
-			continue
-		}
-		if _, err := os.Stat(link); err == nil {
-			continue // resolves
-		}
-		appDir := filepath.Join(arkDir, bundleAppsDir, entry.Name())
-		if info, err := os.Stat(appDir); err != nil || !info.IsDir() {
-			logf("app activation: %s is dangling and %s does not exist", link, appDir)
-			continue
-		}
-		if err := ActivateApp(arkDir, entry.Name()); err != nil {
-			logf("app activation: could not repair %s: %v", link, err)
-			continue
-		}
-		logf("app activation: repaired %s -> %s", link, appDir)
-	}
-}
-
 // BundledAppNames lists the apps ark's bundle ships: the top-level
 // directories under the bundle's apps/. Empty for an unbundled binary.
-// CRC: crc-AppActivation.md | R3515, R3516, R3517
+// CRC: crc-AppActivation.md | R3515, R3517
 func BundledAppNames() []string {
 	files, err := cli.BundleListFilesRecursive(bundleAppsDir)
 	if err != nil {

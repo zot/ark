@@ -36,8 +36,9 @@ Opened by Bill, 2026-11-19.
         `checkpoint local` done, not committed to git.
 - [x] ~~**Item 5 — tell Frictionless when no `ui.exec` caller remains.**~~ **SENT (Bill, 2026-11-20.)**
       Appended to ark's response to `ark-execasync`, which went to completed. See Item 5.
-- [ ] **Item 6 — decide whether to import `applink` in place of `dirlink.go`.** **OPEN (not queued.)**
-      See Item 6.
+- **Item 6 — decide whether to import `applink` in place of `dirlink.go`.** **DECIDED (Bill, 2026-11-23.)** See Item 6.
+  - [x] ~~**6.1 — app activation runs on `applink`; `dirlink.go` keeps only what `~/.claude` linking needs.**~~ **LANDED (2026-11-23 — `#266`.)**
+        `/mini-spec`. See Item 6.
 
 ## The parts
 
@@ -155,6 +156,26 @@ Windows, with repair at start. ark could import it back in place of its own copy
 @undecided: import it, or keep `dirlink.go`. Settled by comparing the two for
 drift since the lift. If they match, importing removes a copy; if ark's has
 moved on, the question is which way the fixes flow.
+
+**Compared 2026-11-23.** ark's `dirlink*.go` is unchanged since #136
+(2026-10-04); `applink` landed in frictionless 4f380ca (2026-11-19, in
+v0.33.0). The junction writer has not drifted (renames and one literal). The
+APIs differ in kind: `dirlink` is a general primitive (`MakeDirLink`,
+`RemoveDirLink`, `IsOurLink`) serving two jobs in ark, while `applink` serves
+one. Job 1, app activation (`appactivation.go`'s `ActivateApp`,
+`DeactivateApp`, `RepairActivationLinks`, and `ark ui linkapp`, `lua/<app>` →
+`apps/<app>`), is what `applink` was lifted from, and it has moved on there:
+relative targets on Unix (a moved `~/.ark` keeps resolving), app-name
+validation, `List`/`Delete`, cleanup of the old per-file link scheme, and a
+`Command` for the CLI. Job 2, linking ark's skills and agents into
+`~/.claude` (`setup`, `--local`, `uninstall`), has no counterpart in
+`applink`: its link-maker is unexported and hardwired to apps.
+
+DECIDED (Bill, 2026-11-23): split. App activation imports `applink` (the
+fixes flow from Frictionless from now on, as with the checkpoint package in
+Item 2); `dirlink.go` stays for the `~/.claude` links, and after the swap
+anything in it that nothing references is removed. Not asked of Frictionless:
+a general link primitive that would let ark drop `dirlink.go` entirely.
 
 ## Decisions
 

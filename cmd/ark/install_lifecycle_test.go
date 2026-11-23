@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"github.com/zot/ark"
+	"github.com/zot/frictionless/applink"
 )
 
 func putFile(t *testing.T, path, content string) {
@@ -186,8 +187,12 @@ func seedUninstall(t *testing.T) seededUninstall {
 	s.edited = filepath.Join(s.ark, "skills", "ui", "SKILL.md")
 	putFile(t, s.edited, "ui skill, with my notes")
 
+	// The app is activated as setup activates it, through applink (a relative
+	// link on Unix), so the plan must recognize that form. R4002
 	s.appLink = filepath.Join(s.ark, "lua", "demo")
-	mustLink(t, s.appLink, filepath.Join(s.ark, "apps", "demo"))
+	if err := applink.Activate(s.ark, "demo"); err != nil {
+		t.Fatal(err)
+	}
 	s.ourSkill = filepath.Join(s.claude, "skills", "ark")
 	mustLink(t, s.ourSkill, filepath.Join(s.ark, "skills", "ark"))
 	mustLink(t, filepath.Join(s.claude, "agents", "ark"), filepath.Join(s.ark, "agents"))

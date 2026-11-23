@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 
 	"github.com/zot/ark"
+	"github.com/zot/frictionless/applink"
 )
 
 type installStateKind int
@@ -56,7 +57,7 @@ func reinstallOverData(arkDir string, src AssetSource) error {
 		names = append(names, f.Name)
 	}
 	for _, app := range ark.AppNamesInListing(names) {
-		if err := ark.ActivateApp(arkDir, app); err != nil {
+		if err := applink.Activate(arkDir, app); err != nil { // R3999
 			return fmt.Errorf("activate app %s: %w", app, err)
 		}
 	}

@@ -1,11 +1,13 @@
 # DirLink
-**Requirements:** R3453, R3454, R3455
+**Requirements:** R3453, R3454, R3455, R4002
 
 Portable directory-link primitive. Makes one directory link per call — a
-symbolic link on Unix, a directory junction on Windows — so skills, agents,
-and Frictionless apps wire into the places the runtime and Claude Code look
-without copying and without privilege. Shared by setup, `--local`, and the
-updater (and by app-activation, out of this slice).
+symbolic link on Unix, a directory junction on Windows — so ark's skills and
+agents wire into `~/.claude` (setup, `--local`) without copying and without
+privilege, and uninstall removes them. App activation is not this card's: it
+is Frictionless's `applink` (crc-AppActivation.md). Uninstall still uses
+IsOurLink and RemoveDirLink on activation links, so the ownership test must
+read applink's relative Unix targets (R4002).
 
 ## Knows
 - platform: build-tag-selected implementation (Unix symlink vs. Windows junction)
@@ -25,7 +27,9 @@ updater (and by app-activation, out of this slice).
   link-vs-directory test cannot rely on `ModeSymlink` alone.
 - IsOurLink(linkPath, targetDir) bool: `os.Readlink` returns a junction's
   absolute target on Windows, so the helper can distinguish "already our
-  link" from someone else's link or a real directory (R3455).
+  link" from someone else's link or a real directory (R3455). A relative
+  target is joined to the link's own directory before comparing, so an
+  applink activation link (`../apps/<app>` on Unix) is recognized (R4002).
 
 ## Collaborators
 - (none — leaf primitive over the OS)

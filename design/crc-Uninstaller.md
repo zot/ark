@@ -1,5 +1,5 @@
 # Uninstaller
-**Requirements:** R3690-3697, R3699
+**Requirements:** R3690-3697, R3699, R4002
 
 `ark uninstall`: remove the program, keep the data. Builds a plan first, so
 what it prints and asks about is exactly what it then does, and so the plan is
@@ -18,7 +18,8 @@ tested without deleting anything.
     (R3692).
   - Links: each `installLinkSet` link under claudeDir and each
     `~/.ark/lua/<app>` for a bundled app, only when IsOurLink says it points at
-    its `~/.ark` target (R3693).
+    its `~/.ark` target (R3693); IsOurLink reads applink's relative Unix
+    target against `lua/`, so an activation link is recognized (R4002).
   - Lib dir when it lies inside arkDir; the model when Lstat shows a regular
     file inside arkDir (R3694).
   - Bookkeeping: the manifest, `ark.new`, `ark.old` and their `.exe` forms,

@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/zot/ark"
+	"github.com/zot/frictionless/applink"
 	cli "github.com/zot/ui-engine/cli"
 )
 
@@ -274,7 +275,7 @@ func (u *Updater) RefreshAssets(src AssetSource) error {
 	// R3517: activate apps this refresh extracted for the first time; apps
 	// that already existed keep the activation the user left them with.
 	for _, app := range newApps {
-		if err := ark.ActivateApp(u.ArkDir, app); err != nil {
+		if err := applink.Activate(u.ArkDir, app); err != nil { // R3999
 			return fmt.Errorf("activate app %s: %w", app, err)
 		}
 		fmt.Fprintf(u.out(), "activated new app %s\n", app)

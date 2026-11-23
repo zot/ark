@@ -120,7 +120,7 @@ downgrading an install.
 
 ## Test: the uninstall plan keeps what the user made
 **Purpose:** Plan removes unchanged manifest files and our links; keeps edited files, the database, ark.toml, storage, a linked model, someone else's link, a real directory at a link path, and a lib dir outside ~/.ark (R3692–R3694, R3697)
-**Input:** a seeded install with each of those
+**Input:** a seeded install with each of those, its app activated through applink as setup does (a relative link on Unix, R4002)
 **Expected:** each in Remove or Kept as stated
 **Refs:** crc-Uninstaller.md, seq-install.md#8.2
 **Code:** cmd/ark/install_lifecycle_test.go

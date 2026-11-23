@@ -67,7 +67,7 @@ install manifest and the model provisioner, both reused by setup.
   through it, so the theme block the server injects at each start is not a
   user edit, and a shipped file is its own canonical form, so hashes recorded
   earlier still match (R3669).
-- RefreshAssets also activates every bundled app whose `~/.ark/apps/<app>` did not exist before the refresh (AppActivation.ActivateApp); an app that existed keeps the user's activation (R3517)
+- RefreshAssets also activates every bundled app whose `~/.ark/apps/<app>` did not exist before the refresh (`applink.Activate`, R3999); an app that existed keeps the user's activation (R3517)
 - SeedManifest(arkDir, bundle): setup's manifest step. Records the hash of
   every refreshable bundled asset into `~/.ark/install-manifest.json` (same
   Record/Save path and defaults RefreshAssets uses), so the first `ark update`

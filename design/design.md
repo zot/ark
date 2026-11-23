@@ -443,7 +443,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] test-TranscriptReader.md → `transcript_test.go`, `chat_chunker_test.go`, `role_test.go`
 - [x] test-FileScanActor.md → `filescan_test.go`
 - [x] test-BuiltinApps.md → `builtinapps_test.go`
-- [x] test-AppActivation.md → `appactivation_test.go`, `cmd/ark/bundlecheck_test.go`, `cmd/ark/conflicts_test.go`, `cmd/ark/update_test.go`
+- [x] test-AppActivation.md → `appactivation_test.go`, `cmd/ark/bundlecheck_test.go`, `cmd/ark/conflicts_test.go`, `cmd/ark/update_test.go`, `cmd/ark/linkapp_test.go`
 - [x] test-EmbedOffSlot.md → `embed_offslot_test.go`
 - [x] test-Patterns.md → `patterns_test.go`, `cmd/ark/patterns_cli_test.go`
 - [x] test-checkpoint.md → `cmd/ark/checkpoint_test.go`
@@ -1504,3 +1504,8 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - T392: R3239 retired by R3997 (2026-11-23 #265: checkpoint machinery moved to frictionless/checkpoint, whose specs/checkpoint.md owns it)
 - T393: R3240 retired by R3997 (2026-11-23 #265: checkpoint machinery moved to frictionless/checkpoint, whose specs/checkpoint.md owns it)
 - T394: R3241 retired by R3997 (2026-11-23 #265: checkpoint machinery moved to frictionless/checkpoint, whose specs/checkpoint.md owns it)
+- T395: R3516 retired by R4003 (2026-11-23 #266 applink: bundled apps are activated through Frictionless applink, not ark's directory-link helper)
+- T396: R3521 retired by R4000 (2026-11-23 #266 applink: ark ui linkapp is applink.Command against ~/.ark (adds list))
+- T397: R3522 retired by R4001 (2026-11-23 #266 applink: serve-start repair is applink.Repair)
+- [ ] O284: R4001: no ark test notices the serve-start applink.Repair call going missing (no test runs startUIEngine; Repair itself is tested in Frictionless). The old ark RepairActivationLinks test covered the function, never the call site, so this is not a coverage loss from #266; a test would need startUIEngine split or a hook, disproportionate for a one-line call
+- [ ] O285: `ark message check` reads fenced code as message text: `tagblock.go` (body scan near line 252) applies `strayTagRegex` and `strayHeadingTagRegex` to every body line, inside fences too. Measured 2026-11-23 on `requests/fossil-hint-os.md`, whose body quotes Frictionless's fossil install hint in a ``` block: the quoted line `# Windows: download fossil.exe ...` was reported as "a markdown heading, not a tag" and the check exited 1, while `# macOS ARM:` and `# Linux x86_64:` passed (the heading regex wants one word before the colon). A quoted `@word:` line in a fence would trip the stray-tag check the same way. Repair: skip fenced code blocks (``` and ~~~) when scanning the body.
