@@ -20,7 +20,7 @@ import (
 )
 
 // WSL bridge names and limits.
-// CRC: crc-WSLBridge.md | R3496, R3498, R3504, R3509, R3510
+// CRC: crc-WSLBridge.md | R3496, R3498, R3500, R3504, R3509, R3510, R4004
 const (
 	envWSL       = "ARK_WSL"        // "1" forces WSL mode on, "0" off
 	envWSLMounts = "ARK_WSL_MOUNTS" // drive-to-mount map, written by the shim
@@ -34,8 +34,12 @@ const (
 	wslWinExeName = "ark.exe" // the Windows binary, never linked into ~/.ark
 	wslShimName   = "ark"     // the shim's name in the Linux ~/.ark
 	wslMountRoot  = "/mnt"    // WSL's default automount root
-	wslEnvFlagU   = "/u"      // WSLENV flag: pass only from WSL to Windows
+	// wslEnvFlagW is the WSLENV flag that passes a variable when WSL starts a
+	// Windows program. "/u" is the opposite direction (Windows into WSL) and
+	// never reaches ark.exe: measured 2026-11-23 on WSL 3.0.1 (R3510).
+	wslEnvFlagW   = "/w"
 	wslShimMarker = "# ark-wsl-shim"
+	wslInitCmd    = "wsl-init" // the setup command: exempt from the filter and the cwd refusal
 
 	wslMountSep    = ";"
 	wslMountAssign = ":="
@@ -48,7 +52,10 @@ const (
 	pathTermChars = "\"'`<>|*?"
 
 	errWSLNativeFmt = "%s is a WSL-native path, which the Windows ark cannot see; " +
-		"keep projects on a Windows drive (under /mnt/c) and use that path"
+		"keep projects on a Windows drive (under %s) and use that path"
+	errWSLCwdFmt = "the working directory %s is on the WSL Linux filesystem, which the " +
+		"Windows ark sees only as a network path; run ark from a Windows drive (under %s)"
+	wslDefaultHint       = wslMountRoot + "/c" // the hint when no map was given
 	errWSLInitNotWindows = "wsl-init is for the Windows ark.exe, run from inside WSL: " +
 		`eval "$(/mnt/c/Users/<you>/.ark/ark.exe wsl-init)"`
 )
@@ -64,7 +71,7 @@ var linuxTopDirs = map[string]bool{
 
 // wslExemptPaths are the command paths that need the real console or are not a
 // client's output; they run in-process, unfiltered (R3506).
-var wslExemptPaths = [][]string{{"luhmann", "attach"}, {"nano"}, {"serve"}, {"wsl-init"}}
+var wslExemptPaths = [][]string{{"luhmann", "attach"}, {"nano"}, {"serve"}, {wslInitCmd}}
 
 // globalValueFlags are the root flags that take a separate value, so the
 // command-path scan can step over it.
@@ -235,9 +242,46 @@ func translateWSLArg(a string, m wslMounts) (string, error) {
 		return w, nil
 	}
 	if isWSLNativePath(a) {
-		return "", fmt.Errorf(errWSLNativeFmt, a)
+		return "", fmt.Errorf(errWSLNativeFmt, a, wslMountHint(m))
 	}
 	return a, nil
+}
+
+// wslMountHint names where projects belong: the map's mount points, or the
+// default /mnt/c when no map was given.
+// CRC: crc-WSLBridge.md | R3500, R4004
+func wslMountHint(m wslMounts) string {
+	if m == nil {
+		return wslDefaultHint
+	}
+	var points []string
+	for _, e := range m {
+		if !slices.Contains(points, e.point) {
+			points = append(points, e.point)
+		}
+	}
+	return strings.Join(points, " or ")
+}
+
+// wslUNCPrefixes are the network-path forms WSL gives a Windows program whose
+// working directory is on the Linux filesystem.
+var wslUNCPrefixes = []string{`\\wsl.localhost\`, `\\wsl$\`}
+
+// wslCwdError refuses a working directory on the WSL Linux filesystem, which
+// would make relative paths name WSL-native files under a network path.
+// wsl-init never reads the cwd and is usually run from the Linux home.
+// CRC: crc-WSLBridge.md | Seq: seq-wsl.md#1.11 | R4004
+func wslCwdError(cwd string, args []string, m wslMounts) error {
+	p := wslCommandPath(args)
+	if len(p) > 0 && p[0] == wslInitCmd {
+		return nil
+	}
+	for _, pre := range wslUNCPrefixes {
+		if len(cwd) >= len(pre) && strings.EqualFold(cwd[:len(pre)], pre) {
+			return fmt.Errorf(errWSLCwdFmt, cwd, wslMountHint(m))
+		}
+	}
+	return nil
 }
 
 // isWSLNativePath is the conservative "unambiguously a Linux path" test:
@@ -510,7 +554,7 @@ func wslExempt(args []string) bool {
 // are. In WSL mode it scrubs the environment, translates the arguments, and
 // either returns them (exempt commands, run in-process) or re-executes this
 // binary through the output filter and exits with the child's code.
-// CRC: crc-WSLBridge.md | Seq: seq-wsl.md | R3497, R3505, R3506
+// CRC: crc-WSLBridge.md | Seq: seq-wsl.md | R3497, R3505, R3506, R4004
 func wslPrepare(args []string) []string {
 	if !wslModeOn(runtime.GOOS, os.Getenv, parentExeName) {
 		return args
@@ -518,6 +562,11 @@ func wslPrepare(args []string) []string {
 	mounts, err := parseWSLMounts(os.Getenv(envWSLMounts))
 	if err != nil {
 		fatal(err)
+	}
+	if cwd, err := os.Getwd(); err == nil {
+		if err := wslCwdError(cwd, args, mounts); err != nil {
+			fatal(err)
+		}
 	}
 	wslActive, wslActiveMounts = true, mounts
 	// R3497: descendants are ordinary Windows processes.
@@ -616,7 +665,7 @@ func wslShimText(exeLinux string) string {
 		wslMountsShFunc +
 		envWSL + "=" + wslForceOn + "\n" +
 		envWSLMounts + "=$(ark_mounts /proc/mounts)\n" +
-		"WSLENV=\"" + envWSL + wslEnvFlagU + ":" + envWSLMounts + wslEnvFlagU + "${WSLENV:+:$WSLENV}\"\n" +
+		"WSLENV=\"" + envWSL + wslEnvFlagW + ":" + envWSLMounts + wslEnvFlagW + "${WSLENV:+:$WSLENV}\"\n" +
 		"export " + envWSL + " " + envWSLMounts + " WSLENV\n" +
 		"exec " + shQuote(exeLinux) + " \"$@\"\n"
 }

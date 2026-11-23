@@ -61,8 +61,19 @@ exercise:
 - **A working directory on the Linux filesystem** (O222). WSL hands `ark.exe` a
   `\\wsl.localhost\<distro>\…` cwd, and relative path arguments then name files
   under that UNC path. Refuse or warn; the cwd's shape needs confirming on the VM
-  first.
+  first. **Landed 2026-11-23** (in the #269 pass): the shape was measured
+  (`/tmp` arrives as `\\wsl.localhost\Ubuntu\tmp`), and **DECIDED (Bill,
+  2026-11-23): refuse.** In WSL mode `ark.exe` exits 1 from such a cwd,
+  `wsl-init` excepted (R4004, `specs/wsl.md` "Working directory", which also
+  records the interop launch failing outright from a cwd the default WSL user
+  cannot read).
 - **A non-default automount root** (O246). Designed and unit-tested: the shim
   reads `/proc/mounts` and hands `ark.exe` the drive map (R3498), and
   `specs/wsl.md` gives the map by hand for the first `wsl-init`. Never run live;
   the one live run used the `/mnt/<letter>` default.
+  The 2026-11-23 assessment found why it could not have worked: the shim passed
+  its variables with the `WSLENV` `/u` flag, which carries them the wrong way,
+  so no map ever reached `ark.exe`. Fixed by #269 (`/w`), then simulated live
+  without touching wsl.conf (`/mnt/c` bind-mounted at `/c` and unmounted): the
+  shim's map, the hand-map `wsl-init` and `add`/`files`/`fetch` all worked. What
+  is left is the real `/etc/wsl.conf` restart.

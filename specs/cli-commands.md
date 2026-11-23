@@ -1558,7 +1558,8 @@ fails. Canonical: [wsl.md](wsl.md).
 **Every command, from WSL.** When the Windows `ark.exe` is launched from WSL
 (its parent is `wsl.exe`, or `ARK_WSL=1`), it translates `/mnt/c/...`
 arguments (and `--flag=/mnt/c/...` values) to `C:\...`, refuses a
-WSL-native path such as `/home/you/proj`, and rewrites `C:\...` paths in its
+WSL-native path such as `/home/you/proj`, refuses to run from a working
+directory on the Linux filesystem (`wsl-init` excepted), and rewrites `C:\...` paths in its
 stdout and stderr, JSON-escaped ones included, to their `/mnt/c/...` form.
 `luhmann attach`, `nano`, `serve` and `wsl-init` run with translated
 arguments but unfiltered output. `ARK_WSL=0` turns all of this off. Details

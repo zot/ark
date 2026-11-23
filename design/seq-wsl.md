@@ -1,15 +1,16 @@
 # Sequence: ark.exe called from WSL2
-**Requirements:** R3494, R3495, R3496, R3497, R3499, R3500, R3505, R3506, R3507, R3512, R3514
+**Requirements:** R3494-3497, R3499, R3500, R3505-3507, R3510, R3512, R3514, R4004
 
 ## 1. A CLI call from a WSL shell
 
 ```
 WSL shell        ark.exe (parent)                           ark.exe (child)        server
    |                  |                                          |                    |
-1.1 ~/.ark/ark ARGS: shim reads /proc/mounts, sets ARK_WSL=1 + ARK_WSL_MOUNTS via WSLENV/u, execs ark.exe
+1.1 ~/.ark/ark ARGS: shim reads /proc/mounts, sets ARK_WSL=1 + ARK_WSL_MOUNTS via WSLENV/w, execs ark.exe
    |----------------->|                                          |                    |
 1.2                   wslModeOn: windows, no ARK_WSL_CHILD, ARK_WSL=1 or parent == wsl.exe
 1.3                   parseWSLMounts(ARK_WSL_MOUNTS) (nil → /mnt/<letter> default)
+1.11                  wslCwdError: cwd \\wsl.localhost\ or \\wsl$\ and not wsl-init → error, exit 1
 1.4                   scrub env: unset ARK_WSL, ARK_WSL_MOUNTS; set ARK_WSL_CHILD=1
 1.5                   translateWSLArgs: /mnt/c/x → C:\x; /home/... → error, exit 1
 1.6                   exempt (luhmann attach, nano, serve, wsl-init)? → run in-process, unfiltered

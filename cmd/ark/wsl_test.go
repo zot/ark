@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// CRC: crc-WSLBridge.md | Test: test-WSLBridge.md | R3494-R3514
+// CRC: crc-WSLBridge.md | Test: test-WSLBridge.md | R3494-R3514, R4004
 
 func envFrom(kv map[string]string) func(string) string {
 	return func(k string) string { return kv[k] }
@@ -334,9 +334,6 @@ func TestWSLInitScriptLinkSet(t *testing.T) {
 	if !strings.Contains(s, wslShimMarker+"\n") {
 		t.Error("shim lacks its marker line")
 	}
-	if !strings.Contains(s, "WSLENV=\"ARK_WSL/u:ARK_WSL_MOUNTS/u${WSLENV:+:$WSLENV}\"") {
-		t.Error("shim does not list ARK_WSL and ARK_WSL_MOUNTS in WSLENV with /u")
-	}
 	for _, skipped := range []string{"ark.exe", "ARK"} {
 		if strings.Contains(s, "'.ark/"+skipped+"'") {
 			t.Errorf("script links %s into ~/.ark", skipped)
@@ -462,5 +459,85 @@ func TestShimMountParser(t *testing.T) {
 	}
 	if w, ok := m.toWindows("/mnt/d/p"); !ok || w != `D:\p` {
 		t.Errorf("round trip: %q, %v", w, ok)
+	}
+}
+
+// Test: test-WSLBridge.md | R3510 -- shim passes its variables into ark.exe
+// The flag is written out literally rather than read from wslEnvFlagW: the
+// direction is a measured WSL fact, and the test must not follow the constant
+// back to "/u" (Windows into WSL), which delivered neither variable.
+func TestShimWSLENVDirection(t *testing.T) {
+	s := wslShimText("/mnt/c/Users/zot/.ark/ark.exe")
+	if !strings.Contains(s, "WSLENV=\"ARK_WSL/w:ARK_WSL_MOUNTS/w${WSLENV:+:$WSLENV}\"") {
+		t.Errorf("shim does not list ARK_WSL and ARK_WSL_MOUNTS in WSLENV with /w:\n%s", s)
+	}
+	if strings.Contains(s, "/u") {
+		t.Error("shim uses the /u WSLENV flag, which never reaches ark.exe")
+	}
+}
+
+// Test: test-WSLBridge.md | R3500, R4004 -- refusals name the map's mount points
+func TestWSLMountHint(t *testing.T) {
+	cases := []struct {
+		m    wslMounts
+		want string
+	}{
+		{nil, "/mnt/c"},
+		{wslMounts{{'C', "/c"}}, "/c"},
+		{wslMounts{{'C', "/mnt/c"}, {'D', "/mnt/d"}}, "/mnt/c or /mnt/d"},
+		{wslMounts{{'C', "/mnt/c"}, {'C', "/c"}, {'C', "/mnt/c"}}, "/mnt/c or /c"},
+	}
+	for _, c := range cases {
+		if got := wslMountHint(c.m); got != c.want {
+			t.Errorf("wslMountHint(%v) = %q, want %q", c.m, got, c.want)
+		}
+	}
+	_, err := translateWSLArgs([]string{"/home/zot/p"}, wslMounts{{'C', "/c"}})
+	if err == nil || !strings.Contains(err.Error(), "(under /c)") {
+		t.Errorf("native-path refusal under map C:=/c: want it to name /c, got %v", err)
+	}
+	_, err = translateWSLArgs([]string{"/home/zot/p"}, nil)
+	if err == nil || !strings.Contains(err.Error(), "(under /mnt/c)") {
+		t.Errorf("native-path refusal with no map: want it to name /mnt/c, got %v", err)
+	}
+}
+
+// Test: test-WSLBridge.md | R4004 -- working-directory refusal
+func TestWSLCwdError(t *testing.T) {
+	refused := []string{
+		`\\wsl.localhost\Ubuntu\tmp`,
+		`\\wsl.localhost\Ubuntu\home\zot\proj`,
+		`\\WSL.LOCALHOST\Ubuntu\tmp`,
+		`\\wsl$\Ubuntu\root`,
+		`\\WSL$\Ubuntu\root`,
+	}
+	for _, cwd := range refused {
+		err := wslCwdError(cwd, []string{"files", "rel.md"}, wslMounts{{'C', "/c"}})
+		if err == nil {
+			t.Errorf("%s: no error", cwd)
+			continue
+		}
+		if !strings.Contains(err.Error(), cwd) || !strings.Contains(err.Error(), "(under /c)") {
+			t.Errorf("%s: error should name the directory and /c: %v", cwd, err)
+		}
+	}
+	allowed := []string{`C:\arkruns\t268`, `C:\`, `\\server\share\x`, `\\wsl.localhostx\a`, `\\wsl`, ""}
+	for _, cwd := range allowed {
+		if err := wslCwdError(cwd, []string{"files"}, nil); err != nil {
+			t.Errorf("%q: unexpected error %v", cwd, err)
+		}
+	}
+}
+
+// Test: test-WSLBridge.md | R4004 -- wsl-init runs from a Linux-filesystem cwd
+func TestWSLCwdErrorWSLInitExempt(t *testing.T) {
+	cwd := `\\wsl.localhost\Ubuntu\home\zot`
+	for _, args := range [][]string{{"wsl-init"}, {"--dir", `C:\x`, "wsl-init"}, {"-v", "wsl-init"}} {
+		if err := wslCwdError(cwd, args, nil); err != nil {
+			t.Errorf("%v from %s: want no error, got %v", args, cwd, err)
+		}
+	}
+	if err := wslCwdError(cwd, []string{"luhmann", "attach"}, nil); err == nil {
+		t.Error("luhmann attach from a Linux cwd: want the refusal")
 	}
 }
