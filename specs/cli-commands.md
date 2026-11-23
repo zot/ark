@@ -1809,21 +1809,22 @@ up and otherwise computes from disk.
 | `update [-t]` | `POST /api/ui_update`; `-t` switches to a version-check (`GET /api/ui_status`) |
 | `variables` | `GET /variables` |
 
-`ui checkpoint` subcommands (Fossil-backed; require `~/.claude/bin/fossil`,
-which the command will print download instructions for if missing).
-Safety contract in [ui-checkpoints.md](ui-checkpoints.md): the app
-directory's checkout binding is verified before every fossil step (abort
-loudly on mismatch), opens are `--nested`/`--keep`, branch saves never
-modify the working tree, and every fossil failure surfaces on stderr with
-a nonzero exit — no unconditional success messages:
+`ui checkpoint` subcommands (Fossil-backed). ark delegates every verb to
+Frictionless's `checkpoint` package (`checkpoint.Command`), which owns the
+verbs' behavior, their output, and the safety contract; ark supplies
+`<ark home>/apps` as the apps directory and an app-console refresh after any
+verb that changes checkpoints. See [ui-checkpoints.md](ui-checkpoints.md).
+Fossil is found in `~/.claude/bin` first, then on `PATH` (`fossil.exe` on
+Windows); when there is none the error says how to install it. A failure
+prints on stderr and exits 1:
 
 | Sub-subcommand               | Behavior                                                                             |
 |------------------------------|--------------------------------------------------------------------------------------|
-| `save APP [MSG]`             | Save a checkpoint (initializes Fossil repo on first call)                            |
-| `list APP`                   | Timeline of checkpoints (Fossil footer trimmed)                                      |
-| `rollback APP [N]`           | Without N: `fossil undo`. With N: checkout the Nth most recent commit                |
-| `diff APP [N]`               | Diff against the Nth checkpoint (default 1)                                          |
-| `clear APP` / `baseline APP` | Reset to baseline; preserves `updates` and `local` branches via bundle export/import |
+| `save APP [MSG]`             | Save a checkpoint (initializes the Fossil repo on first call; no-op if unchanged)    |
+| `list APP`                   | Every check-in, newest first, including the baseline                                 |
+| `rollback APP [N]`           | Without N: undo the last checkpoint. With N: restore the Nth most recent checkpoint  |
+| `diff APP [N]`               | Diff from the Nth checkpoint (default 1) to the current files                        |
+| `clear APP` / `baseline APP` | Reset to baseline; preserves the `updates` and `local` branches, and on any failure leaves the old repository as it was |
 | `count APP`                  | Print number of trunk checkpoints (excluding baseline)                               |
 | `update APP [MSG]`           | Save to `updates` branch (refuses if uncommitted trunk checkpoints exist)            |
 | `local APP [MSG]`            | Save to `local` branch                                                               |

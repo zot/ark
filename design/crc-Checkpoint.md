@@ -1,49 +1,29 @@
 # Checkpoint
-**Requirements:** R287, R3234, R3235, R3236, R3237, R3238, R3239, R3240, R3241
+**Requirements:** R287, R3997, R3998
 
-Fossil-backed app checkpoint machinery behind `ark ui checkpoint`
-(save/list/rollback/diff/clear/baseline/count/update/local). Runs the
-fossil binary against the per-app repository
-`<app-dir>/checkpoint.fossil`, enforcing the checkout-binding
-invariant at every step and surfacing every fossil failure.
+`ark ui checkpoint` (save/list/rollback/diff/clear/baseline/count/update/local)
+as a thin delegation to Frictionless's `github.com/zot/frictionless/checkpoint`
+package. ark holds no fossil machinery: verb semantics, output, the fossil
+lookup and the safety contract are the package's, specified by Frictionless's
+`specs/checkpoint.md`. ark supplies the apps directory, the output stream, and
+the app-console refresh hook.
 
 ## Knows
-- fossil: string — path to the fossil binary (`~/.claude/bin/fossil`)
-- appDir: string — the app directory (may be reached via symlink)
-- repo: string — expected repository path, `<appDir>/checkpoint.fossil`
+- apps directory: `<arkDir>/apps` (`appSourceDir`)
 
 ## Does
-- verifyCheckout(fossil, appDir, repo) error: run `fossil info` in
-  appDir, parse `repository:` and `local-root:`, compare both to the
-  expected repo and appDir with symlinks resolved on both sides;
-  error carries both paths on mismatch or when no checkout is open
-  (R3234)
-- fossilRun(fossil, dir, args...): execute one fossil command,
-  return combined output + error (unchanged primitive)
-- fossilStep(fossil, dir, args...): fossilRun + error wrapping that
-  names the failing fossil command and includes fossil's output —
-  the checked step every verb builds from (R3239)
-- fossilInit: init + open `--nested --keep` + ignore-glob + add,
-  every step checked, verify after open (R3236, R3235)
-- checkpointSave: first call initializes the repo; later calls
-  verify binding, addremove, commit to trunk (R3239)
-- checkpointLocal / checkpointUpdate: branch save via
-  `checkout <branch> --keep` → commit → `checkout trunk --keep`;
-  never touches the working tree; missing branch → commit
-  `--branch`; closed leaf → `tag cancel --raw closed <branch>` +
-  one retry (R3237, R3238)
-- checkpointBaseline: per-branch bundle export (one file per
-  branch), close, delete repo, re-init, re-verify binding, commit
-  disk as baseline, import bundles; verify before every destructive
-  step (R3240, R3235)
-- checkpointList / checkpointDiff / checkpointCount /
-  checkpointRollback: read/restore verbs; verify binding at entry;
-  errors surface (R3239)
+- cmdUICheckpoint(args): run uiCheckpoint with stdout; a returned error
+  goes to stderr and the process exits 1 (R287, R3997)
+- uiCheckpoint(args, out) error: `checkpoint.Command(args, <arkDir>/apps,
+  out, notifyCheckpointChange)`, the one call that wires ark to the
+  package (R3997, R3998)
+- notifyCheckpointChange(): best-effort `POST /api/ui_run` on the server
+  socket running `if appConsole then appConsole._checkpointsTime = 0 end`;
+  no server, no request, no error (R3998)
 
 ## Collaborators
-- CLI: cmdUICheckpoint dispatches verbs, prints errors to stderr,
-  exits nonzero (crc-CLI.md, R287)
-- fossil binary: all repository operations
-
-## Sequences
-- seq-checkpoint.md
+- CLI: the `ui checkpoint` command-tree node dispatches each verb to
+  cmdUICheckpoint (crc-CLI.md, R287)
+- frictionless/checkpoint: `Command` runs the verb and calls the hook
+  after a verb that changed checkpoints
+- ark server: `/api/ui_run` executes the refresh Lua in the UI session

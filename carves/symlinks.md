@@ -100,6 +100,9 @@ Facts, measured 2026-08-01, as distinct from the proposals below.
   never generalized: `cmd/ark/checkpoint.go:139`, carrying the comment "app
   dirs are routinely reached via symlinks." It includes the dangling-link
   fallback the general version needs.
+  *(2026-11-23, #265: that file no longer holds it. ark's checkpoint code
+  moved to Frictionless's `checkpoint` package, whose unexported `resolvePath`
+  in `checkpoint/fossil.go` is the same resolver.)*
 - `IsGlob` (used at `config.go:940` to skip pattern sources) already
   distinguishes a concrete path from a pattern.
 

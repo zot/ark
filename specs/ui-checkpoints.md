@@ -1,120 +1,54 @@
-# UI App Checkpoints — Fossil Safety
+# UI App Checkpoints
 
-Go. Linux.
+Go. Linux, macOS, Windows.
 
-## Problem
+`ark ui checkpoint CMD APP [ARG]` keeps per-app fossil checkpoints for the
+apps under ark's home, so an agent building an app can save, compare and roll
+back as it works. The verbs are `save`, `list`, `rollback`, `diff`, `clear`,
+`baseline`, `count`, `update` and `local`.
 
-`ark ui checkpoint` manages a per-app Fossil repository
-(`<app-dir>/checkpoint.fossil`) through multi-step command dances:
-initialize-and-open, save-to-side-branch, destroy-and-recreate for
-baseline. Three defects combined into two same-day incidents
-(2026-07-23) that destroyed working-tree state and committed damage
-into an unrelated enclosing repository:
+## ark delegates; Frictionless owns the machinery
 
-- **Walk-up.** `fossil open` without `--nested` fails inside an
-  enclosing checkout (app directories can sit inside a project's own
-  fossil checkout). The failure was ignored, and every subsequent
-  fossil verb resolved to the *enclosing* checkout — closing it,
-  committing snapshots to its trunk, grafting branches into it.
-- **Tree clobber.** Branch saves (`local`, `update`) committed the
-  branch snapshot and then ran `fossil update trunk`, which *extracts
-  trunk content over the working tree* — silently reverting the app
-  to the stale baseline. `baseline` then honestly committed the
-  clobbered disk as the new baseline.
-- **Swallowed errors.** No fossil command's result was checked. Verbs
-  printed success unconditionally, so a refused commit (`cannot
-  commit against a closed leaf`) masqueraded as a saved checkpoint —
-  and the masking hid the tree clobber, because a *failed* branch
-  commit left uncommitted changes that `update trunk` merged forward
-  instead of reverting.
+ark has no checkpoint machinery of its own. `ark ui checkpoint` runs
+`checkpoint.Command` from the `github.com/zot/frictionless/checkpoint` package,
+the same code the frictionless binary runs (DECIDED, Bill, 2026-11-20). The
+package's spec, Frictionless's `specs/checkpoint.md`, owns everything about what
+a verb does:
 
-## The invariant
+- each verb's behavior, arguments and output;
+- finding fossil: `~/.claude/bin` first, then `PATH`, as `fossil.exe` on
+  Windows. Keeping `~/.claude/bin` first is deliberate: it lets us control which
+  fossil Claude uses;
+- the safety contract: the checkout bound to the app's own repository and
+  verified before acting, opens that never extract over the working tree,
+  branch switches that never touch it, every fossil step checked, commits that
+  hash content, and a baseline that replaces the old repository only after
+  every preserved branch has been restored into the new one.
 
-Before the checkpoint machinery runs any fossil verb for an app, the
-app directory must have **its own checkout bound to that app's
-`checkpoint.fossil`** — verified against fossil's own report, never
-assumed. The invariant holds **at every step** of a multi-step dance,
-not just at entry: the baseline dance deletes and recreates the
-checkout mid-sequence, and each destructive step must re-establish
-that it is still operating on the app's repository.
+That spec wins on any question about checkpoint behavior. This one says only
+what ark supplies.
 
-## Behavior
+## What ark supplies
 
-### Binding verification
+- **The apps directory**: `<ark home>/apps`, so `APP` names a directory there.
+- **Output**: what the command prints goes to stdout. An error the package
+  returns is printed on stderr, and the command exits 1.
+- **The UI refresh**: after a command that changed checkpoints, ark tells
+  app-console to refresh its checkpoint display, by running
+  `if appConsole then appConsole._checkpointsTime = 0 end` in the UI session
+  through the server's `/api/ui_run`. This is best effort: with no server
+  running it does nothing, and it never changes the exit status. Which commands
+  count as changing checkpoints is the package's call.
 
-Verification asks fossil (`fossil info` in the app directory) which
-repository and checkout root it would act on, and compares both to
-the expected `checkpoint.fossil` path and app directory. Paths are
-compared symlink-resolved — app directories are routinely reached
-through symlinks, and fossil reports resolved paths. On mismatch (or
-no open checkout where one is required) the verb aborts loudly with
-both paths in the message; it never falls through to fossil verbs
-that would resolve to an enclosing checkout.
+## History
 
-Verification runs: at entry to every verb that operates on an
-existing repository, after every `fossil open`, and immediately
-before every destructive step (`close`, repository deletion, forced
-checkout, and the baseline re-init's first commit).
-
-### Opens are nested and never extract
-
-Every `fossil open` passes `--nested`, so opening inside an enclosing
-checkout succeeds and binds to the app repository instead of failing
-into the walk-up. Opening an **existing** repository additionally
-passes `--keep`: the working tree is the source of truth, and an open
-must never extract repository content over it. (A freshly-initialized
-repository has only the empty check-in, but `--keep` is passed there
-too — uniformity costs nothing.)
-
-### Branch saves never touch the working tree
-
-Saving to a side branch (`local`, `updates`) switches the checkout
-with `fossil checkout <branch> --keep`, commits the disk state, and
-returns with `fossil checkout trunk --keep`. `--keep` retargets the
-checkout without modifying files, so the working tree is preserved —
-the committed snapshot is exactly the disk state, and returning to
-trunk does not revert the tree. The `fossil update`-based dance is
-retired: `update` merges/extracts file content and is exactly the
-clobber. No checkpoint verb modifies the working tree except
-`rollback` and `clear`, whose purpose is to restore it.
-
-Branch edge cases: if the branch does not exist yet, the save commits
-with `--branch <name>`. If the branch leaf is **closed** (the
-refused-commit incident), the save reopens it with `fossil tag cancel
---raw closed <branch>` and retries once — the raw tag name matters;
-the non-raw form cancels a `sym-closed` tag and leaves the leaf
-closed.
-
-### Change detection never trusts the stat cache
-
-The app checkout runs with fossil's `mtime-changes` setting off, so
-commits hash file content instead of trusting modification times. The
-default stat cache misses a same-size edit made within the same
-mtime second as the last recorded state — exactly the cadence of an
-agent editing a file and checkpointing immediately — and a missed
-change makes the commit record stale content and fail fossil's own
-consistency check. The setting (with the ignore-glob) is applied
-after every open, not only at repository creation, so repositories
-created before this contract get it on their next use.
-
-### Errors surface
-
-Every fossil invocation's result is checked. When one fails, the verb
-reports the failing fossil command and fossil's own output on stderr
-and exits nonzero, having stopped **before** the next destructive
-step. Success messages are printed only when the operations they
-describe actually succeeded. There are no best-effort fossil calls in
-the checkpoint machinery.
-
-### Baseline snapshots the disk
-
-`baseline` (and `clear`) rebuilds the repository so trunk holds a
-single baseline commit of the **current disk state**, preserving the
-`updates` and `local` branches: each existing side branch is exported
-to its own bundle file (one file per branch — a shared file would let
-the second export overwrite the first), the repository is closed,
-deleted, re-initialized, and re-opened (`--nested`), the binding is
-re-verified, the disk state is committed as the baseline, and the
-bundles are imported. Any step's failure aborts the dance before the
-next destructive step, with the tree untouched beyond what already
-completed.
+Until 2026-11, ark carried its own Go port of the checkpoint machinery. The
+2026-07-23 incidents (fossil walking up into an enclosing checkout, branch
+saves extracting trunk over the working tree, fossil failures swallowed) were
+fixed there first, and Frictionless's package adopted those fixes. Adopting the
+package in turn fixed four defects ark's port still had: a baseline that deleted
+the old repository before restoring the preserved branches, so a failed restore
+lost them (gap O225); preserved branches matched by substring, so
+`local-experiment` read as `local`; fossil looked for only in `~/.claude/bin`
+(gap O283); and an ignore-glob that let `original.fossil` into the first save
+after an install.

@@ -15,9 +15,9 @@ Opened by Bill, 2026-11-19.
 
 ## Status
 
-- [ ] **Item 1 — take the released Frictionless and ui-engine.** **OPEN (not queued.)**
+- [x] ~~**Item 1 — take the released Frictionless and ui-engine.**~~ **DISCHARGED (7905fa4, 2026-11-20.)** frictionless v0.33.0, ui-engine v0.24.0 and microfts2 v0.8.0 in go.mod; `GOWORK=off` builds.
       Waits on their releases. Gates ark's own release, not the work below. See Item 1.
-- [ ] **Item 2 — use the shared checkpoint package and delete ark's copy.** **OPEN (not queued.)**
+- [x] ~~**Item 2 — use the shared checkpoint package and delete ark's copy.**~~ **LANDED (2026-11-23 — `#265`.)**
       `/mini-spec`. Buildable now through `go.work`; releasable after Item 1. See Item 2.
 - [x] ~~**Item 3 — decide how the `arkCmd` sites leave `ui.exec`.**~~ **DECIDED (Bill, 2026-11-20.)**
       `ui.execAsync` now, host ops later. See Item 3's decisions.
