@@ -5,7 +5,7 @@ Language: Go. Environment: built-in subsystem of `ark serve` —
 `ark connections recall` CLI in `cmd/ark/main.go`. Configured via `[recall]`
 in `ark.toml` (no new keys).
 
-The settled design lives in [`.scratch/STUBBORN.md`](../../.scratch/STUBBORN.md);
+The settled design lives in `.scratch/STUBBORN.md`;
 this spec carves the identity changes that let `recall next` ride out an
 `ark serve` restart — and an `ark rebuild` — without the secretary ever seeing
 an error or acting on stale state. It is the **Stubborn Plumbing** pattern

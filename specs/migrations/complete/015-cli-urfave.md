@@ -15,10 +15,10 @@ posture). The import alias `cli` is already taken by
 `github.com/zot/ui-engine/cli` (it provides `ExpandVerbosityFlags`), so
 urfave is imported under a distinct alias.
 
-See also: [cli-commands.md](../cli-commands.md) (the CLI inventory summary
+See also: [cli-commands.md](../../cli-commands.md) (the CLI inventory summary
 spec — the behavioral contract this migration must preserve),
-[main.md](../main.md), and the master plan
-[.scratch/CLI-REVAMP-20260607.md](../../.scratch/CLI-REVAMP-20260607.md)
+[main.md](../../main.md), and the master plan
+`.scratch/CLI-REVAMP-20260607.md`
 (+ spike evidence `.scratch/CLI-HELP-SPIKE-20260607.md`).
 
 ## Problem (state A)

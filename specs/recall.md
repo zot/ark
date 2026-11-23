@@ -4,7 +4,7 @@ This spec covers the **chunk-similarity substrate** that the
 recall feature stands on — what shipped as `ark connections
 recall`. The agent-mediated, tag-shaped, dedup-aware `ark recall`
 feature on top of this substrate is still in design; see
-[.scratch/CONTEXTUAL-RECALL.md](../.scratch/CONTEXTUAL-RECALL.md)
+`.scratch/CONTEXTUAL-RECALL.md`
 for the current picture of that layer and the open questions
 still being settled.
 
@@ -328,7 +328,7 @@ Single JSON object matching `RecallResult` exactly:
 These are intentional non-features of the chunk-similarity
 substrate. They belong to the agent-mediated `ark recall`
 feature above this layer (see
-[.scratch/CONTEXTUAL-RECALL.md](../.scratch/CONTEXTUAL-RECALL.md)),
+`.scratch/CONTEXTUAL-RECALL.md`),
 not here.
 
 - **No agent inside ark.** No Claude call, no sidecar. Cosine +
@@ -404,6 +404,6 @@ agent-mediated recall pipeline. The full pipeline:
 The substrate (step 2) provides absolute-scored EC candidates
 restricted to tag-bearing chunks by default. The agent layer
 (steps 3–5) is still being designed; see
-[.scratch/CONTEXTUAL-RECALL.md](../.scratch/CONTEXTUAL-RECALL.md).
+`.scratch/CONTEXTUAL-RECALL.md`.
 The V4 ambient watcher uses the same pipeline with a JSONL tail
 driving step 1 instead of a user-facing tool call.

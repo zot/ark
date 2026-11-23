@@ -6,7 +6,7 @@ Language: Go. Environment: built-in subsystem of `ark serve`,
 
 This is the **first build seam of the Recall Secretary** (ARK-STATE
 item 1). The settled design lives in
-[`.scratch/SECRETARY-NEW.md`](../../.scratch/SECRETARY-NEW.md); this
+`.scratch/SECRETARY-NEW.md`; this
 spec carves only the foundational data record that "everything else
 sits on top." It is a record-format migration (RJ value v2 → v3)
 plus the bidirectional Store primitive the secretary will consume.

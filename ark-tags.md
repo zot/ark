@@ -86,7 +86,7 @@ is currently being designed. The bare syntax can't tell you
 whether `@todo: rewrite spec` describes the chunk's subject or
 records an action item; **tag axes** put that structure back.
 The working notes live at
-[.scratch/TAG-AXES.md](.scratch/TAG-AXES.md); when the design
+`.scratch/TAG-AXES.md`; when the design
 settles, the canonical material moves into this document.
 
 ---
@@ -659,7 +659,7 @@ mechanism is in service of.
   the *Why Not Vector?* comparison.
 - [VISION-NEW.md](VISION-NEW.md) — the broader project arc,
   the fun commitment, the three surfacing modes in depth.
-- [.scratch/TAG-AXES.md](.scratch/TAG-AXES.md) — in-flight
+- `.scratch/TAG-AXES.md` — in-flight
   design for the tag-axis property (about / connection / idea
   / to-do / …). Working notes; will migrate into this document
   when it settles.

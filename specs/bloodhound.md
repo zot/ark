@@ -9,7 +9,7 @@ The bloodhound is the **pull** counterpart: the assistant *directs* a search
 down a chosen trail and a curated digest comes back. Both ride the **same warm
 secretary and the same tube**; the bloodhound is not a second agent or a second
 subscription. Design rationale, the assistant-side craft, and the search crank
-handle live in [.scratch/SHERLOCK.md](../.scratch/SHERLOCK.md) and the
+handle live in `.scratch/SHERLOCK.md` and the
 `ark-search` skill; this spec owns the recall-service behavior.
 
 The whole delegation interface is **one watermark** the assistant emits in its

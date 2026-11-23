@@ -142,14 +142,14 @@ when Items 1 through 4 and 6 have landed and setup is re-measured as a standard
 user; Item 5 can follow.
 
 **Item 1.** Specified in the sibling repos:
-[ui-engine app-discovery.md](../../../ui-engine/specs/app-discovery.md) (discovery,
+ui-engine's `specs/app-discovery.md` (discovery,
 order, viewdef collisions, hot reload) and
-[Frictionless mcp.md](../../../frictionless/specs/mcp.md) §2.6 and §4.3 (`flib`
+Frictionless's `specs/mcp.md` §2.6 and §4.3 (`flib`
 built-in list, entry files) plus
-[helper-scripts.md](../../../frictionless/specs/helper-scripts.md) (`linkapp`).
-These links assume ark, ui-engine and frictionless are checked out side by
-side, as in the shared Go workspace; outside that layout, the same paths
-resolve from each repo's root.
+Frictionless's `specs/helper-scripts.md` (`linkapp`).
+Each path is relative to its own repository's root; they are named rather
+than linked, since a link out of this repository resolves only in a checkout
+that has the siblings beside it.
 
 ui-engine enumerates `lua/*`, finds an app's entry file at
 `<app>/app.lua` when the app is asked for, registers `<app>/viewdefs/*` under the

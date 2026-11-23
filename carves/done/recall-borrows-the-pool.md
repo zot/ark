@@ -273,7 +273,7 @@ the symptom. The cause is that "the pool" was a bloodhound-class thing in the
 design and in the code while the spec had quietly given it a second customer,
 and no traceability link can go red for that: nothing went unimplemented. R3294
 landed, R3295 landed, both traced, `minispec validate` green. See
-[.scratch/SYSTEMS-DOC-20260729.md](../../.scratch/SYSTEMS-DOC-20260729.md) (#91)
+`.scratch/SYSTEMS-DOC-20260729.md` (#91)
 for the general form and the mini-spec work that would make it mechanically
 visible.
 

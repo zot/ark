@@ -4,7 +4,7 @@
 Folds PENDING #22 Pass B and Pass C into one pass
 (Bill, 2026-07-08: "fold C into B" — one clean RC/RJ shape, no staged
 coexistence). Authoritative model:
-[.scratch/TAG-ENRICHMENT.md](../../.scratch/TAG-ENRICHMENT.md) "SETTLED MODEL
+`.scratch/TAG-ENRICHMENT.md` "SETTLED MODEL
 (2026-07-08)". Predecessor: Pass A (commit `e327ca9`) landed the `@ext-candidate`
 / `@ext-judgment` file-tag authoring verbs.
 
@@ -209,7 +209,7 @@ are the disposable half by definition (state A stored them nowhere else).
   (source seed + recent N turns) as `tag-only` candidates so the conversation
   enters the hypergraph. This pass builds the subsystem that Layer 2 will
   produce through; the watcher wiring is its own pass.
-  ([.scratch/RECALL-SOURCE-TAGS.md](../../.scratch/RECALL-SOURCE-TAGS.md)).
+  (`.scratch/RECALL-SOURCE-TAGS.md`).
 - **Forge harvest UI** — surfacing RC proposals for deliberate review (#9, #12).
 - **Reinforcement producer** — the positive `@ext-judgment` direction (seam 3b,
   #18).

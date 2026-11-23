@@ -9,3 +9,9 @@
 # CSS-block-comment prefixes.
 # (The built-in ` -->` closer is retained and stripped best-effort on read.)
 track = "private-trajectory"
+
+# The Makefile has no extension and no interpreter line; its comments are
+# shell-style `#`, so it reads through the shell table (gap I7, 2026-11-23).
+[[languages]]
+name = "shell"
+files = ["Makefile", "*/Makefile"]

@@ -1,3 +1,4 @@
+# CRC: crc-CLI.md | R2971, R3520, R4014, R4015, R4019
 VERSION := $(shell grep -oP 'Version: \K[0-9]+\.[0-9]+\.[0-9]+' README.md)
 LDFLAGS := -ldflags "-X github.com/zot/ark.Version=$(VERSION)"
 BUILDFLAGS := -buildvcs=false
@@ -15,8 +16,10 @@ RELEASE_PLATFORMS := linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/a
 
 .PHONY: build install test clean cache cache-clean cache-refresh markdown-editor ark-search pdf-chunk tag-overview luhmann-terminal release release-sums release-archives
 
-# Default: deps, cache, build+bundle
-all: cache markdown-editor ark-search pdf-chunk tag-overview luhmann-terminal build
+# Default: web components, then the cache that layers their dist/, then
+# build+bundle. Relies on a serial make (specs/bundle-assets.md).
+# R4014: the components come first, so the cache takes this build's copies.
+all: markdown-editor ark-search pdf-chunk tag-overview luhmann-terminal cache build
 
 # Build markdown editor JS bundle
 markdown-editor:
@@ -42,11 +45,15 @@ luhmann-terminal:
 # R2971: no gollama/cmake/Vulkan recipe — the embedding engine (yzma) dlopens
 # llama.cpp shared libs at runtime (provisioned via `ark embed install`), so the
 # binary builds pure-Go (CGO_ENABLED=0) with no C cross-toolchain.
+# R4015: the cache stamp is set aside during `ark bundle` and restored by mv,
+# which keeps its time. Re-creating it would stamp the cache newer than the
+# dist/ files this build made, so the next make would skip the cache and ship
+# stale components (gap O272).
 build:
 	CGO_ENABLED=0 go build $(BUILDFLAGS) $(GOTAGS) $(LDFLAGS) -o bin/ark ./cmd/ark
-	@rm -f $(CACHE_DIR)/.cached
+	@if [ -f $(CACHE_DIR)/.cached ]; then mv $(CACHE_DIR)/.cached bin/.cached.hold; fi
 	bin/ark bundle -o bin/ark.bundled $(CACHE_DIR)
-	@touch $(CACHE_DIR)/.cached
+	@if [ -f bin/.cached.hold ]; then mv bin/.cached.hold $(CACHE_DIR)/.cached; fi
 	mv bin/ark.bundled bin/ark
 
 # Install bundled binary to ~/.ark/ (CGO-free; llama.cpp libs are provisioned
@@ -121,8 +128,16 @@ CACHE_AGENT_SRC := $(foreach a,$(CACHE_AGENTS),.claude/agents/$(a).md)
 # Source files whose edits should invalidate the cache. find/wildcard
 # are evaluated at parse time, so adding a new file requires a fresh
 # `make` invocation — but edits to existing files are picked up.
+# R4019: the source directories are prerequisites too. Adding, removing or
+# renaming a file changes its directory's time, so a deletion alone re-layers
+# the cache; file times cannot show a file that is gone. Each root keeps its
+# trailing slash: a bare `install` would name the phony install target, and
+# layering the cache would then build and copy the binary into ~/.ark.
 CACHE_SRC := \
+	$(shell find apps/ark/ apps/mcp/ install/ theme-patches/ -type d 2>/dev/null) \
+	$(wildcard markdown-editor/dist/ ark-search/dist/ pdf-chunk/dist/ tag-overview/dist/ luhmann-terminal/dist/) \
 	$(shell find apps/ark -type f 2>/dev/null) \
+	$(shell find apps/mcp -type f 2>/dev/null) \
 	$(shell find install -type f 2>/dev/null) \
 	$(wildcard theme-patches/*-patch.css) \
 	$(CACHE_SKILL_SRC) \
@@ -134,7 +149,12 @@ CACHE_SRC := \
 	$(wildcard luhmann-terminal/dist/*)
 
 #@note: need to scrape emacs backups out of $(CACHE_DIR)/apps/ark after copy
+# R3520: the recipe deletes every symlink from the cache before it is stamped;
+# ark bundle refuses any left (R3518).
+# R4019: layering starts from an empty cache, so a file deleted from a source
+# stops shipping instead of surviving from an earlier layering (gap O291).
 $(CACHE_DIR)/.cached: $(FRICTIONLESS_BIN) $(CACHE_SRC)
+	rm -rf $(CACHE_DIR)
 	@echo "Extracting frictionless assets..."
 	$(FRICTIONLESS_BIN) extract $(CACHE_DIR)
 	@# Frictionless ships claude-panel (from its install/apps/); ark does not

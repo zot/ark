@@ -24,8 +24,8 @@ the orchestrator supervises),
 whose secretary pool Luhmann supervises and whose hunts it curates off
 the `next` tube).
 
-Design reference: [.scratch/LUHMANN-ORCHESTRATOR.md](.scratch/LUHMANN-ORCHESTRATOR.md),
-[.scratch/LUHMANN-SKILL.md](.scratch/LUHMANN-SKILL.md).
+Design reference: `.scratch/LUHMANN-ORCHESTRATOR.md`,
+`.scratch/LUHMANN-SKILL.md`.
 
 ## Supervisor log
 

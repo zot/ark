@@ -11,7 +11,7 @@ restoring it, and the redesign that turns out to be the right way to do so.
 ## Status
 
 The checkbox is authoritative where the markings on a line disagree. Banked
-gaps carry no checkbox, the way an approved gap does not.
+gaps follow the part list as prose, since they are not parts.
 
 - [x] ~~**Item 1 — `ChanSvc` and the three actors (`/mini-spec`).**~~ **LANDED (`51d3418`, 2026-07-31.)**
       R3344–R3350, with `crc-ChanSvc.md` and `test-ChanSvc.md` as new artifacts.
@@ -23,10 +23,10 @@ gaps carry no checkbox, the way an approved gap does not.
 - [ ] **Item 3 — cost (`/mini-spec` if taken).** **DEFERRED**, not
       merely unstarted — the capacity half was settled by Item 1's DECIDED, and
       what remains is an unmeasured cost question nobody has needed answered.
-- **O191** — the operation-object audit surface reaches only part of the read
-  paths. Banked from Item 1.
-- **O192** — post-after-stop is now a silent drop or a hang where it used to
-  panic, and nothing detects it. Banked from Item 1.
+
+Banked from Item 1, as gaps rather than parts: **O191**, the operation-object
+audit surface reaches only part of the read paths; and **O192**, post-after-stop
+is now a silent drop or a hang where it used to panic, and nothing detects it.
 
 ## The defect
 

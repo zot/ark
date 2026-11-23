@@ -13,7 +13,7 @@ that nothing else catches).
 canonical, this index mirrors it. A theme may carry a one-line
 invariant, but the owning feature spec wins on any disagreement; fix the
 mirror. Rationale, drift strategy, and open questions:
-[.scratch/SPEC-INDEX.md](../.scratch/SPEC-INDEX.md).
+`.scratch/SPEC-INDEX.md`.
 
 **Systems are complete; Themes are earned.** The Systems list maps every
 per-feature spec — a spec missing from it is drift, surfaced by the
@@ -75,7 +75,7 @@ The two indexes answer different questions and must not be conflated:
   microfts2 indexes verbatim.
 
 Touches: chunkers.md, chunk-embeddings.md, recall.md,
-[migrations/recall-substrate-v3.md](migrations/recall-substrate-v3.md) (R2913), search.md.
+[migrations/complete/014-recall-substrate-v3.md](migrations/complete/014-recall-substrate-v3.md) (R2913), search.md.
 
 ### Dealing with PDFs
 

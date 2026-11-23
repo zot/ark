@@ -136,4 +136,4 @@ zero.
   a future enhancement once a concrete consumer earns it.
 - Log rotation. Monitoring logs grow unbounded until rotation lands
   as a separate workstream — see the rolling notes in
-  [.scratch/LUHMANN-ORCHESTRATOR.md](.scratch/LUHMANN-ORCHESTRATOR.md).
+  `.scratch/LUHMANN-ORCHESTRATOR.md`.

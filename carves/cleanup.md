@@ -21,7 +21,7 @@ that belong to no other carve, so they are not lost before someone takes them up
       Connections turbo moved to [forge-turbo](forge-turbo.md). See Item 1.
 - [x] ~~**Item 2 — the `ark-connections` sidecar.**~~ **FOLDED into Item 1 (Bill,
       2026-11-08.)** See Item 2.
-- [ ] **Item 3 — trajectory validation debt.** **OPEN (not queued.)**
+- [x] ~~**Item 3 — trajectory validation debt.**~~ **LANDED (2026-11-23 — `#273`.)**
       `minispec validate trajectory` fails on problems that predate
       2026-09-24.
 - [x] ~~**Item 4 — a hunt's clue can never plant a tag.**~~ **LANDED (2026-11-11 — `#230`.)**
@@ -42,9 +42,9 @@ that belong to no other carve, so they are not lost before someone takes them up
 - [x] ~~**Item 10 — display-time tag extraction ignores tagless chunkers.**~~ **LANDED (2026-11-10 — `#226`.)**
       **OPEN (not queued.)** `/mini-spec`. Gap O262, with O110. See Item 10.
 - [x] ~~**Item 11 — tmp:// documents extract tags with no strategy.**~~ **LANDED (2026-11-10 — `#225`.)** `/mini-spec`. Gap O263. See Item 11.
-- [ ] **Item 12 — the component stylesheet lives only in build output.** **OPEN (not queued.)**
+- [x] ~~**Item 12 — the component stylesheet lives only in build output.**~~ **LANDED (2026-11-23 — `#272`.)**
       Gap O271. See Item 12.
-- [ ] **Item 13 — the Makefile bundles the previous build's web components.** **OPEN (not queued.)**
+- [x] ~~**Item 13 — the Makefile bundles the previous build's web components.**~~ **LANDED (2026-11-23 — `#271`.)**
       Gap O272. See Item 13.
 
 Not a defect, recorded so nobody repairs it: ark's vendored `mini-spec` and
@@ -196,6 +196,27 @@ leftover, none of them from recent work:
   are marked landed against queue items with no done entry.
 - **Old done headers** with no identifier slot, which the tool asks to migrate
   to the `- **YYYY-MM-DD — <ids>: <title>.**` shape.
+
+**Repaired 2026-11-23 (#273).** Measured that day the list had grown to six kinds
+and 80-odd failures, mostly old: wrapped done headers (the reader takes a header
+only when its bold closes on its first line), `PENDING #N CLOSED:` prefixes,
+unbolded PENDING titles, wrong-depth and private links in public docs, and
+status-block gap bullets. All fixed, with Bill's decisions on the judgment calls:
+
+- DECIDED (Bill, 2026-11-23): done entries before 2026-07-01, and the 07-12
+  entry whose `#38` another item now holds, get the slot label
+  `Before stable IDs:`; their old queue numbers were positions, not IDs.
+- DECIDED (Bill, 2026-11-23): a public doc's link into `.scratch/` becomes the
+  name in backticks, unlinked.
+- DECIDED (Bill, 2026-11-23): Bill's own notes at the foot of the pending file
+  moved, verbatim, to a private note.
+
+Accepted residue, so validation still fails on exactly two lines:
+`#33` names no entry anywhere and is not recoverable from the files; and the
+vendored mini-spec skill's link to the mini-spec repository's own carve stays,
+since the vendored copy is kept byte-for-byte (see [Vendored](#vendored)). The
+25 May-era done entries with no bold header are read as notes, not failures,
+and carry no IDs; they were left as written.
 
 <a id="4"></a>
 ## Item 4
@@ -404,6 +425,10 @@ stylesheet is therefore an untracked build-output directory that
 `make -C ark-search clean` deletes. The repair is to move it to a tracked source
 path that the build copies into `dist/`.
 
+**Repaired 2026-11-23 (#272).** The stylesheet is tracked source at
+`ark-search/src/ark-search-element.css` and the ark-search build copies it into
+`dist/`; `specs/ark-search.md` (R4016, R4017) owns the layout.
+
 <a id="13"></a>
 ## Item 13
 
@@ -416,3 +441,12 @@ the new code, with `cache/.cached` stamped later than `dist/`, which the orderin
 alone does not explain; a separate `make cache` copied it. On 2026-11-12 Bill's
 two `make` runs did produce a correct bundle, so the second-run failure does not
 reproduce every time.
+
+**Diagnosed and repaired 2026-11-23 (#271).** The unexplained half was the
+`build` recipe deleting and re-creating `cache/.cached` around `ark bundle`,
+which stamped the cache newer than the `dist/` files the same run had just
+built, so the next run skipped the cache. In a fresh checkout the effect was
+total: three `make` runs shipped none of the five components' scripts. The
+components now build first and the stamp is set aside and restored by `mv`;
+the rule lives in `specs/bundle-assets.md` (R4014, R4015), and gap O290 says
+why no automated test guards it.

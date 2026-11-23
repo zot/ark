@@ -3,7 +3,7 @@
 **Status:** in-flight (opened 2026-07-11). PENDING #36. Reverses the *autonomous
 producer* landed by migration 018 (Pass B+C); the record-family substrate that
 018 built survives intact. Design model:
-[.scratch/RECALL-SOURCE-TAGS.md](../../.scratch/RECALL-SOURCE-TAGS.md). Decided
+`.scratch/RECALL-SOURCE-TAGS.md`. Decided
 with Bill 2026-07-10 (no autonomous authoring) + 2026-07-11 (this-call-only
 first; minimal scope).
 

@@ -146,14 +146,23 @@ improved search UI lands, but that is future work.
 - `ark-search/src/search-api.ts` — SearchAPI interface + shared types
 - `ark-search/src/ark-search-element.ts` — the custom element
 - `ark-search/src/index.ts` — exports
+- `ark-search/src/ark-search-element.css` — the element's stylesheet,
+  hand-written source
 - `ark-search/package.json` — no runtime deps (pure DOM)
 - `ark-search/tsconfig.json` — same settings as markdown-editor
 
 `markdown-editor/` imports SearchAPI types and the element from
-`ark-search/` via relative path import (`../ark-search/src/...`).
-HostAPI extends SearchAPI. The final bundle is still one esbuild
-output from `markdown-editor/` — ark-search has no separate
-bundle.
+`ark-search/` via relative path import (`../ark-search/src/...`), so
+the editor bundle compiles the element in. HostAPI extends SearchAPI.
+ark-search also builds a bundle of its own, `dist/ark-search-element.js`,
+which the Searching view and the content pages load from the html root.
+
+The ark-search build copies the stylesheet from `src/` into `dist/` beside
+that bundle, and the bundle pipeline layers `dist/` into the html root, so
+pages load it as `/ark-search-element.css`. The stylesheet lives in `src/`
+because `dist/` is build output: ignored by git and fossil alike, and emptied
+by `make -C ark-search clean`. Until 2026-11-23 the stylesheet existed only in
+`dist/` (gap O271).
 
 ## Stacked Filter Rows
 

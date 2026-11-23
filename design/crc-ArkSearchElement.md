@@ -1,11 +1,12 @@
 # ArkSearchElement
-**Requirements:** R1356-1364, R1366, R1367, R1372, R1377, R1386, R1390-1393, R1406-1422, R1435-1455, R1457-1459, R1464-1466, R1472-1475, R1682-1690, R1746, R1748, R1750-1754, R1937, R2442-2455, R2472, R3622, R3655, R3903-3906, R3908-3916, R3929-3932
+**Requirements:** R1356-1364, R1366, R1367, R1372, R1377, R1386, R1390-1393, R1406-1422, R1435-1455, R1457-1459, R1464-1466, R1472-1475, R1682-1690, R1746, R1748, R1750-1754, R1937, R2442-2455, R2472, R3622, R3655, R3903-3906, R3908-3916, R3929-3932, R4016, R4017
 
 Custom element (`<ark-search>`) that renders a tag search panel
 with query bar, results area, and resize handle. Pure DOM — no
 CM6 dependency.
 
 ## Knows
+- its packaging: its own esbuild bundle `dist/ark-search-element.js`, served at the html root for the Searching view and the content pages, and compiled into the editor bundle from source as well (R4016); its stylesheet is tracked source `src/ark-search-element.css`, which the ark-search build copies into `dist/` (R4017)
 - the SearchAPI implementation (set by host)
 - initial tag name and value (set by host)
 - current search mode (tag, contains, fuzzy, regex, and bloodhound when the host supplies `hunt`) and its base-query state

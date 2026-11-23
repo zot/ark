@@ -20,7 +20,7 @@ disclaimer. Also [simple-recall.md](simple-recall.md) — the JSONL record
 classification this spec reuses for the readiness signal — and
 [sessions.md](sessions.md).
 
-Design reference: [.scratch/LUHMANN-MANAGED-SESSION-20260709.md](../.scratch/LUHMANN-MANAGED-SESSION-20260709.md).
+Design reference: `.scratch/LUHMANN-MANAGED-SESSION-20260709.md`.
 
 ## Load-bearing constraints
 
@@ -408,8 +408,10 @@ recognises the prefix in either form:
   measured 2026-11-23 on windows-gpu: `1b 5b 39 31 3b 35 75`, unexplained), with
   ctrl in the modifiers and no alt, super, hyper or meta (shift and the lock
   keys are ignored). A press or a repeat counts; a release is dropped, since its
-  press was already consumed. What a Linux kitty-protocol terminal (kitty,
-  Ghostty, foot, WezTerm) sends has not been measured; the protocol says 93.
+  press was already consumed. Ghostty, and WezTerm with `enable_kitty_keyboard`
+  on, send 93, as the protocol says (measured 2026-11-23 on the Steam Deck:
+  `1b 5b 39 33 3b 35 75`; WezTerm's default ignores the protocol and sends
+  0x1D); kitty and foot have not been measured.
 
 After the prefix, `d` or `D` detaches whether it arrives as a plain byte or as a
 `CSI 100 … u` key event (the protocol's "report all keys" mode). The prefix again,

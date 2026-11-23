@@ -181,4 +181,4 @@ What remains is the opportunistic conversion of the rest of the handlers, and
 the `srv.db` audit that only becomes meaningful once that is far along. Both
 are **auditability** goals, not live races: the known racy entry points are
 fixed (R3165). Tracked as **PENDING #46** (design.md **O156**). Design sketch:
-[.scratch/OPERATION-OBJECTS-20260716.md](../.scratch/OPERATION-OBJECTS-20260716.md).
+`.scratch/OPERATION-OBJECTS-20260716.md`.

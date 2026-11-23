@@ -626,6 +626,10 @@
 - **R301:** Both source binary and directory must exist — error if not
 - **R302:** On success, prints "Created bundled binary: <output>"
 - **R303:** (inferred) This is a build-time command used by the Makefile, not by end users
+- **R4014:** The default build (`make`) builds every web component (`markdown-editor`, `ark-search`, `pdf-chunk`, `tag-overview`, `luhmann-terminal`) into its `dist/` before the cache layers them, so the bundle carries this build's components.
+- **R4015:** The cache stamp (`cache/.cached`) records when the cache was last layered: grafting keeps it out of the bundle by setting it aside and restoring it with its own time, never by re-creating it, so a component `dist/` file built after the last layering re-layers the cache on the next build.
+- **R4018:** A web component's bundle is rebuilt only when one of its inputs changed: the inputs are the files esbuild read for the previous build, recorded from its metafile as a make dependency file under the component's `.deps/` with an empty rule per input; `node_modules` inputs are covered by the install stamp, and a component with no dependency file is rebuilt.
+- **R4019:** Layering the bundle cache starts by removing `cache/`, so the cache holds only what its sources hold now; the source directories (and every file the recipe copies, `apps/mcp` included) are prerequisites of the layering, so adding, removing or renaming a file alone re-layers it and a deleted source file stops shipping on the next build.
 
 ### ark ls
 - **R304:** `ark ls` lists embedded assets in the running binary
@@ -2409,7 +2413,9 @@ Bigrams removed from microfts2 (2026-03-22). Typo tolerance now via SearchFuzzy.
 - **R1368:** ark-search/ is a sibling directory to markdown-editor/ with its own package.json and tsconfig.json
 - **R1369:** ark-search has no runtime dependencies (pure DOM)
 - **R1370:** markdown-editor imports SearchAPI types and the element from ark-search via relative path
-- **R1371:** The final bundle is still one esbuild output from markdown-editor — no separate ark-search bundle
+- **~~R1371:~~** (Retired T398 — see R4016) The final bundle is still one esbuild output from markdown-editor — no separate ark-search bundle
+- **R4016:** ark-search builds its own esbuild bundle, `dist/ark-search-element.js`, loaded from the html root by the Searching view and the content pages; markdown-editor also compiles the element in from source.
+- **R4017:** The element's stylesheet is tracked source at `ark-search/src/ark-search-element.css`; the ark-search build copies it into `dist/`, from which the bundle pipeline layers it into the html root as `/ark-search-element.css`.
 
 ### Extraction Scope
 - **R1372:** TagSearchPanelWidget rendering logic moves from tag-widget.ts to the custom element

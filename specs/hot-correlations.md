@@ -146,7 +146,7 @@ any input's stamp has advanced past the HC's, the score is
 computed against state that has since changed, and the entry
 is filtered.
 
-This is the [Alibi Stamp pattern](../../../.claude/personal/patterns/alibi-stamp.md):
+This is the Alibi Stamp pattern (`alibi-stamp` in Bill's personal patterns):
 the cache value holds only the result of the computation; the
 freshness signal lives outside the value, in the substrate.
 The HC entry doesn't need to record which `def_fileid` won the

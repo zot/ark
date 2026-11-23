@@ -81,6 +81,23 @@ Two functions need to be re-exported from ui-engine for ark's use:
 
 The build pipeline layers assets from three sources:
 
+0. Build ark's web components (`markdown-editor`, `ark-search`, `pdf-chunk`,
+   `tag-overview`, `luhmann-terminal`), each into its own `dist/`, before
+   anything is layered, so the cache takes this build's components. Built
+   after the cache, they reach the bundle only on a later build, and then only
+   if something else re-layers the cache.
+
+   A component's bundle is rebuilt only when an input to it changed, so a
+   build with nothing new leaves `dist/` untouched and the cache is not
+   layered again. The inputs are exactly the files esbuild read for the last
+   build, which it reports in a metafile: a small helper turns that report
+   into a make dependency file under the component's `.deps/` (outside
+   `dist/`, so the cache never copies it), with an empty rule per input so a
+   deleted file is a change rather than an error. Inputs under `node_modules/`
+   are covered by the component's install stamp instead of being listed. A
+   component with no dependency file yet is rebuilt, since nothing then
+   records what it read. Writing the inputs down by hand would miss the ones
+   that cross directories: the editor bundle compiles ark-search's sources.
 1. Build frictionless (which already bundles ui-engine assets)
 2. Use frictionless's `cp` command to extract its assets into a cache, then
    remove the apps ark does not ship: `claude-panel` (outdated; Bill,
@@ -103,6 +120,29 @@ The build pipeline layers assets from three sources:
 6. Use `ark bundle` to graft the cache onto the binary
 
 This produces one binary that contains the full UI stack.
+
+Layering starts from an empty cache: the step removes `cache/` before
+extracting into it, so the cache holds exactly what its sources hold now. A
+file deleted or renamed in a source stops shipping on the next layering,
+rather than surviving in the cache until someone clears it by hand. The source
+directories are prerequisites of the layering as well as the files in them:
+removing a file changes nothing a file's time can show, but it changes its
+directory's, so a deletion alone is enough to re-layer. Every directory the step
+copies from counts, `apps/mcp` included. Measured
+2026-11-23 (gap O291): with layering copying over the old cache, a stylesheet
+whose copy step had been removed kept shipping until `cache/` was deleted.
+
+The cache carries a stamp (`cache/.cached`) whose time is when the cache was
+last layered, and the cache is layered again whenever a source it copies,
+component `dist/` files included, is newer than the stamp. Grafting keeps the
+stamp out of the bundle by setting it aside and putting it back unchanged,
+never by deleting and re-creating it: a re-created stamp is newer than every
+component the same build produced, so the next build skips the cache and ships
+the old components again. Measured 2026-11-23 (gap O272), when the Makefile
+built the components after the cache and re-created the stamp: in a fresh
+checkout, three consecutive `make` runs produced a bundle with none of the five
+components' scripts, and a component change made after the first run never
+reached it.
 
 ## Spec Update: ark install
 

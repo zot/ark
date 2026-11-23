@@ -6,7 +6,7 @@ content transform (chunker integration / indexer), the derived-tag propose
 pass (`recall.go` / derived-tags), and `[recall]` config in `ark.toml`.
 A one-time re-index + re-embed is required.
 
-The settled design lives in [`.scratch/SIGNAL.md`](../../.scratch/SIGNAL.md)
+The settled design lives in `.scratch/SIGNAL.md`
 (Ideas 1–3); this spec carves **landing 1** — everything the recall
 *results* read from. Ideas 4–6 (the `ark guarded` bloodhound, the
 `<CONSIDERING/>` watermark, and the Sherlock /ark-usage work) are later
@@ -125,7 +125,7 @@ turn (zoom-out for fuller context).
 @future: chat-jsonl is append-only ⇒ chunk ranges are stable, so a positional
 locator (`:N` sub-index or the markdown line-range `:5-7`) would round-trip
 reliably and resolve by slicing instead of re-scanning for the snippet —
-deferred behind the string-anchor form. See [../future.md](../future.md).
+deferred behind the string-anchor form. See [../future.md](../../future.md).
 
 ### 5. Propose pass gains an EV leg
 

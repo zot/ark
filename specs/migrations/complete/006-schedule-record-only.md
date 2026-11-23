@@ -13,10 +13,10 @@ diagnostics for the new model.
 Language: Go for the scheduler/config/CLI. Environment: ark server,
 LMDB database, tmp:// overlay.
 
-See also: [scheduling.md](../scheduling.md),
-[schedule-lifecycle.md](../schedule-lifecycle.md),
-[chimes.md](../chimes.md), [config.md](../config.md),
-[cli-commands.md](../cli-commands.md).
+See also: [scheduling.md](../../scheduling.md),
+[schedule-lifecycle.md](../../schedule-lifecycle.md),
+[chimes.md](../../chimes.md), [config.md](../../config.md),
+[cli-commands.md](../../cli-commands.md).
 
 ## Problem
 

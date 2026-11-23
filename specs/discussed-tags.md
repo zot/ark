@@ -9,7 +9,7 @@ when called with `--session SID` and filters its output accordingly.
 Owns the persistence shape and the access surfaces. The substrate
 itself ([recall.md](recall.md)) consumes the filter as one of its
 result-time set operations; the agent layer
-([.scratch/CONTEXTUAL-RECALL.md](../.scratch/CONTEXTUAL-RECALL.md))
+(`.scratch/CONTEXTUAL-RECALL.md`)
 calls the writer. This spec sits between them.
 
 Language: Go (Store + CLI subcommand family). Environment: ark
@@ -168,7 +168,7 @@ discussed_ttl = "24h"     # 0 = never expire; omitted = 24h default
 
 `[recall]` is a new top-level table; the agent-layer design adds
 more fields under it later (`agent_cmd`, `poll_session`, etc. —
-see [.scratch/CONTEXTUAL-RECALL.md](../.scratch/CONTEXTUAL-RECALL.md)).
+see `.scratch/CONTEXTUAL-RECALL.md`).
 
 ## Lifecycle: recall agent writes; substrate reads
 
@@ -302,7 +302,7 @@ lands).
 - **The recall agent itself.** Process lifecycle, target-session
   discovery, compaction triggers, failure modes, multi-tenancy
   are still in design; see
-  [.scratch/CONTEXTUAL-RECALL.md](../.scratch/CONTEXTUAL-RECALL.md)
+  `.scratch/CONTEXTUAL-RECALL.md`
   "Still blurry."
 - **Accept/reject of substrate-derived tags.** Substrate-derived
   tags (D-record similarity to chunk embeddings, surfacing tags a

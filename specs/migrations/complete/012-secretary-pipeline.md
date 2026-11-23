@@ -6,7 +6,7 @@ the `/recall` skill. Configured via `[recall]` in `ark.toml`.
 This is **seam 3a of the Recall Secretary** (ARK-STATE item 1) — the
 topology change. It builds on seam 1 (signed Judgment record, migration
 011) and seam 2 (RM surface-cooldown). Settled design:
-[`.scratch/SECRETARY-NEW.md`](../../.scratch/SECRETARY-NEW.md), sections
+`.scratch/SECRETARY-NEW.md`, sections
 "Topology — settled" and "Lifecycle & resilience — settled". Seam **3b**
 (reinforcement of attached-tag edges via `AdjustJudgment` on keep/drop,
 plus the fade / suggest-removal pruning thresholds) is the next carve and

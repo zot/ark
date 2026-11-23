@@ -28,3 +28,4 @@ node_modules
 /.minispec/backup
 /.claude/skills/ui*/
 /ark.exe
+/*/.deps/

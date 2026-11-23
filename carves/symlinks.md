@@ -42,9 +42,10 @@ does not.
       **OPEN (not queued.)** See Item 11.
 - [x] ~~**Item 12 — the app drops its missing-file UI.**~~ **LANDED (2026-11-23 — `#214`.)**
       `/ui-fast`. See Item 12.
-- **O196 — the watch-loop filter's two escaping transitions.** Accepted residue,
-  deliberately not built: one repair covers both, judged more machinery than two
-  exotic transitions justify.
+
+Accepted residue, not a part: **O196**, the watch-loop filter's two escaping
+transitions, deliberately not built. One repair covers both, judged more
+machinery than two exotic transitions justify.
 
 ## How it surfaced
 
