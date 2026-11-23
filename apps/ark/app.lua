@@ -606,7 +606,6 @@ Ark.Node = session:prototype("Ark.Node", {
     depth = 0,
     expanded = false,
     _childrenLoaded = false,
-    isMissing = false,
     whyPatterns = "",
     whySources = "",
     whyConflict = false,
@@ -829,7 +828,6 @@ function Searching:checkServer()
         self._statusCounts = {
             included = tonumber(st.files) or 0,
             stale = tonumber(st.stale) or 0,
-            missing = 0, -- the server no longer reports missing files
             unresolved = tonumber(st.unresolved) or 0,
         }
     end)
@@ -858,8 +856,8 @@ end
 
 function Searching:statusText()
     local c = self._statusCounts or {}
-    return string.format("✓ %d  |  ✗ %d  |  ? %d  |  👻 %d",
-        c.included or 0, c.stale or 0, c.unresolved or 0, c.missing or 0)
+    return string.format("✓ %d  |  ✗ %d  |  ? %d",
+        c.included or 0, c.stale or 0, c.unresolved or 0)
 end
 
 function Searching:serverStatusText()
@@ -2019,7 +2017,7 @@ function Node:contentURL()
 end
 
 function Node:isOpenable()
-    return not self.isDir and self.state == "included" and not self.isMissing
+    return not self.isDir and self.state == "included"
 end
 
 function Node:expand()

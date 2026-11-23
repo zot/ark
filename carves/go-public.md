@@ -15,7 +15,7 @@ the measurements stay in that carve; this one carries what is left.
 
 - [ ] **Item 1 — submit the winget package.** **DEFERRED (until ark goes
       public; Bill, 2026-10-29.)** See Item 1.
-- [ ] **Item 2 — the WSL2 bridge's unmeasured edges.** **OPEN (not queued.)**
+- [ ] **Item 2 — the WSL2 bridge's unmeasured edges.** **OPEN (#268.)**
       Gaps O221, O222, O246. See Item 2.
 
 ## Item 1

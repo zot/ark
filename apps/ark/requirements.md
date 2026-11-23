@@ -111,15 +111,13 @@ index state. Every file and directory shows one of three states:
 - **Excluded** (red X) — matches an exclude pattern, skipped
 - **Unresolved** (gray ?) — matches nothing, ark won't touch it
 
-### Merged View
+### File View
 
-The tree shows files from two sources overlaid:
-- Files that exist on disk (from walking the source directory)
-- Files that are indexed but missing from disk
+The tree shows files walked from the source directory, each annotated with
+its index state.
 
 Visual treatment:
 - Normal text — file exists on disk and is accounted for (included or excluded)
-- *Italic* — indexed in ark but missing from disk (ghost file)
 - **Bold** — exists on disk but not accounted for (unresolved)
 
 ### Expanding and Collapsing
@@ -239,7 +237,7 @@ A proper `filters` attribute on the element is planned (see PLAN.md).
 ## Status Bar
 
 Bottom of the app. Shows:
-- Total files: included / excluded / unresolved / missing
+- Total files: included / excluded / unresolved
 - Server status (running or not)
 
 ## Messaging Dashboard

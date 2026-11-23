@@ -489,7 +489,7 @@ works on Windows (carve `done/windows-support.md`, Item 7).
 | `arkSeq(ops, each, done)` | Runs a list of `{method, path, body}` operations through `arkExec` one after another, each starting after the previous finishes; `each(result, err)` (optional) sees every result, then `done()` (optional) runs |
 | `listDir(path)` | `ui.listDir`, sorted directories first then by name; a link to a directory counts as a directory |
 | `ui.isDir(path)` | Used directly by the project-path decoder (no `test -d`) |
-| `checkServer()` | `GET /status`. The app runs inside the server, so a successful reply means running; `_statusCounts` takes `files`, `stale` and `unresolved` from it (`missing` stays 0: the server no longer reports it) |
+| `checkServer()` | `GET /status`. The app runs inside the server, so a successful reply means running; `_statusCounts` takes `files`, `stale` and `unresolved` from it |
 
 Callers that report config errors (`Source` pattern diffing) record `err`,
 so a failed operation is not silent.
@@ -572,7 +572,7 @@ site does its follow-up work in the callback:
 | Method | Description |
 |--------|-------------|
 | contentURL() | `mcp.contentURL(fullPath)` for an openable file, else nil (no `href`, so the name is plain text) |
-| isOpenable() | A file that is included and on disk: gets the `openable` class (pointer cursor, underline on hover) |
+| isOpenable() | A file that is included: gets the `openable` class (pointer cursor, underline on hover) |
 
 ### Ark.Searching additions
 

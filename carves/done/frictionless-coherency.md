@@ -23,17 +23,17 @@ Opened by Bill, 2026-11-19.
       `ui.execAsync` now, host ops later. See Item 3's decisions.
 - **Item 4 — move the `arkCmd` sites.** **SPLIT (Bill, 2026-11-20.)** No checkbox: the
       subparts carry the state.
-  - [x] ~~**4.1 — move every `ui.exec` call to `ui.execAsync`.**~~ **CONFIRMED (Bill, 2026-11-20.)** **NOT COMMITTED.**
+  - [x] ~~**4.1 — move every `ui.exec` call to `ui.execAsync`.**~~ **CONFIRMED (Bill, 2026-11-20.)** **COMMITTED (78b3dc5.)**
         All 24 calls in `apps/ark/app.lua` now go through one door, `arkExec` (`arkCmd`, `arkJSON`,
         `arkSeq` sit on it), with sequences chained; no `ui.exec(` is left under `apps/ark/`. Checked
-        live; Fossil `checkpoint local` done, not committed to git.
-  - [x] ~~**4.2 — replace the `execAsync` calls with in-process host ops.**~~ **CONFIRMED (Bill, 2026-11-20.)** **NOT COMMITTED.**
+        live; Fossil `checkpoint local` done; in git as 78b3dc5.
+  - [x] ~~**4.2 — replace the `execAsync` calls with in-process host ops.**~~ **CONFIRMED (Bill, 2026-11-20.)** **COMMITTED (78b3dc5.)**
         Unblocked 2026-11-20: flib's `Runtime.OnSessionSetup` hands every session's `LuaRig`
         to a hook. Go half written 2026-11-20 (one op, `ui.arkOp`, serving ark's routes
-        in-process; R3992-R3996), checked live, not committed. Lua half landed 2026-11-20:
+        in-process; R3992-R3996), checked live. Lua half landed 2026-11-20:
         `arkExec(method, path, body, cb)` is the one door, on `ui.arkOp`; `arkCmd` and `arkJSON`
         are gone, and no `execAsync` or `ARK_BIN` is left under `apps/ark/`. Checked live; Fossil
-        `checkpoint local` done, not committed to git.
+        `checkpoint local` done; in git as 78b3dc5.
 - [x] ~~**Item 5 — tell Frictionless when no `ui.exec` caller remains.**~~ **SENT (Bill, 2026-11-20.)**
       Appended to ark's response to `ark-execasync`, which went to completed. See Item 5.
 - **Item 6 — decide whether to import `applink` in place of `dirlink.go`.** **DECIDED (Bill, 2026-11-23.)** See Item 6.
@@ -179,4 +179,12 @@ a general link primitive that would let ark drop `dirlink.go` entirely.
 
 ## Decisions
 
-None yet.
+Recorded at their items: Item 3's decisions (`ui.execAsync` first, host ops
+later; Bill, 2026-11-20) and Item 6 (split: app activation on `applink`,
+`dirlink.go` kept for the `~/.claude` links; Bill, 2026-11-23).
+
+**Finished (Bill, 2026-11-23).** Frictionless's own side closed 2026-11-20
+(`ui.exec` removed from ui-engine, R266/R267 there). Left outside this carve:
+the OS-specific missing-fossil hint is fixed in Frictionless but unreleased, so
+ark's `go.mod` needs a bump to ship it; and whether to drop the stale
+`linkapp` and `mcp` scripts from ark's bundle is undecided.
