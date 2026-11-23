@@ -15,7 +15,7 @@ the measurements stay in that carve; this one carries what is left.
 
 - [ ] **Item 1 — submit the winget package.** **DEFERRED (until ark goes
       public; Bill, 2026-10-29.)** See Item 1.
-- [ ] **Item 2 — the WSL2 bridge's unmeasured edges.** **OPEN (#268.)**
+- [x] ~~**Item 2 — the WSL2 bridge's unmeasured edges.**~~ **LANDED (2026-11-23 — `#268`.)**
       Gaps O221, O222, O246. See Item 2.
 
 ## Item 1
@@ -82,3 +82,8 @@ exercise:
   that a direct `ark.exe` call under a moved root has no map and mistranslates,
   so `specs/wsl.md` now says to call ark through the shim. O246 is resolved;
   what is left of this part is O221's desktop sitting.
+  **Desktop sitting 2026-11-23** (Bill at `:8006`, Windows Terminal Ubuntu tab):
+  Ctrl-C, typing, resize and `luhmann stop` all worked through the shim. Detach
+  did not: Claude Code turns on the kitty keyboard protocol, which makes the
+  terminal send Ctrl-] as a CSI-u sequence (gap O287, #270). The part finishes
+  once that lands and detach is re-checked.

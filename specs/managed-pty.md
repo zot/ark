@@ -396,6 +396,40 @@ reporting), which `term.Restore` alone does not, so the shell returns clean
 without a manual `reset`. Multiple `attach` clients may be connected at once
 (fan-out). Server required.
 
+**The detach escape under the kitty keyboard protocol.** Claude Code turns on the
+kitty keyboard protocol itself (its 2.1.326 binary pushes `CSI > 1 u` and
+`CSI > 5 u` and pops with `CSI < u`), and in that mode the terminal no longer
+sends `Ctrl-]` as the byte 0x1D but as a `CSI … u` key event. So the client
+recognises the prefix in either form:
+
+- the byte 0x1D;
+- a `CSI code[:alternates] [; modifiers[:event]] … u` sequence whose key code is
+  93 (`]`, what the kitty protocol specifies) or 91 (what Windows Terminal sends,
+  measured 2026-11-23 on windows-gpu: `1b 5b 39 31 3b 35 75`, unexplained), with
+  ctrl in the modifiers and no alt, super, hyper or meta (shift and the lock
+  keys are ignored). A press or a repeat counts; a release is dropped, since its
+  press was already consumed. What a Linux kitty-protocol terminal (kitty,
+  Ghostty, foot, WezTerm) sends has not been measured; the protocol says 93.
+
+After the prefix, `d` or `D` detaches whether it arrives as a plain byte or as a
+`CSI 100 … u` key event (the protocol's "report all keys" mode). The prefix again,
+in either form, sends a literal `Ctrl-]`, forwarding the bytes exactly as the
+terminal sent them. A release event, a repeat of the prefix (the key held down)
+and a modifier key pressed on its own do not count as the next key. Any other key
+cancels and is discarded **whole**: an arrow key's `ESC [ A` goes, not just its
+`ESC`.
+
+A key event can be split across two reads. The client holds an unfinished escape
+sequence at the end of a read until the next read completes it, or for at most
+50 ms, then forwards it unchanged. A bare `Esc` therefore reaches the child after
+that short hold, and an escape sequence that arrives whole passes through at once,
+byte for byte.
+
+On exit the restore also pops the kitty keyboard mode (`CSI < 99 u`: popping more
+entries than the stack holds empties it, which resets every flag) and resets
+xterm's modifyOtherKeys (`CSI > 4 m`), so a detach does not leave the shell in
+Claude's keyboard mode, where `Ctrl-C` and `Esc` would arrive as escape codes.
+
 ### `status`
 
 The single source of truth for whether a session is hosted: pty alive or not,

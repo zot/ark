@@ -20,6 +20,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	ucli "github.com/urfave/cli/v3"
 	"github.com/zot/ark"
@@ -29,20 +30,31 @@ import (
 // ptyDetachPrefix is the tmux-style detach lead key: Ctrl-] (GS). Followed by
 // 'd' it detaches (leaving the session running); doubled it sends a literal
 // Ctrl-]; any other key cancels and is discarded — it was a mode key, not input
-// (R3123, R3138).
+// (R3123, R3138). Under the kitty keyboard protocol the same key arrives as a
+// CSI-u event instead; luhmann_detach.go recognises both (R4005).
 const ptyDetachPrefix = 0x1d
+
+// kittyKeyboardPopAll pops the kitty keyboard mode stack. The child may have
+// pushed more than once, and popping more entries than the stack holds empties
+// it, which resets every flag (the kitty keyboard protocol, "CSI < number u").
+const kittyKeyboardPopAll = "\x1b[<99u"
 
 // termSanitize undoes the DEC private modes a full-screen child (Ink) sets through
 // its output but that term.Restore does not — term.Restore only resets the termios
 // line discipline. Chiefly a hidden cursor (Ink hides it during a render, so
 // detaching mid-render leaves the terminal looking frozen and "raw"), plus
 // bracketed paste, mouse reporting, scroll region, and SGR. Emitted on exit so the
-// shell returns clean instead of needing a manual `reset` (R3140).
+// shell returns clean instead of needing a manual `reset` (R3140). It also
+// undoes the child's keyboard modes, which would otherwise make Ctrl-C and Esc
+// arrive in the shell as escape codes (R4008).
+// CRC: crc-PtyAttach.md | R3140, R4008
 const termSanitize = "\x1b[?25h" + // show cursor
 	"\x1b[?2004l" + // bracketed paste off
 	"\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l" + // mouse reporting off
 	"\x1b[r" + // reset scroll region
-	"\x1b[0m" // reset SGR attributes
+	"\x1b[0m" + // reset SGR attributes
+	kittyKeyboardPopAll + // R4008: leave Claude's kitty keyboard mode
+	"\x1b[>4m" // R4008: modifyOtherKeys back to its initial value
 
 // luhmannLaunchAction proxies the launch verb: the server forks the pty and runs
 // the content-free confirmation, blocking until the session claims the seat
@@ -252,57 +264,68 @@ func sendSize(conn net.Conn) {
 }
 
 // pipeInput forwards stdin to the host as input frames, consuming the detach
-// escape locally: Ctrl-] then 'd' detaches; Ctrl-] doubled sends a literal
-// Ctrl-]; Ctrl-] then any other key sends the prefix and that key (R3123). On
-// Ctrl-] it paints a transient detach prompt (R3138); a cancel wipes the prompt
-// by requesting a repaint (R3136), since only the child can redraw the screen.
+// escape locally through the detach scanner: Ctrl-] (0x1D, or a CSI-u key event
+// under the kitty keyboard protocol) then 'd' detaches; the prefix doubled sends
+// a literal Ctrl-]; any other key cancels and is discarded (R3123, R3138,
+// R4005, R4006). On the prefix it paints a transient detach prompt (R3138); a
+// cancel or literal wipes the prompt by requesting a repaint (R3136), since only
+// the child can redraw the screen. A reader goroutine feeds the loop so a
+// sequence held unfinished at the end of a read is released after
+// detachHoldDelay even when no more input comes (R4007).
+// CRC: crc-PtyAttach.md | Seq: seq-pty-attach.md#1.4 | R3123, R3138, R4005, R4006, R4007
 func pipeInput(conn net.Conn, exit func(string)) {
-	buf := make([]byte, 4096)
-	inEscape := false
-	for {
-		n, err := os.Stdin.Read(buf)
-		if n > 0 {
-			out := make([]byte, 0, n)
-			for _, b := range buf[:n] {
-				if inEscape {
-					inEscape = false
-					switch b {
-					case 'd', 'D':
-						if len(out) > 0 {
-							_ = ark.WritePtyInput(conn, out)
-						}
-						clearDetachPrompt() // R3138: wipe the help text before leaving
-						exit("[detached]")
-						return
-					case ptyDetachPrefix:
-						out = append(out, ptyDetachPrefix) // doubled → literal Ctrl-]
-					default:
-						// R3138: any other key cancels — discard it (and the
-						// prefix); it was a mode key, not input for the child.
-					}
-					// R3138: the escape resolved (cancel or literal) — wipe the
-					// prompt by asking the child to repaint (R3136); ark holds no
-					// screen of its own to redraw it.
-					_ = ark.WritePtyRepaint(conn)
-					continue
-				}
-				if b == ptyDetachPrefix {
-					inEscape = true
-					showDetachPrompt() // R3138: acknowledge the escape
-					continue
-				}
-				out = append(out, b)
+	chunks := make(chan []byte)
+	readErr := make(chan error, 1)
+	go func() {
+		for {
+			buf := make([]byte, 4096)
+			n, err := os.Stdin.Read(buf)
+			if n > 0 {
+				chunks <- buf[:n]
 			}
-			if len(out) > 0 {
-				if werr := ark.WritePtyInput(conn, out); werr != nil {
-					exit("Luhmann session ended.")
-					return
-				}
+			if err != nil {
+				readErr <- err
+				return
 			}
 		}
-		if err != nil {
+	}()
+	var scanner detachScanner
+	for {
+		var hold <-chan time.Time
+		if scanner.holding() {
+			hold = time.After(detachHoldDelay)
+		}
+		var out []byte
+		var acts []detachAction
+		select {
+		case p := <-chunks:
+			out, acts = scanner.feed(p)
+		case <-hold:
+			out, acts = scanner.flush()
+		case <-readErr:
+			if out, _ = scanner.flush(); len(out) > 0 {
+				_ = ark.WritePtyInput(conn, out)
+			}
 			exit("")
 			return
+		}
+		if len(out) > 0 {
+			if werr := ark.WritePtyInput(conn, out); werr != nil {
+				exit("Luhmann session ended.")
+				return
+			}
+		}
+		for _, a := range acts {
+			switch a {
+			case detachShowPrompt:
+				showDetachPrompt() // R3138: acknowledge the escape
+			case detachResolved:
+				_ = ark.WritePtyRepaint(conn) // R3138: wipe the prompt (R3136)
+			case detachNow:
+				clearDetachPrompt() // R3138: wipe the help text before leaving
+				exit("[detached]")
+				return
+			}
 		}
 	}
 }
