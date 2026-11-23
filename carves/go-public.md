@@ -75,5 +75,10 @@ exercise:
   its variables with the `WSLENV` `/u` flag, which carries them the wrong way,
   so no map ever reached `ark.exe`. Fixed by #269 (`/w`), then simulated live
   without touching wsl.conf (`/mnt/c` bind-mounted at `/c` and unmounted): the
-  shim's map, the hand-map `wsl-init` and `add`/`files`/`fetch` all worked. What
-  is left is the real `/etc/wsl.conf` restart.
+  shim's map, the hand-map `wsl-init` and `add`/`files`/`fetch` all worked.
+  **Landed 2026-11-23:** the real run, with `root = /` in `/etc/wsl.conf` on
+  `windows-gpu` (approved by Bill; restored byte-for-byte afterwards), passed
+  through the shim end to end, and both refusals named `/c`. It also showed
+  that a direct `ark.exe` call under a moved root has no map and mistranslates,
+  so `specs/wsl.md` now says to call ark through the shim. O246 is resolved;
+  what is left of this part is O221's desktop sitting.

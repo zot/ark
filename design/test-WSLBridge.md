@@ -33,8 +33,8 @@ from setup's. Each reads as working until a WSL user hits it.
 **Alarm:** 2
 **Fire alarm:** drop the native-path check so `/home/zot/p` passes through untouched; the error case goes red
 **Inject:** cmd/ark/wsl.go:translateWSLArg
-**Pulled:** 2026-10-05 — rang: TestTranslateWSLArgs `/home/zot/p: no error` (and `--dir=/tmp/x`, `/mnt/wsl/x`, the custom-map case)
-
+@alarm-hash: e97fc9be5fe2d2a4
+**Pulled:** 2026-11-23 — 2026-11-23 — rang: TestTranslateWSLArgs `/home/zot/p: no error` (and `--dir=/tmp/x`, `/mnt/wsl/x`, the custom-map case); re-pulled after #269 changed translateWSLArg *Earlier —* 2026-10-05 — rang: TestTranslateWSLArgs `/home/zot/p: no error` (and `--dir=/tmp/x`, `/mnt/wsl/x`, the custom-map case)
 ## Test: output filter rewrites
 **Purpose:** plain and JSON-escaped drive paths are rewritten; spaces follow the continuation rule; non-paths and URLs are untouched (R3501, R3502, R3503)
 **Input:** lines with `C:\Users\zot\a.md:10`, `"C:\\Users\\zot"`, `C:\Program Files\ark\x.md`, `C:\a and D:\b`, `C:\a;D:\b`, `https://x`, `abc:\x`, `E:\x` with a map lacking E, `"C:\\a\u00e9\\b"`
@@ -77,8 +77,8 @@ from setup's. Each reads as working until a WSL user hits it.
 **Alarm:** 6
 **Fire alarm:** drop `serve` from the exempt list; `serve --no-scan` reports not exempt and the test goes red
 **Inject:** cmd/ark/wsl.go:wslExemptPaths
-**Pulled:** 2026-10-05 — rang: TestWSLExempt `"serve --no-scan": got false, want true`
-
+@alarm-hash: e867297d5ed208ba
+**Pulled:** 2026-11-23 — 2026-11-23 — rang: TestWSLExempt `"serve --no-scan": got false, want true`; re-pulled after #269 rewrote wslExemptPaths *Earlier —* 2026-10-05 — rang: TestWSLExempt `"serve --no-scan": got false, want true`
 ## Test: wsl-init script content and link set
 **Purpose:** the script carries the shim, skips ark.exe and `ark`, and its .claude links equal the links installLinks really makes (R3509, R3511, R3512, R3514)
 **Input:** a fake ark dir with skills/a, skills/b, agents/; run installLinks into a temp .claude and collect its link names; build the script from installLinkSet with the Windows-style ark dir `C:\Users\zot\.ark`
