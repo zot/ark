@@ -78,6 +78,8 @@ github.com/zot/change-tracker v1.4.0 h1:cxElyc25DHuLQRE/HY0bkuu4pfVTOWtak8mjc4bx
 github.com/zot/change-tracker v1.4.0/go.mod h1:V9pUIOLAIfmi+oNDrI2ObW2dHkkTXs/OzoYQ0VybnQQ=
 github.com/zot/frictionless v0.33.0 h1:yFZtKjyc4mAMpgSRU5lW7XaB5g8GYwVz1qJzbrq5xpw=
 github.com/zot/frictionless v0.33.0/go.mod h1:lN2Ku7WpJfto3xlDpUdO2tLPFXFmWse8GG4VxE+kZYM=
+github.com/zot/frictionless v0.33.1 h1:bjmcrw0kTr0mbQ+Sq0sPE9CczzpklN5H1siFUJnWb0g=
+github.com/zot/frictionless v0.33.1/go.mod h1:lN2Ku7WpJfto3xlDpUdO2tLPFXFmWse8GG4VxE+kZYM=
 github.com/zot/microfts2 v0.8.0 h1:+1usCVMU59Xexqn4x6Hm9D9Vr0+SI0p5h+kUcuITjjs=
 github.com/zot/microfts2 v0.8.0/go.mod h1:T6O0pRuj58Z+JTx/weP4klPtzy538nyD8mupQqmpgJs=
 github.com/zot/microfts2 v0.8.1 h1:3xgX98HMvR94hAHrfflQYJ49pvxDB/mVPO/5mGAXYJg=
