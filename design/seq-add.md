@@ -158,7 +158,7 @@ files. `--force` is unchanged (R3568). Without a server, `DB.Refresh` runs
 ```
 3. Server.handleRefresh (handler goroutine, NOT on the DB actor) → DB.RefreshOffActor(patterns)   (R4029)
 3.1  Sync on DBActor:
-       3.1.1  fts.StaleFiles() (still on the actor: carve Item 6); staleMatching(patterns)   (R3631)
+       3.1.1  fts.StaleFiles() (still on the actor: carve Item 13); staleMatching(patterns)   (R3631)
        3.1.2  vanishedBatches → logHeldSources; indexer.RemoveFiles per batch   (R3803, R3804)
        3.1.3  each stale file → startWaitedScan(path, {strategy: stored strategy}) + fileScanDone   (R4029)
 3.2  OffSlotGoroutine per file (seq-file-scan-actor.md#1.3): addHook("scan"); prepareScan as stale, never unchanged-skipped   (R3600)

@@ -1,5 +1,5 @@
 # RecallAgentBuilder
-**Requirements:** R2747, R2748, R2750, R2754, R2755, R2757-2759, R2761-2763, R2772, R2774, R2777, R2807, R2808, R2857, R2858, R2865, R2866, R2869-2873, R2888-2891, R2894, R2896, R2898-2903, R2909, R2937-2940, R2943-2946, R2948, R2950, R3006, R3021, R3025, R3027-3029, R3031, R3032, R3108-3113, R3189, R3194, R3279, R3283, R3294, R3302, R3303, R3305-3307, R3317-3319, R3322, R3593, R3733-3735, R3737, R3879
+**Requirements:** R2747, R2748, R2750, R2754, R2755, R2757-2759, R2761-2763, R2772, R2774, R2777, R2807, R2808, R2857, R2858, R2865, R2866, R2869-2873, R2888-2891, R2894, R2896, R2898-2903, R2909, R2937-2940, R2943-2946, R2948, R2950, R3006, R3021, R3025, R3027-3029, R3031, R3032, R3108-3113, R3189, R3194, R3279, R3283, R3294, R3302, R3303, R3305-3307, R3317-3319, R3322, R3593, R3733-3735, R3737, R3879, R4038
 
 In-server state machine that owns the curation-doc and result-
 doc builders for the Simple Recall v2 pipeline. Two callers
@@ -406,8 +406,10 @@ the shared `@ark-secretary-work` tube; the bloodhound's output is its
   both are `-with -files` rows, which intersect (R3194).
   The ready-made filter string never carries `-system`, so a secretary's
   own searches cannot lift the fence whatever the hunt's scope (R3593).
-- `next` dispatch priority (R2939, R2940): `RecallNext`'s loop scans
-  `db.Files()` once and prioritizes a pending
+- `next` dispatch priority (R2939, R2940): each lookup of `RecallNext`'s
+  loop lists `db.TmpFiles()`, the DB's `tmp://` registry under its own lock,
+  so finding work takes no DB actor turn and stats no disk file (R4038), and
+  the loop prioritizes a pending
   `ARK-BLOODHOUND/task-` doc over any `ARK-RECALL/curation-` doc for
   the session (`lowestPendingBloodhound` before
   `lowestPendingCuration`); within a kind, lowest id first.

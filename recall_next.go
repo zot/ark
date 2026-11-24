@@ -187,10 +187,7 @@ func (b *RecallAgentBuilder) waitForWork(ctx context.Context, session string, wi
 // its @ark-secretary-work head tag, not the origin in its path (R3302).
 // CRC: crc-RecallAgentBuilder.md | R2889, R3302
 func (b *RecallAgentBuilder) lowestPendingCuration(address string) (fire uint64, docSession string, content string, ok bool) {
-	files, err := Sync(b.db, func(db *DB) ([]string, error) { return db.Files() })
-	if err != nil {
-		return 0, "", "", false
-	}
+	files := b.db.TmpFiles() // R4038: tmp:// registry, no actor turn, no disk stat
 	var bestSession, bestBody string
 	for _, p := range files {
 		if !strings.HasPrefix(p, curationPrefix) {
@@ -258,10 +255,7 @@ func addressedTo(body, address string) bool {
 // lowestPendingCuration but over the ARK-BLOODHOUND task namespace. R2939
 // CRC: crc-RecallAgentBuilder.md | R2939
 func (b *RecallAgentBuilder) lowestPendingBloodhound(targetSession string) (bid uint64, docSession, content string, ok bool) {
-	files, err := Sync(b.db, func(db *DB) ([]string, error) { return db.Files() })
-	if err != nil {
-		return 0, "", "", false
-	}
+	files := b.db.TmpFiles() // R4038: tmp:// registry, no actor turn, no disk stat
 	var path, bestSession string
 	for _, p := range files {
 		if !strings.HasPrefix(p, bloodhoundTaskPrefix) {
@@ -309,10 +303,7 @@ func (b *RecallAgentBuilder) lowestPendingCLIHunt(session string) (content strin
 	if session == "" {
 		return "", false
 	}
-	files, err := Sync(b.db, func(db *DB) ([]string, error) { return db.Files() })
-	if err != nil {
-		return "", false
-	}
+	files := b.db.TmpFiles() // R4038: tmp:// registry, no actor turn, no disk stat
 	head := "@ark-secretary-work: " + session
 	for _, p := range files {
 		if !strings.HasPrefix(p, bloodhoundCLIPrefix) {

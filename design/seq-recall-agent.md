@@ -264,7 +264,7 @@ Rides the same `@ark-secretary-work` input tube and the same `listen` as
 ambient recall, but gates on its **own** `@ark-bloodhound-result` sub and
 returns findings on it (distinct from recall's `@ark-recall-result`).
 
-- `next` dispatch (R2939, R2940, R2947): the loop scans `db.Files()` once and
+- `next` dispatch (R2939, R2940, R2947, R4038): each lookup lists `db.TmpFiles()` (no actor turn) and
   prefers a pending `ARK-BLOODHOUND/task-<S>-<B>` (gated on an
   `ark-bloodhound-result` subscriber) over any `ARK-RECALL/curation-<S>-<F>`
   (gated on `ark-recall-result`) for the session (lowest id within a kind).

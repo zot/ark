@@ -5692,6 +5692,12 @@ reason.
 
 - **R3599:** A file-scan store that fails with `microfts2.ErrChunkerVersionStale` re-emits its one change event as a forced scan, which never appends, so the retry cannot meet the same refusal.
 
+## Feature: Listing indexed files without classifying them
+**Source:** specs/db-write-actor.md
+
+- **R4037:** A caller that needs only the indexed files' paths or file ids lists them through a private `fts.Copy()` (`FileIDPaths`), never `StaleFiles()`: no file is stat'ed, read or hashed, and the listing is safe from any goroutine. The list holds the persistent files only, in ascending file id (`StaleFiles`' order). `DB.Files()` is that list followed by the `tmp://` paths from the DB's registry. `Remove`, `AllChunkIDs`, `AllChunkIDsPartitioned` and `FileChunkCounts` list this way; only callers that need a file's status or strategy (`ChunkStats` and `ChatSessions` group by strategy) call `StaleFiles()`.
+- **R4038:** The secretary's dispatch scans (`lowestPendingCuration`, `lowestPendingBloodhound`, `lowestPendingCLIHunt`) list candidates from the DB's `tmp://` registry (`TmpFiles`, under its own lock), so a pass of `ark connections recall next`'s loop takes no DB actor turn to find work and stats no disk file.
+
 ## Feature: Memory release after bursts
 **Source:** specs/memory-release.md
 

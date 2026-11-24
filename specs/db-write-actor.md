@@ -301,6 +301,26 @@ The batched metadata writes stay on the actor because they are writes; only the
 enumeration reads and the per-file classification move off. Same records land —
 only *where* the enumeration runs changes.
 
+### Listing indexed files without classifying them
+
+microfts2's `StaleFiles()` classifies every indexed file: it stats each one
+(about 12.7k in the live index, measured 2026-11-24) and reads and hashes each
+whose modification time moved. A caller that wants only the list of indexed
+files, each one's path or file id, does not pay for that. It lists them through
+a private `fts.Copy()` (`FileIDPaths` over the copy's own path cache, one walk
+of the F records), which touches no file on disk and is safe from any goroutine,
+on or off the actor. The list keeps `StaleFiles`' order, ascending file id, and
+like it holds only the persistent files: `tmp://` documents are listed from the
+DB's own registry of them. `DB.Files()` is that list followed by the `tmp://`
+paths, as before. Only a caller that needs a file's freshness or its strategy
+calls `StaleFiles()`.
+
+The secretary's dispatch scan (the curation, directed-search and CLI-hunt
+lookups behind `ark connections recall next`) wants only `tmp://` documents, so
+it lists the DB's `tmp://` registry alone, which has its own lock. A pass of
+`next`'s loop therefore takes no DB actor turn to find its work and touches no
+disk file.
+
 ## microfts2 interface
 
 Two methods needed:

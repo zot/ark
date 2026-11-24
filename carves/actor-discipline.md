@@ -22,8 +22,9 @@ it).
       `/mini-spec`. See Item 4.
 - [x] ~~**Item 5 — `tmp://` writes.**~~ **LANDED (2026-11-24 — `#281`.)** Small documents; may
       be fine as they are. See Item 5.
-- [ ] **Item 6 — staleness checks on the actor.** **OPEN (not queued.)** Not
-      chunking, but hashing. See Item 6.
+- [x] ~~**Item 6 — callers that only want paths run the staleness check.**~~ **LANDED (2026-11-24 — `#285`.)**
+      Not chunking, but stat and hashing. Split 2026-11-24: the classifying
+      callers are Item 13. See Item 6.
 - [x] ~~**Item 7 — measure startup.**~~ **LANDED (2026-11-02 — `#199`.)** Per-phase timing. See
       Item 7.
 - [ ] **Item 8 — the config reload runs off the actor.** **OPEN (#188.)**
@@ -38,6 +39,8 @@ it).
       **OPEN.** Found by Item 5's measurement (#281). `/mini-spec`. See Item 11.
 - [ ] **Item 12 — the scheduler rewrites its whole log on every write.** **OPEN (#283.)**
       **OPEN.** Found by Item 5's measurement (#281). `/mini-spec`. See Item 12.
+- [ ] **Item 13 — the refresh and sweep classify every file on the actor.** **OPEN (#286.)**
+      Split from Item 6 (2026-11-24). Measure first. `/mini-spec`. See Item 13.
 
 ## Item 1
 
@@ -169,6 +172,30 @@ every chat transcript written since its last index, on the actor. The reconcile'
 `RefreshAsync` also calls `StaleFiles()` on the actor (about 10 s of the
 2026-10-23 17:00 startup). `fts.FileIDPaths()` lists indexed files without
 classifying them, which is all `lowestPendingBloodhound` needs.
+
+**Re-checked 2026-11-24, and split (Bill: "Two items, as proposed").** The
+secretary poll is worse than above: each pass of `next`'s loop (at least every
+30 s per secretary, and on every curate event and subscription change) calls
+`db.Files()` three times inside `Sync`, in `lowestPendingBloodhound`,
+`lowestPendingCLIHunt` and `lowestPendingCuration`. Each is a full
+`StaleFiles()`: a stat of every indexed file (about 12.7k) and a read and hash
+of every file whose mtime moved, which the chat transcripts do constantly. All
+three filter for `tmp://` prefixes and never use a disk file, so `db.TmpFiles()`
+(under `tmpMu`, no actor turn) is all they need. Second, `db.Files()` (R671)
+itself builds a path list from `StaleFiles()` and drops the status;
+`FileIDPaths()` gives the same set with no stat. The same waste is in
+`server.go`'s `/files` handlers, `AllChunkIDs`, `AllChunkIDsPartitioned`,
+`FileChunkCounts` and `Remove`, and possibly `ChunkStats` and `chats.go`: each
+needs a read for whether it uses `Status` before switching. This item is those
+two steps. The callers that genuinely classify are Item 13.
+
+**Landed 2026-11-24 (#285).** Now in `specs/db-write-actor.md` ("Listing
+indexed files without classifying them"), R4037 and R4038, and
+`design/test-FileListing.md`. Two things the paragraph above did not know:
+`FileIDPaths` reads an actor-protected cache and `Files()` has callers off the
+actor, so the listing goes through a private `fts.Copy()`; and `ChunkStats`
+does not qualify after all, since it groups by `Strategy` (as `ChatSessions`
+does), so both stay on `StaleFiles()`.
 
 ## Item 7
 
@@ -305,3 +332,16 @@ a 400 B append to a 120 KB doc stays near 60 µs). Make the log append-only, or
 otherwise stop rewriting what has not changed, so its cost stays flat. This is a
 format question for the scheduler (what a reader needs from the log, and whether
 superseded entries may stay), so settle that with Bill before coding.
+
+## Item 13
+
+Split from Item 6 (2026-11-24). Some callers need `StaleFiles()`'s
+classification, not just paths: `RefreshOffActor` (marked in the code "still on
+the actor: carve Item 6"), `RefreshAsync` (about 10 s of the 2026-10-23 startup),
+the sweep (`SweepAsync`, `sweepWith`) and `Indexer.RefreshStale`. Classifying
+stats every indexed file and hashes the ones whose mtime moved, and it runs on
+the actor. Move the classification off the actor over a snapshot (`fts.Copy()`)
+and keep only the acting on its result on the actor, the walk-off/apply-on shape
+of Items 1 to 3. Measure first, as Item 5 was: time `StaleFiles()` on an index
+the size of the live one (hermetic or with the server stopped, never a copy of
+the live file while it runs), with and without changed mtimes, before moving.

@@ -2276,15 +2276,15 @@ func evictEmpty(fts *microfts2.DB, paths []string) {
 // CRC: crc-DB.md | R41 — Remove takes paths or glob patterns and removes
 // matched files from both engines (Indexer.RemoveFile drops microfts2 + store)
 func (db *DB) Remove(patterns []string) error {
-	// Get all indexed files to match patterns against
-	statuses, err := db.fts.StaleFiles()
+	// Get all indexed files to match patterns against (R4037: no classify)
+	files, err := db.indexedFiles()
 	if err != nil {
 		return fmt.Errorf("list files: %w", err)
 	}
-	for _, s := range statuses {
+	for _, f := range files {
 		for _, pat := range patterns {
-			if db.matcher.Match(pat, s.Path, "", false) {
-				if err := db.indexer.RemoveFile(s.Path); err != nil {
+			if db.matcher.Match(pat, f.path, "", false) {
+				if err := db.indexer.RemoveFile(f.path); err != nil {
 					return err
 				}
 				break
@@ -2597,7 +2597,7 @@ var errRefreshInterrupted = errors.New("refresh interrupted: the database is clo
 // CRC: crc-DB.md | Seq: seq-add.md#3 | R4029, R4030, R4031
 func (db *DB) RefreshOffActor(patterns []string) ([]AddFailure, error) {
 	done, err := Sync(db, func(db *DB) ([]addPending, error) { // Seq: seq-add.md#3.1
-		statuses, err := db.fts.StaleFiles() // still on the actor: carve Item 6
+		statuses, err := db.fts.StaleFiles() // still on the actor: carve Item 13
 		if err != nil {
 			return nil, fmt.Errorf("stale files: %w", err)
 		}
@@ -5718,23 +5718,46 @@ func buildRecordCounts(stats map[string]RecordStats, labels map[string]string) [
 	return recs
 }
 
-// Files returns all indexed file paths, including tmp:// documents.
-// R671
-func (db *DB) Files() ([]string, error) {
-	statuses, err := db.fts.StaleFiles()
+// indexedFile is one persistent indexed file, by id and path.
+type indexedFile struct {
+	id   uint64
+	path string
+}
+
+// indexedFiles lists every persistent indexed file without classifying it:
+// no stat, read or hash, unlike StaleFiles. It reads through a private
+// fts.Copy(), whose path cache is its own, so it is safe from any goroutine.
+// Overlay (tmp://) ids are dropped and the rest sorted by file id, which is
+// the F-key order StaleFiles walks.
+// CRC: crc-DB.md | R4037
+func (db *DB) indexedFiles() ([]indexedFile, error) {
+	byID, err := db.fts.Copy().FileIDPaths()
 	if err != nil {
 		return nil, err
 	}
-	db.tmpMu.RLock()
-	defer db.tmpMu.RUnlock()
-	paths := make([]string, 0, len(statuses)+len(db.tmpPaths))
-	for _, s := range statuses {
-		paths = append(paths, s.Path)
+	files := make([]indexedFile, 0, len(byID))
+	for id, p := range byID {
+		if !IsOverlayID(id) {
+			files = append(files, indexedFile{id, p})
+		}
 	}
-	for p := range db.tmpPaths {
-		paths = append(paths, p)
+	sort.Slice(files, func(i, j int) bool { return files[i].id < files[j].id })
+	return files, nil
+}
+
+// Files returns all indexed file paths, including tmp:// documents.
+// CRC: crc-DB.md | R671, R4037
+func (db *DB) Files() ([]string, error) {
+	files, err := db.indexedFiles()
+	if err != nil {
+		return nil, err
 	}
-	return paths, nil
+	tmp := db.TmpFiles()
+	paths := make([]string, 0, len(files)+len(tmp))
+	for _, f := range files {
+		paths = append(paths, f.path)
+	}
+	return append(paths, tmp...), nil
 }
 
 // Stale returns files that need re-indexing.
@@ -6343,13 +6366,13 @@ func (db *DB) ChunkSizes(path string) []int {
 // AllChunkIDs returns the set of all unique chunkIDs referenced by F-records.
 // CRC: crc-CLI.md | Seq: seq-embed-validate.md | R1856
 func (db *DB) AllChunkIDs() (map[uint64]bool, error) {
-	statuses, err := db.fts.StaleFiles()
+	files, err := db.indexedFiles() // R4037
 	if err != nil {
 		return nil, err
 	}
 	result := make(map[uint64]bool)
-	for _, s := range statuses {
-		info, err := db.fts.FileInfoByID(s.FileID)
+	for _, f := range files {
+		info, err := db.fts.FileInfoByID(f.id)
 		if err != nil {
 			continue
 		}
@@ -6365,18 +6388,18 @@ func (db *DB) AllChunkIDs() (map[uint64]bool, error) {
 // contains chunkIDs referenced only by excluded files.
 // CRC: crc-CLI.md | Seq: seq-embed-validate.md | R1865, R1866
 func (db *DB) AllChunkIDsPartitioned(excludePatterns []string) (embeddable, excluded map[uint64]bool, err error) {
-	statuses, err := db.fts.StaleFiles()
+	files, err := db.indexedFiles() // R4037
 	if err != nil {
 		return nil, nil, err
 	}
 	embeddable = make(map[uint64]bool)
 	allExcluded := make(map[uint64]bool)
-	for _, s := range statuses {
-		info, err := db.fts.FileInfoByID(s.FileID)
+	for _, f := range files {
+		info, err := db.fts.FileInfoByID(f.id)
 		if err != nil {
 			continue
 		}
-		isExcluded := matchesAnyGlob(s.Path, excludePatterns)
+		isExcluded := matchesAnyGlob(f.path, excludePatterns)
 		for _, fce := range info.Chunks {
 			if isExcluded {
 				allExcluded[fce.ChunkID] = true
@@ -6397,17 +6420,17 @@ func (db *DB) AllChunkIDsPartitioned(excludePatterns []string) (embeddable, excl
 // FileChunkCounts returns fileID → chunk count for all indexed files.
 // CRC: crc-CLI.md | Seq: seq-embed-validate.md | R1802
 func (db *DB) FileChunkCounts() (map[uint64]int, error) {
-	statuses, err := db.fts.StaleFiles()
+	files, err := db.indexedFiles() // R4037
 	if err != nil {
 		return nil, err
 	}
-	result := make(map[uint64]int, len(statuses))
-	for _, s := range statuses {
-		lens, err := db.fts.ChunkContentLens(s.FileID)
+	result := make(map[uint64]int, len(files))
+	for _, f := range files {
+		lens, err := db.fts.ChunkContentLens(f.id)
 		if err != nil {
 			continue
 		}
-		result[s.FileID] = len(lens)
+		result[f.id] = len(lens)
 	}
 	return result, nil
 }
