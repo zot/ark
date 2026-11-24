@@ -16,7 +16,7 @@ require (
 	github.com/yuin/goldmark v1.7.16
 	github.com/yuin/gopher-lua v1.1.1
 	github.com/zot/frictionless v0.33.0
-	github.com/zot/microfts2 v0.8.0
+	github.com/zot/microfts2 v0.8.1
 	github.com/zot/pdftext v0.2.1
 	github.com/zot/simple-dom v1.0.2
 	github.com/zot/ui-engine v0.24.0

@@ -80,6 +80,8 @@ github.com/zot/frictionless v0.33.0 h1:yFZtKjyc4mAMpgSRU5lW7XaB5g8GYwVz1qJzbrq5x
 github.com/zot/frictionless v0.33.0/go.mod h1:lN2Ku7WpJfto3xlDpUdO2tLPFXFmWse8GG4VxE+kZYM=
 github.com/zot/microfts2 v0.8.0 h1:+1usCVMU59Xexqn4x6Hm9D9Vr0+SI0p5h+kUcuITjjs=
 github.com/zot/microfts2 v0.8.0/go.mod h1:T6O0pRuj58Z+JTx/weP4klPtzy538nyD8mupQqmpgJs=
+github.com/zot/microfts2 v0.8.1 h1:3xgX98HMvR94hAHrfflQYJ49pvxDB/mVPO/5mGAXYJg=
+github.com/zot/microfts2 v0.8.1/go.mod h1:T6O0pRuj58Z+JTx/weP4klPtzy538nyD8mupQqmpgJs=
 github.com/zot/pdftext v0.2.1 h1:YmHZ0sgeJqJu8vp1mTi4zQsMEbn8NtXffIGf8iNCPZU=
 github.com/zot/pdftext v0.2.1/go.mod h1:ZalucpdBmqUaJS4ESHgZKe4KyfFvB+H/BQMqCNLdAYc=
 github.com/zot/simple-dom v1.0.2 h1:yXU3e3zaBXq52uMDkj54FFBT3pfm/gw8AkGbbZ/wPh0=

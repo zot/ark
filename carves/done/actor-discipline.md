@@ -14,6 +14,8 @@ it).
 
 ## Status
 
+**FINISHED (Bill, 2026-11-24).** Every item landed or closed: chunking moved off the DB actor for `ark add`, `ark scan`, plain refresh and UI saves (#276-#279); tmp writes measured and kept on the actor (#281); path-only listings and the secretary poll off the staleness check (#285); the config vended by a leaf actor (#188); markdown tag extraction made linear (#282); the scheduler log left as is (#283); one classification per reconcile, off the actor (#286). Follow-ups live outside the carve: the microfts2 re-hash loop (#287, O298), O293, O294, O296, O297.
+
 - [x] ~~**Item 1 — `ark add`.**~~ **LANDED (2026-11-24 — `#276`.)** `/mini-spec`. See Item 1.
 - [x] ~~**Item 2 — `ark scan` and the scan after a schedule fires.**~~ **LANDED (2026-11-24 — `#277`.)** `/mini-spec`. See Item 2.
 - [x] ~~**Item 3 — plain `ark refresh`.**~~ **LANDED (2026-11-24 — `#278`.)** `/mini-spec`. See

@@ -1580,7 +1580,7 @@ orphaned glob source is still a source, still scanned, so it stays watched. The
 tests found a data race, `walkSources` reading the live `Config` while
 `add-source` wrote it, so the `Config` became copy-on-write (R3673-R3675). The
 reload's own off-actor run is
-[actor-discipline.md](../actor-discipline.md) Item 8.
+[actor-discipline.md](actor-discipline.md) Item 8.
 
 <a id="9"></a>
 
