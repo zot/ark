@@ -2473,6 +2473,39 @@ func (db *DB) Refresh(patterns []string) error {
 	return nil
 }
 
+// errSaveInterrupted ends a save whose re-index was still running when the
+// database began closing. R4032
+var errSaveInterrupted = errors.New("save interrupted: the database is closing")
+
+// ReindexSaved re-indexes a file a save just wrote, off the DB actor: one actor
+// turn looks up the strategy the file was indexed with and stamps a waited scan,
+// which the watcher's scan of the same write supersedes or is superseded by
+// (R3422), and it waits off the actor for the path's latest scan. It returns the
+// failure, or nil; no chunks is one, since the old content stays indexed.
+// CRC: crc-DB.md | Seq: seq-editor-endpoints.md | R4032, R4033, R4034
+func (db *DB) ReindexSaved(path string) (*AddFailure, error) {
+	done, err := Sync(db, func(db *DB) ([]addPending, error) {
+		strategy := ""
+		if info, err := db.fts.CheckFile(path); err == nil {
+			if finfo, err := db.fts.FileInfoByID(info.FileID); err == nil {
+				strategy = finfo.Strategy
+			}
+		}
+		return []addPending{db.startWaitedScan(db.indexer, path, scanOpts{strategy: strategy})}, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	outcomes, complete := db.waitScanOutcomes(done)
+	if !complete {
+		return nil, errSaveInterrupted
+	}
+	if failed := addFailures("save", done, outcomes, true); len(failed) > 0 {
+		return &failed[0], nil
+	}
+	return nil, nil
+}
+
 // errRefreshInterrupted ends a refresh whose file scans were still running when
 // the database began closing. R4030
 var errRefreshInterrupted = errors.New("refresh interrupted: the database is closing")

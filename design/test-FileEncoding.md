@@ -102,8 +102,8 @@ registered as production registers them, decoding wrapper included.
 **Alarm:** 10
 **Fire alarm:** handleSave skips EncodeForFile
 **Inject:** server.go:handleSave
-**Pulled:** 2026-10-27 (local) — rang: `after save: enc=utf-8`
-
+@alarm-hash: c1d2b62119de59a3
+**Pulled:** 2026-11-24 — rang, re-pulled after #279 rewrote handleSave's tail: `after save: enc=utf-8 text="# Save\\r\\n\\r\\nedited body\\r\\n"` *Earlier —* 2026-10-27 (local) — rang: `after save: enc=utf-8`
 ## Test: edits keep the file's encoding, injection 3
 **Purpose:** a further injection against the test above, which it shares
 **Refs:** crc-FileEncoding.md, crc-DB.md, crc-Server.md, R3662

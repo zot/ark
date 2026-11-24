@@ -18,7 +18,7 @@ it).
 - [x] ~~**Item 2 — `ark scan` and the scan after a schedule fires.**~~ **LANDED (2026-11-24 — `#277`.)** `/mini-spec`. See Item 2.
 - [x] ~~**Item 3 — plain `ark refresh`.**~~ **LANDED (2026-11-24 — `#278`.)** `/mini-spec`. See
       Item 3.
-- [ ] **Item 4 — saving a file from the UI.** **OPEN (#279.)**
+- [x] ~~**Item 4 — saving a file from the UI.**~~ **LANDED (2026-11-24 — `#279`.)**
       `/mini-spec`. See Item 4.
 - [ ] **Item 5 — `tmp://` writes.** **OPEN (not queued.)** Small documents; may
       be fine as they are. See Item 5.
@@ -111,6 +111,20 @@ test files call. `StaleFiles()` still runs on the actor at the top: Item 6.
 
 `handleSave` (the UI editor's save) calls `indexer.RefreshFile` inside
 `SyncVoid`. One file, but chunked on the actor while the person waits.
+
+**Repaired 2026-11-24 (#279).** `handleSave` keeps everything up to the write and
+then calls `DB.ReindexSaved` on the handler goroutine: one actor turn looks up the
+stored strategy and stamps a waited per-file scan, and the save waits off the
+actor. The watcher's event for the same write stamps the same path, so the
+supersede (R3422) leaves one store where the old path stored twice; an event
+arriving after the save's scan retired still re-splits the file, its store
+skipped by R3423. A failed re-index first answered 500, which the page showed as
+`Not saved: …` with the text left dirty, false for a file already written; DECIDED
+(Bill, 2026-11-24: "Yes, fix in #279") to fix that in this item. A failed re-index
+now answers 200 with `{"indexWarning": "the file was saved, but the index still
+has its old content: CAUSE"}`, and the page marks the save done and shows the
+warning (R4032 to R4035). `RefreshFile` stays: `scanConfigOnActor` and tests call
+it.
 
 Re-checked 2026-11-24 against the code: still so (`handleSave` → `SyncVoid` →
 `Indexer.RefreshFile` → `prepareRefresh`, `executeRefresh`). Two more things the

@@ -4649,8 +4649,18 @@ func refuseSave(w http.ResponseWriter, path, reason string) {
 	http.Error(w, reason, http.StatusForbidden)
 }
 
-// handleSave writes file content and triggers re-indexing.
-// CRC: crc-Server.md | Seq: seq-editor-endpoints.md | R1086-R1089
+// saveIndexFailedPrefix begins a save's indexWarning when the file was saved but
+// its re-index failed; the cause follows. R4034
+const saveIndexFailedPrefix = "the file was saved, but the index still has its old content: "
+
+// saveReply is a save's answer when its re-index failed: the save succeeded, so
+// the status is 200 and the warning rides in the body. R4034
+type saveReply struct {
+	IndexWarning string `json:"indexWarning"`
+}
+
+// handleSave writes file content and re-indexes it.
+// CRC: crc-Server.md | Seq: seq-editor-endpoints.md | R1086, R1087, R4032, R4033, R4034
 func (srv *Server) handleSave(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Path    string `json:"path"`
@@ -4692,18 +4702,19 @@ func (srv *Server) handleSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Trigger single-file refresh for immediate re-indexing.
-	// Look up the existing strategy from the index.
-	SyncVoid(srv.db, func(db *DB) error {
-		strategy := ""
-		if info, err := db.fts.CheckFile(req.Path); err == nil {
-			if finfo, err := db.fts.FileInfoByID(info.FileID); err == nil {
-				strategy = finfo.Strategy
-			}
-		}
-		return db.indexer.RefreshFile(req.Path, strategy)
-	})
-
+	// R4032, R4033: re-index on this goroutine, off the DB actor, coalescing
+	// with the watcher's scan of the same write.
+	failure, err := srv.db.ReindexSaved(req.Path)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if failure != nil {
+		// R4034: the file is saved, so the save succeeded; a client checking
+		// only for success is right, and the page shows the warning (R4035).
+		writeJSON(w, saveReply{IndexWarning: saveIndexFailedPrefix + failure.Error})
+		return
+	}
 	w.WriteHeader(http.StatusOK)
 }
 

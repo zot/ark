@@ -160,15 +160,30 @@ Request:
 }
 ```
 
-Response: 200 OK on success.
+Response: 200 OK once the file is written and re-indexed.
 
 The path must be an indexed file; a save is refused with 403
 otherwise, and the server logs each refused save with its path and
 reason, so a refusal is visible in `ark.log` as well as to the page.
-Write the content,
-then trigger a refresh of that single file. The watcher will also
-notice the change, but an explicit refresh avoids the debounce delay
-for immediate feedback.
+
+After writing the content, the save re-indexes the file the way the
+watcher does: the reading and chunking run off the database actor,
+with the strategy the file was indexed with, and the response waits
+until the file is stored, so a search right after the save finds the
+new text. The watcher sees the same write and asks for the same file;
+the two requests coalesce into one re-index rather than running twice.
+
+If the re-index fails (the file cannot be read or chunked, the store
+fails, or the new content yields no chunks at all), the file is still
+saved but the index keeps its old content. The save succeeded, so it
+answers 200, with a JSON body carrying the warning:
+`{"indexWarning": "the file was saved, but the index still has its old
+content: CAUSE"}`, where the cause is the error without the layers that
+only name an operation and the path (as `ark add` reports one); the
+server logs the full error. A clean save answers 200 with an empty
+body. A client that only checks for success treats a warned save as
+saved, which it is; the page also shows the warning. A refused save
+keeps its non-2xx status.
 
 ## Set Tags — `POST /set-tags`
 

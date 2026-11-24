@@ -869,13 +869,19 @@ const api = {
   },
   // R3666: a save is done only when the server accepts it. A refusal (or a
   // failed request) is reported, leaves the text dirty, and rejects.
+  // R4035: an accepted save whose re-index failed is still a save: mark it
+  // saved, then show the server's indexWarning. Every save path comes here.
   save: (p, c) => fetch('/file/save', {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({path: p, content: c}),
   }).then(async r => {
-    if (!r.ok) throw new Error((await r.text()).trim() || r.statusText);
+    const body = (await r.text()).trim();
+    if (!r.ok) throw new Error(body || r.statusText);
     savedContent = c;
+    let warning = '';
+    try { warning = JSON.parse(body).indexWarning || ''; } catch {} // a clean save's body is empty
+    if (warning) alert(warning[0].toUpperCase() + warning.slice(1));
   }).catch(err => {
     alert('Not saved: ' + err.message);
     throw err;

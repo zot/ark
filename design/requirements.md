@@ -1935,9 +1935,12 @@ Bigrams removed from microfts2 (2026-03-22). Typo tolerance now via SearchFuzzy.
 ### File Save Endpoint
 - **R1086:** `POST /save` accepts JSON body with `path` and `content` strings
 - **R1087:** Path must be an indexed file (the `IsIndexed` check) — reject with 403 if not
-- **R1088:** Writes file content, then triggers single-file refresh for immediate re-indexing
-- **R1089:** (inferred) The watcher will also notice the change, but explicit refresh avoids debounce delay
+- **~~R1088:~~** (Retired T399 — see R4032) Writes file content, then triggers single-file refresh for immediate re-indexing
+- **~~R1089:~~** (Retired T400 — see R4033) (inferred) The watcher will also notice the change, but explicit refresh avoids debounce delay
 - **R3668:** A refused save is logged with its path and reason
+- **R4032:** After writing, a save re-indexes the file through the per-file scan path (R3419) with the strategy it was indexed with, so its reading and chunking never hold the DB actor, and answers only after the path's latest scan has finished, waiting off the actor (the wait ends early when the database closes).
+- **R4033:** The watcher's event for the save's own write coalesces with the save's scan through the per-file path's supersede (R3422), so a save normally stores the file once; the save reports how the path's latest scan ended, whichever of the two it was.
+- **R4034:** A save whose re-index fails (a read, chunk or store error, or new content that yields no chunks, which leaves the old content indexed) succeeded as a save, so it answers 200 with the JSON body `{"indexWarning": "the file was saved, but the index still has its old content: CAUSE"}`, the cause as R4024 trims it; the server logs the full error. A clean save answers 200 with an empty body, and a refused save keeps its non-2xx status.
 
 ### Set Tags Endpoint
 - **R1090:** `POST /set-tags` accepts JSON body with `path` and `tags` (object of name→value pairs)
@@ -2133,6 +2136,7 @@ Bigrams removed from microfts2 (2026-03-22). Typo tolerance now via SearchFuzzy.
 ### A Refused Save
 - **R3666:** When the server rejects a save, the page shows the server's reason and does not mark the text saved
 - **R3667:** Returning to read view after a refused save stays in Edit View with the edits intact, instead of reloading
+- **R4035:** A save answered with an `indexWarning` is a save: the page marks the text saved, returning to read view leaves Edit View as after any save, and the page shows the warning text to the person; this holds for the eye button, Ctrl+S and the editor's Mod-S, all of which go through the HostAPI save.
 
 ### Content Template Externalization
 - **R1196:** Content HTML shells are loaded from `~/.ark/html/` at request time, not compiled into the binary

@@ -92,6 +92,13 @@ dirty, so returning to read view prompts again rather than discarding
 the edit. A save is never taken as done until the server has accepted
 it.
 
+A save the server accepted but could not re-index is saved, and the page
+treats it as saved: the text is no longer dirty, and returning to read view
+leaves Edit View as after any save. The page then shows the server's warning
+(that the index still has the file's old content, and why), so the person
+knows a search will not find the new text yet. This holds for every way of
+saving: the eye button, Ctrl+S, and the editor's own Mod-S.
+
 ## Returning to Read View
 
 Clicking the eye button:
