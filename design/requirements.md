@@ -1254,6 +1254,10 @@
 - **R692:** `ark fetch tmp://name` returns full content from the overlay's stored bytes, not disk
 - **R693:** `ark chunks tmp://name` works via microfts2's GetChunks which handles tmp:// paths internally
 
+### Write timing
+
+- **R4036:** Every tmp:// write (`AddTmpFile`, `UpdateTmpFile`, `AppendTmpFile`) is timed by phase: index (microfts2's read, chunk, grams and overlay insert), tags (the tag overlay), routing (`@ext` routing) and publish (the pubsub diff). A write whose phases total 5 ms or more logs one line, always on, naming the operation, path, bytes, total and the four phases.
+
 ## Feature: Bigram Search (SUPERSEDED)
 **Source:** specs/bigram-search.md
 

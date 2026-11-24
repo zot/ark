@@ -33,6 +33,18 @@ Ark's job is to:
 - Handle the search proxy optimization (local vs server)
 - Register Lua functions for UI/agent use
 
+A tmp:// write runs inside its caller's turn on the database actor
+(or the write actor), so every other request waits for it. Most writes
+are small and cost well under a millisecond, but a write's cost grows
+with the bytes it handles, and a large rewrite can hold the actor for
+tens of milliseconds. So the server times each write and logs one line
+for any that holds its caller for 5 ms or more: the operation, the
+path, the size, and how the time split between indexing (microfts2's
+read, chunk and gram work), the tag overlay, `@ext` routing and the
+pubsub publish. It is always on, because it costs a few clock reads per
+write and logs only the writes worth knowing about; it exists to show
+which callers would gain from moving their writes off the actor.
+
 ## Seamless integration
 
 Existing commands handle `tmp://` paths naturally:

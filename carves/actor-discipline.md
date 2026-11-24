@@ -20,7 +20,7 @@ it).
       Item 3.
 - [x] ~~**Item 4 — saving a file from the UI.**~~ **LANDED (2026-11-24 — `#279`.)**
       `/mini-spec`. See Item 4.
-- [ ] **Item 5 — `tmp://` writes.** **OPEN (not queued.)** Small documents; may
+- [x] ~~**Item 5 — `tmp://` writes.**~~ **LANDED (2026-11-24 — `#281`.)** Small documents; may
       be fine as they are. See Item 5.
 - [ ] **Item 6 — staleness checks on the actor.** **OPEN (not queued.)** Not
       chunking, but hashing. See Item 6.
@@ -34,6 +34,10 @@ it).
       `/mini-spec`. See Item 9.
 - [x] ~~**Item 10 — the same loop in `Scan`, `ScanAsync` and adding a directory.**~~ **LANDED (2026-11-02 — `#200`.)**
       **OPEN (not queued.)** Found by the 2026-11-02 transaction audit. See Item 10.
+- [ ] **Item 11 — the tmp publish re-parses tags the chunker already extracted.** **OPEN (#282.)**
+      **OPEN.** Found by Item 5's measurement (#281). `/mini-spec`. See Item 11.
+- [ ] **Item 12 — the scheduler rewrites its whole log on every write.** **OPEN (#283.)**
+      **OPEN.** Found by Item 5's measurement (#281). `/mini-spec`. See Item 12.
 
 ## Item 1
 
@@ -144,6 +148,17 @@ about fifteen recall, routing and pty call sites; a few go through the write
 actor. These are small generated documents, so the cost per write is low. Worth
 measuring before moving, since moving them changes when a just-written document
 becomes searchable.
+
+**Measured 2026-11-24 (#281), nothing moved.** Hermetically, writes cost in
+proportion to the bytes they handle: a 3 KB recall doc about 0.4 ms, an append
+under 0.1 ms however long the doc, a 20 KB whole-file scheduler-log rewrite about
+5 ms, a 200 KB rewrite about 100 ms, of which nearly half is the pubsub publish
+re-parsing tags the chunker already extracted. Moving writes as a class would risk
+three orderings callers rely on (publish after index, read-modify-write on one
+path, a path handed on at once) for little gain, so the recommendation is to
+reuse the extracted tags in the publish first, and to move only the callers the
+live slow-write log (R4036) shows costing something. One write runs on no actor
+at all: `pruneWatchdogDoc`, from the watcher goroutine (Item 8's direction).
 
 ## Item 6
 
@@ -268,3 +283,25 @@ unresolved files: `DB.Scan`, which runs after any write that yields schedule
 items (`processScheduleItems`), `ScanAsync` (rebuild), and `addDirectory`
 (`ark add` of a directory). All three now go through `SyncUnresolved` (R3766).
 
+## Item 11
+
+Found by Item 5's measurement (#281, 2026-11-24). Every tmp:// write publishes
+its tag diff on the actor, and `PublishTmpDiff` / `PublishTmpAppend`
+(`pubsub.go`) run `ExtractTagValues` over the content again, although the chunk
+callback has just extracted the same tags while indexing. On a 200 KB rewrite
+that publish is 45 of 103 ms; on a 3 KB recall doc it is about 66 of 390 µs.
+Let the publish take the tags the indexing already found instead of re-parsing.
+Expected to cut a rewrite's actor time by roughly 45% for every caller, with no
+change to when a document becomes searchable or when its event fires, so none of
+Item 5's three orderings is at risk. Re-measure with the R4036 phase timing.
+
+## Item 12
+
+Found by Item 5's measurement (#281, 2026-11-24). The scheduler's tmp log is
+rewritten whole on each `WriteTmpLog` (`EnsureUpcoming` reads it, changes it,
+writes it back), so its cost grows with the log: 69 µs at 93 B, 5.4 ms at 20 KB,
+hermetically. An append costs the same however long the document is (Item 5:
+a 400 B append to a 120 KB doc stays near 60 µs). Make the log append-only, or
+otherwise stop rewriting what has not changed, so its cost stays flat. This is a
+format question for the scheduler (what a reader needs from the log, and whether
+superseded entries may stay), so settle that with Bill before coding.

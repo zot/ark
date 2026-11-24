@@ -117,6 +117,9 @@ type DB struct {
 	// add's directory walk and before each add scan's compute, so a test can hold
 	// an add open and show the actor still answers. R4020
 	addHook func(stage, path string)
+	// tmpTimingHook is a test seam, nil in production: each tmp write hands it
+	// its phase timings (R4036).
+	tmpTimingHook func(tmpTiming)
 	// storeFailHook is a test seam, nil in production: a non-nil error it returns
 	// fails a scan's store in place of storing it. R4024
 	storeFailHook func(path string) error
@@ -1554,8 +1557,11 @@ func (db *DB) FTS() *microfts2.DB {
 // path → every present tag fires, R2285).
 // CRC: crc-DB.md | Seq: seq-tmp-tag-overlay.md | Seq: seq-ext-routing.md | Seq: seq-tmp-subscription.md | R663, R665, R666, R667, R668, R1948, R2012, R2016, R2281, R2285
 func (db *DB) AddTmpFile(path, strategy string, content []byte) (uint64, error) {
+	tm := startTmpTiming("add", path, len(content)) // R4036
+	defer db.reportTmpTiming(tm)
 	acc := newChunkAccumulator(db, strategy) // R2913, R3850
 	fid, err := db.fts.AddTmpFile(path, strategy, content, microfts2.WithIndexedChunkCallback(acc.indexedCallback))
+	tm.mark(tmpPhaseIndex)
 	if err != nil {
 		return 0, err
 	}
@@ -1569,14 +1575,17 @@ func (db *DB) AddTmpFile(path, strategy string, content []byte) (uint64, error) 
 	if err := db.store.UpdateTagValues(acc.chunkTags); err != nil {
 		return fid, fmt.Errorf("write tmp tags: %w", err)
 	}
+	tm.mark(tmpPhaseTags)
 	if db.indexer != nil {
 		if err := db.indexer.runOverlayExtRouting(fid, acc.chunkTags); err != nil {
 			return fid, fmt.Errorf("overlay ext routing: %w", err)
 		}
 	}
+	tm.mark(tmpPhaseRouting)
 	if db.pubsub != nil {
 		db.pubsub.PublishTmpDiff("", path, content, strategy)
 	}
+	tm.mark(tmpPhasePublish)
 	return fid, nil
 }
 
@@ -1588,8 +1597,12 @@ func (db *DB) AddTmpFile(path, strategy string, content []byte) (uint64, error) 
 // (tag, value) pairs that changed since the prior write (R2284).
 // CRC: crc-DB.md | Seq: seq-tmp-tag-overlay.md | Seq: seq-ext-routing.md | Seq: seq-tmp-subscription.md | R666, R1948, R2012, R2016, R2023, R2281, R2284
 func (db *DB) UpdateTmpFile(path, strategy string, content []byte) error {
+	tm := startTmpTiming("update", path, len(content)) // R4036
+	defer db.reportTmpTiming(tm)
 	acc := newChunkAccumulator(db, strategy) // R2913, R3850
-	if err := db.fts.UpdateTmpFile(path, strategy, content, microfts2.WithIndexedChunkCallback(acc.indexedCallback)); err != nil {
+	err := db.fts.UpdateTmpFile(path, strategy, content, microfts2.WithIndexedChunkCallback(acc.indexedCallback))
+	tm.mark(tmpPhaseIndex)
+	if err != nil {
 		return err
 	}
 	db.tmpMu.RLock()
@@ -1606,14 +1619,17 @@ func (db *DB) UpdateTmpFile(path, strategy string, content []byte) error {
 	if err := db.store.UpdateTagValues(acc.chunkTags); err != nil {
 		return fmt.Errorf("write tmp tags: %w", err)
 	}
+	tm.mark(tmpPhaseTags)
 	if db.indexer != nil {
 		if err := db.indexer.runOverlayExtRouting(fid, acc.chunkTags); err != nil {
 			return fmt.Errorf("overlay ext routing: %w", err)
 		}
 	}
+	tm.mark(tmpPhaseRouting)
 	if db.pubsub != nil {
 		db.pubsub.PublishTmpDiff("", path, content, strategy)
 	}
+	tm.mark(tmpPhasePublish)
 	return nil
 }
 
@@ -1626,8 +1642,11 @@ func (db *DB) UpdateTmpFile(path, strategy string, content []byte) error {
 // from prior content stay quiet (R2286).
 // CRC: crc-DB.md | Seq: seq-tmp-tag-overlay.md | Seq: seq-ext-routing.md | Seq: seq-tmp-subscription.md | R1948, R2012, R2016, R2281, R2286
 func (db *DB) AppendTmpFile(path, strategy string, content []byte) (uint64, error) {
+	tm := startTmpTiming("append", path, len(content)) // R4036
+	defer db.reportTmpTiming(tm)
 	acc := newChunkAccumulator(db, strategy) // R2913, R3850
 	fid, err := db.fts.AppendTmpFile(path, strategy, content, microfts2.WithIndexedChunkCallback(acc.indexedCallback))
+	tm.mark(tmpPhaseIndex)
 	if err != nil {
 		return 0, err
 	}
@@ -1641,15 +1660,74 @@ func (db *DB) AppendTmpFile(path, strategy string, content []byte) (uint64, erro
 	if err := db.store.AppendTagValues(acc.chunkTags); err != nil {
 		return fid, fmt.Errorf("write tmp tags: %w", err)
 	}
+	tm.mark(tmpPhaseTags)
 	if db.indexer != nil {
 		if err := db.indexer.runOverlayExtRouting(fid, acc.chunkTags); err != nil {
 			return fid, fmt.Errorf("overlay ext routing: %w", err)
 		}
 	}
+	tm.mark(tmpPhaseRouting)
 	if db.pubsub != nil {
 		db.pubsub.PublishTmpAppend("", path, content, strategy)
 	}
+	tm.mark(tmpPhasePublish)
 	return fid, nil
+}
+
+// The phases of a tmp write: index is microfts2's read, chunk, grams and
+// overlay insert; tags the tag-overlay write; routing the @ext routing; publish
+// the pubsub diff. R4036
+const (
+	tmpPhaseIndex = iota
+	tmpPhaseTags
+	tmpPhaseRouting
+	tmpPhasePublish
+	tmpPhases
+)
+
+// tmpSlowWrite is how long a tmp write may hold its caller (the DB actor or the
+// write actor) before it is logged. R4036
+const tmpSlowWrite = 5 * time.Millisecond
+
+// tmpTiming is one tmp write's phase durations. R4036
+type tmpTiming struct {
+	op, path    string
+	bytes       int
+	phase       [tmpPhases]time.Duration
+	start, last time.Time
+}
+
+// startTmpTiming begins timing a tmp write. Always on: a few clock reads.
+// CRC: crc-DB.md | R4036
+func startTmpTiming(op, path string, n int) *tmpTiming {
+	now := time.Now()
+	return &tmpTiming{op: op, path: path, bytes: n, start: now, last: now}
+}
+
+// mark charges the time since the last mark to phase.
+func (t *tmpTiming) mark(phase int) {
+	now := time.Now()
+	t.phase[phase] = now.Sub(t.last)
+	t.last = now
+}
+
+// total is the time from the start to the last mark.
+func (t *tmpTiming) total() time.Duration { return t.last.Sub(t.start) }
+
+// report logs a write that held its caller tmpSlowWrite or longer, and hands
+// every timing to the test hook.
+// CRC: crc-DB.md | R4036
+func (db *DB) reportTmpTiming(t *tmpTiming) {
+	if total := t.total(); total >= tmpSlowWrite {
+		us := func(d time.Duration) time.Duration { return d.Round(time.Microsecond) }
+		log.Printf("tmp: slow write %s %s %d bytes %v (index %v, tags %v, routing %v, publish %v)",
+			t.op, t.path, t.bytes, us(total),
+			us(t.phase[tmpPhaseIndex]), us(t.phase[tmpPhaseTags]),
+			us(t.phase[tmpPhaseRouting]), us(t.phase[tmpPhasePublish]))
+	}
+	if db.tmpTimingHook != nil {
+		db.tmpTimingHook(*t)
+	}
 }
 
 // RemoveTmpFile drops a tmp:// document from the overlay. Tag entries
