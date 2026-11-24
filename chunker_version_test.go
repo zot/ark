@@ -90,11 +90,11 @@ func TestVersionStaleAppendFallsBackToReindex(t *testing.T) {
 // TestStoreResultActionVersionStale: a store refused for chunker version
 // re-emits a forced scan; any other failure re-emits a plain one. R3599
 func TestStoreResultActionVersionStale(t *testing.T) {
-	refused := storeResultAction(fmt.Errorf("append x: %w", microfts2.ErrChunkerVersionStale))
+	refused := storeResultAction(fmt.Errorf("append x: %w", microfts2.ErrChunkerVersionStale), false)
 	if !refused.retire || !refused.reEmit || !refused.force {
 		t.Fatalf("version-stale refusal: got %+v, want {retire reEmit force}", refused)
 	}
-	other := storeResultAction(fmt.Errorf("disk error"))
+	other := storeResultAction(fmt.Errorf("disk error"), false)
 	if other.force {
 		t.Fatalf("plain store failure must not force: got %+v", other)
 	}

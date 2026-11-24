@@ -1781,16 +1781,17 @@ func (srv *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// CRC: crc-Server.md | Seq: seq-add.md | R2955
+// CRC: crc-Server.md | Seq: seq-add.md#1.7 | R2955, R4020, R4024
 func (srv *Server) handleAdd(w http.ResponseWriter, r *http.Request) {
 	var req addRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	if err := SyncVoid(srv.db, func(db *DB) error {
-		return db.Add(req.Paths, req.Strategy)
-	}); err != nil {
+	// R4020: AddScan runs on this handler goroutine, entering the DB actor only
+	// for short steps; the chunking runs off it.
+	failed, err := srv.db.AddScan(req.Paths, req.Strategy)
+	if err != nil {
 		// R2955: a file outside every source with no strategy is a
 		// client error (nothing to chunk against), not a server fault.
 		status := http.StatusInternalServerError
@@ -1800,7 +1801,21 @@ func (srv *Server) handleAdd(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), status)
 		return
 	}
-	writeJSON(w, map[string]string{"status": "ok"})
+	// R4024: files that failed to index come back as data. The request itself
+	// succeeded (the other files are indexed), so it is a 200; the CLI renders
+	// the list and exits non-zero.
+	if len(failed) > 0 {
+		writeJSON(w, addResponse{Status: "failed", Failed: failed})
+		return
+	}
+	writeJSON(w, addResponse{Status: "ok"})
+}
+
+// addResponse is POST /add's reply: "ok", or "failed" with the files that could
+// not be indexed. R4024
+type addResponse struct {
+	Status string       `json:"status"`
+	Failed []AddFailure `json:"failed,omitempty"`
 }
 
 func (srv *Server) handleRemove(w http.ResponseWriter, r *http.Request) {

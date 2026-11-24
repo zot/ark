@@ -383,6 +383,29 @@ to resolve against and is rejected as a client error (HTTP 400) — pass
 caller's working directory, and a PATH already in the index is a no-op that
 exits 0: `add` does not re-chunk it (the watcher and `ark refresh` do that).
 
+With a server, a file whose indexing fails (its read, chunking or store; a
+failed store is retried once first) is reported to the caller: the other
+files of the add are still indexed, and `add` prints a heading line and one
+bullet per failed file, then exits non-zero:
+
+```
+Failed to index 1 file:
+
+- `/home/me/notes/big.md`: permission denied
+```
+
+The reason is the cause alone, since the bullet already names the path:
+leading parts of the error that only name an operation and the path (`read
+PATH: open PATH:`) are dropped, and anything else is kept, such as which
+chunker failed or why a file could not be decoded. The server logs the full
+error.
+
+A clean add prints nothing, as before. A file with no content to chunk, or
+one deleted before it was read, is not a failure. The server returns the
+outcomes as data (`{"status":"failed","failed":[{"path":…,"error":…}]}` with
+HTTP 200, since the other files were indexed) and the CLI renders them; a
+file outside every source with no `--strategy` is still a 400.
+
 ### `bloodhound` — external directed hunts
 
 External-app access to the warm bloodhound ([bloodhound-cli.md](bloodhound-cli.md)).

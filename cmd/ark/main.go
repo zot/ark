@@ -1160,10 +1160,15 @@ Options:`)
 			for i, p := range paths {
 				absPaths[i] = absClientPath(p)
 			}
-			if err := proxyOK(client, "POST", "/add", map[string]any{
-				"paths": absPaths, "strategy": *strategy,
-			}); err != nil {
+			failed, err := addViaServer(client, absPaths, *strategy)
+			if err != nil {
 				return err
+			}
+			// R4024: files that failed to index are reported as baby food, and
+			// the command exits non-zero; a clean add prints nothing.
+			if len(failed) > 0 {
+				writeAddFailures(os.Stdout, failed)
+				os.Exit(1)
 			}
 			return nil
 		},
@@ -1174,6 +1179,41 @@ Options:`)
 			return nil
 		},
 	)
+}
+
+// addViaServer posts an add and returns the files the server could not
+// index. R4024
+// CRC: crc-CLI.md | Seq: seq-add.md#1.7 | R4024
+func addViaServer(client *http.Client, paths []string, strategy string) ([]ark.AddFailure, error) {
+	body, err := proxyRaw(client, "POST", "/add", map[string]any{
+		"paths": paths, "strategy": strategy,
+	})
+	if err != nil {
+		return nil, err
+	}
+	var resp struct {
+		Status string           `json:"status"`
+		Failed []ark.AddFailure `json:"failed"`
+	}
+	if err := json.Unmarshal(body, &resp); err != nil {
+		return nil, fmt.Errorf("add: unreadable server reply: %w", err)
+	}
+	return resp.Failed, nil
+}
+
+// writeAddFailures prints the files an add could not index as baby food: a
+// heading line, then one bullet per file with its reason. R4024
+// CRC: crc-CLI.md | Seq: seq-add.md#1.7 | R4024
+func writeAddFailures(w io.Writer, failed []ark.AddFailure) {
+	noun := "files"
+	if len(failed) == 1 {
+		noun = "file"
+	}
+	fmt.Fprintf(w, "Failed to index %d %s:\n\n", len(failed), noun)
+	for _, f := range failed {
+		reason := strings.Join(strings.Fields(f.Error), " ") // one line per file
+		fmt.Fprintf(w, "- `%s`: %s\n", f.Path, reason)
+	}
 }
 
 // CRC: crc-CLI.md | R74

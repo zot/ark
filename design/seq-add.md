@@ -1,7 +1,12 @@
 # Sequence: Add Files
+**Requirements:** R4020-4024
 
 Covers `ark add <file-or-dir>` and `ark scan`. When given a directory,
 walks per config and classifies files before indexing.
+
+The two flows below are `DB.Add`, the path with no server (the CLI's local
+fallback, and the tests). With a server, `POST /add` runs `DB.AddScan` (the
+last diagram): the walk and every file's chunking run off the DB actor.
 
 ## Participants
 - CLI
@@ -14,7 +19,7 @@ walks per config and classifies files before indexing.
 - microfts2
 - Librarian (EC chunk embeddings)
 
-## Flow: ark add <directory>
+## Flow: ark add <directory> (no server)
 
 ```
 CLI ──> DB.Add(path)
@@ -62,7 +67,7 @@ CLI ──> DB.Add(path)
                      └── recompute T totals for affected tagnames
 ```
 
-## Flow: ark add <file>
+## Flow: ark add <file> (no server)
 
 ```
 CLI ──> DB.Add(path, strategy)
@@ -91,4 +96,31 @@ CLI ──> DB.Add(path, strategy)
                │     └── returns map[string]uint32
                │
                └──> Store.UpdateTags(fileid, tags)
+```
+
+## Flow: ark add through a server (POST /add)
+
+```
+1. Server.handleAdd (handler goroutine, NOT on the DB actor) → DB.AddScan(paths, strategy)   (R4020)
+1.1  for each path, off the actor: absolutize (R3403); os.Stat; missing → skip and log; dir → dirs; file → files
+1.2  files: Sync on DBActor   (one actor turn for all the files)
+       1.2.1  resolveAddStrategy(path, strategy); outside every source with no strategy → ErrFileOutsideSource → HTTP 400   (R2955)
+       1.2.2  startAddScan(path, strategy) → stamp the entry, spawn the off-slot scan with scanOpts{strategy, addOnly}   (R4023)
+       1.2.3  fileScanDone(path) → a done channel for the add to wait on   (R4022)
+1.3  dirs: Sync on DBActor → capture Config, Matcher, fts.Copy(), cloned empty-file set   (R4021)
+       1.3.1  off the actor: addHook("walk"); throwaway Scanner{deferLinks}.Scan() on the snapshots   (R3433, R4021)
+       1.3.2  Sync on DBActor → applyAddWalk(results, dir):   (R4021)
+              observe deferred links; recordScannedLinks; SyncUnresolved(in-dir unresolved); CleanUnresolved   (R3766)
+              enqueueWrite(evictEmpty); ark.toml under dir → Indexer.AddFile on the actor   (R1052)
+              each other new file under dir → startAddScan(path, f.Strategy) + fileScanDone   (R4022)
+1.4  off the actor: wait for every path's outcome, or db.closeSignal; collect the failed paths as []AddFailure   (R4022, R4024)
+       1.4.1  each failure: log the full error; AddFailure.Error = addFailureCause(path, err), leading `<op> <path>: ` layers dropped   (R4024)
+1.5  OffSlotGoroutine per file (seq-file-scan-actor.md#1.3): addHook("scan"); os.Stat + CheckFile on a private copy
+       1.5.1  already indexed (fresh or stale) → retire untouched   (R73, R4023)
+       1.5.2  else compute with the given strategy, skipping the outside-source check, then store on the write slot   (R4023)
+1.6  DBActor: retireFileScanWith(path, my, outcome) deletes the entry and hands the outcome to its add waiters → AddScan's wait ends   (R4022, R4024)
+       1.6.1  prepare error (not superseded, no chunks or vanished) → the outcome is that error   (R4024)
+       1.6.2  store error, add not yet carried → take the addWait off the entry, retire, re-emit with the add's strategy, re-attach to the new entry   (R4024)
+       1.6.3  store error after the carried retry → the outcome is the error   (R4024)
+1.7  Server.handleAdd → 200 {status:"ok"} or {status:"failed", failed:[{path, error}]}; the CLI prints a heading and one bullet per failed path, exits non-zero   (R4024)
 ```

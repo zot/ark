@@ -118,13 +118,18 @@ func TestContentStalenessEscape(t *testing.T) {
 // change event; a successful store retires without re-emitting. No inline
 // reindex. R3425
 func TestStoreResultAction(t *testing.T) {
-	fail := storeResultAction(fmt.Errorf("disk error"))
+	fail := storeResultAction(fmt.Errorf("disk error"), false)
 	if !fail.retire || !fail.reEmit {
 		t.Fatalf("store failure: got %+v, want {retire:true reEmit:true}", fail)
 	}
-	ok := storeResultAction(nil)
+	ok := storeResultAction(nil, false)
 	if !ok.retire || ok.reEmit {
 		t.Fatalf("store success: got %+v, want {retire:true reEmit:false}", ok)
+	}
+	// R3425: the retry's own failure retires without another re-emit.
+	again := storeResultAction(fmt.Errorf("disk error"), true)
+	if !again.retire || again.reEmit {
+		t.Fatalf("retry's store failure: got %+v, want {retire:true reEmit:false} (no second re-emit)", again)
 	}
 }
 

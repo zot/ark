@@ -113,6 +113,13 @@ type DB struct {
 	// concurrent computes. Enforces R519 under the per-file scan-actor model.
 	// CRC: crc-FileScanActor.md | R3438
 	scanSem chan struct{}
+	// addHook is a test seam, nil in production: called off the actor before an
+	// add's directory walk and before each add scan's compute, so a test can hold
+	// an add open and show the actor still answers. R4020
+	addHook func(stage, path string)
+	// storeFailHook is a test seam, nil in production: a non-nil error it returns
+	// fails a scan's store in place of storing it. R4024
+	storeFailHook func(path string) error
 
 	// reconcilePending is set while a reconcile scan is queued but has not yet
 	// begun, so further requests merge into it instead of queueing scans of
@@ -1838,6 +1845,290 @@ func (db *DB) addDirectory(dir string) error {
 	return nil
 }
 
+// The stages addHook reports. R4020
+const (
+	addHookWalk = "walk" // before an add's off-actor directory walk
+	addHookScan = "scan" // before an add scan's off-actor compute
+)
+
+// errAddInterrupted ends an add whose scans were still running when the database
+// began closing. R4022
+var errAddInterrupted = errors.New("add interrupted: the database is closing")
+
+// AddScan is the server's `ark add`: the per-path decisions of Add, without
+// holding the DB actor for any file's chunking. It runs off the actor and enters
+// it only for short steps: resolving strategies and dispatching scans, capturing
+// a directory walk's snapshots, and applying the walk. Each file is chunked by
+// the per-file scan path (R3419), off the actor, and AddScan waits off the actor
+// until every scan it dispatched has finished, so the caller can search for what
+// it added as soon as the request returns. Without a server, Add does the same
+// work in the calling process.
+// CRC: crc-DB.md | Seq: seq-add.md#1 | R73, R3403, R4020, R4021, R4022
+func (db *DB) AddScan(paths []string, strategy string) ([]AddFailure, error) {
+	if err := SyncVoid(db, func(db *DB) error {
+		if db.config.HasErrors() {
+			return fmt.Errorf("config errors: %v", db.config.Errors)
+		}
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	// Seq: seq-add.md#1.1 | R3403: absolutize and stat off the actor.
+	var files, dirs []string
+	for _, path := range paths {
+		if !strings.HasPrefix(path, "tmp://") {
+			if abs, err := filepath.Abs(path); err == nil {
+				path = abs
+			}
+		}
+		info, err := os.Stat(path)
+		if err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				log.Printf("add: skipping %s: %v", path, err)
+				continue
+			}
+			return nil, fmt.Errorf("stat %s: %w", path, err)
+		}
+		if info.IsDir() {
+			dirs = append(dirs, path)
+		} else {
+			files = append(files, path)
+		}
+	}
+	var done []addPending
+	if len(files) > 0 {
+		// Seq: seq-add.md#1.2 | R2955: every strategy resolves before any file is
+		// dispatched, so a file outside every source adds nothing of the batch.
+		chans, err := Sync(db, func(db *DB) ([]addPending, error) {
+			strategies := make([]string, len(files))
+			for i, f := range files {
+				st, err := db.resolveAddStrategy(f, strategy)
+				if err != nil {
+					return nil, err
+				}
+				strategies[i] = st
+			}
+			out := make([]addPending, 0, len(files))
+			for i, f := range files {
+				out = append(out, db.startAddScan(db.indexer, f, strategies[i]))
+			}
+			return out, nil
+		})
+		if err != nil {
+			return nil, err
+		}
+		done = append(done, chans...)
+	}
+	for _, dir := range dirs {
+		chans, err := db.addDirectoryScan(dir)
+		if err != nil {
+			return nil, err
+		}
+		done = append(done, chans...)
+	}
+	return db.waitAddScans(done)
+}
+
+// AddFailure is one file an add could not index, with the reason. R4024
+type AddFailure struct {
+	Path  string `json:"path"`
+	Error string `json:"error"`
+}
+
+// addPending is one dispatched add scan: the path, and the channel its outcome
+// arrives on. R4022, R4024
+type addPending struct {
+	path    string
+	outcome <-chan error
+}
+
+// addWalkSnap is what an add's off-actor directory walk reads instead of shared
+// actor state. R4021
+type addWalkSnap struct {
+	cfg     *Config
+	matcher *Matcher
+	fts     *microfts2.DB
+	empties *EmptyFiles
+}
+
+// addDirectoryScan walks the configured sources off the actor, as the reconcile
+// walk does, then applies the walk for dir on the actor and returns the done
+// channels of the scans it dispatched. Off the DB actor.
+// CRC: crc-DB.md | Seq: seq-add.md#1.3 | R3433, R4021
+func (db *DB) addDirectoryScan(dir string) ([]addPending, error) {
+	snap, err := Sync(db, func(db *DB) (addWalkSnap, error) {
+		var empties *EmptyFiles
+		if db.scanner.emptyFiles != nil {
+			empties = db.scanner.emptyFiles.Clone()
+		}
+		return addWalkSnap{db.config, db.matcher, db.fts.Copy(), empties}, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	// Seq: seq-add.md#1.3.1: a throwaway Scanner on private copies; deferred
+	// links keep it off the actor-owned LinkTable. R3433
+	if db.addHook != nil {
+		db.addHook(addHookWalk, dir) // test seam, nil in production. R4020
+	}
+	walker := NewScanner(snap.cfg, snap.matcher, snap.fts, snap.empties)
+	walker.deferLinks = true
+	results, err := walker.Scan()
+	if err != nil {
+		return nil, err
+	}
+	return Sync(db, func(db *DB) ([]addPending, error) {
+		return db.applyAddWalk(results, dir)
+	})
+}
+
+// applyAddWalk applies an add's off-actor walk for dir: the link and unresolved
+// metadata the inline walk wrote, the empty-file eviction, and a scan for every
+// new file under dir. The shared empty-file set is not swapped in, so a
+// reconcile walk in flight cannot have its clone overwritten; an empty file is at
+// worst reported again by the next walk, and eviction is idempotent. On the DB
+// actor.
+// CRC: crc-DB.md | Seq: seq-add.md#1.3.2 | R1052, R1648, R3383, R3766, R4021, R4022
+func (db *DB) applyAddWalk(results *ScanResults, dir string) ([]addPending, error) {
+	for _, linkPath := range results.PendingLinks { // R3433: deferred classification
+		db.observeScannedLink(results, linkPath)
+	}
+	db.recordScannedLinks(results) // R3383
+	under := func(p string) bool {
+		abs, _ := filepath.Abs(p)
+		return abs == dir || strings.HasPrefix(abs, dir+string(filepath.Separator))
+	}
+	var inDir []UnresolvedRecord
+	for _, u := range results.NewUnresolved {
+		if under(u.Path) {
+			inDir = append(inDir, u)
+		}
+	}
+	if _, err := db.store.SyncUnresolved(inDir); err != nil { // R3766
+		return nil, fmt.Errorf("track unresolved: %w", err)
+	}
+	if err := db.store.CleanUnresolved(); err != nil {
+		return nil, fmt.Errorf("clean unresolved: %w", err)
+	}
+	if empties := results.EmptyFiles; len(empties) > 0 { // R1648
+		db.enqueueWrite(func(ftsCopy *microfts2.DB) {
+			evictEmpty(ftsCopy, empties)
+		})
+	}
+	var done []addPending
+	for _, f := range results.NewFiles {
+		if !under(f.Path) {
+			continue
+		}
+		if filepath.Base(f.Path) == "ark.toml" { // R1052: config files stay on the actor
+			if _, err := db.indexer.AddFile(f.Path, f.Strategy); err != nil &&
+				!errors.Is(err, microfts2.ErrNoChunks) && !errors.Is(err, microfts2.ErrAlreadyIndexed) && !errors.Is(err, os.ErrNotExist) {
+				log.Printf("add: config %s: %v", f.Path, err)
+			}
+			continue
+		}
+		done = append(done, db.startAddScan(db.indexer, f.Path, f.Strategy))
+	}
+	return done, nil
+}
+
+// startAddScan dispatches one file of an add through the per-file scan path with
+// its strategy and addOnly, and returns what the add waits on. The add's options
+// ride on the entry's addWait, so a carried retry scans as the add would. On the
+// DB actor.
+// CRC: crc-FileScanActor.md | Seq: seq-add.md#1.2.2 | R4022, R4023, R4024
+func (db *DB) startAddScan(idx *Indexer, path, strategy string) addPending {
+	opts := scanOpts{strategy: strategy, addOnly: true}
+	db.startFileScanOpts(idx, path, opts)
+	ch := db.fileScanDone(path)
+	if fs := db.fileScans[path]; fs != nil {
+		fs.add.opts = opts
+	}
+	return addPending{path: path, outcome: ch}
+}
+
+// fileScanDone returns a channel that receives path's outcome when its registry
+// entry retires (nil, or the scan's error) and is then closed. With no entry (a
+// config file's synchronous scan has already retired, or the database is
+// closing) it is already closed, reading nil. On the DB actor.
+// CRC: crc-FileScanActor.md | Seq: seq-add.md#1.2.3 | R4022, R4024
+func (db *DB) fileScanDone(path string) <-chan error {
+	ch := make(chan error, 1)
+	fs := db.fileScans[path]
+	if fs == nil {
+		close(ch)
+		return ch
+	}
+	if fs.add == nil {
+		fs.add = &addWait{}
+	}
+	fs.add.chans = append(fs.add.chans, ch)
+	return ch
+}
+
+// waitAddScans waits, off the DB actor, for every dispatched add scan's outcome,
+// or for the database to begin closing, and returns the paths that failed.
+// CRC: crc-DB.md | Seq: seq-add.md#1.4 | R4022, R4024
+func (db *DB) waitAddScans(done []addPending) ([]AddFailure, error) {
+	var failed []AddFailure
+	for _, p := range done {
+		select {
+		case err := <-p.outcome:
+			if err != nil {
+				// Seq: seq-add.md#1.4.1 | R4024: the caller gets the cause; the
+				// server keeps the whole chain.
+				log.Printf("add: %s failed: %v", p.path, err)
+				failed = append(failed, AddFailure{Path: p.path, Error: addFailureCause(p.path, err)})
+			}
+		case <-db.closeSignal:
+			return failed, errAddInterrupted
+		}
+	}
+	return failed, nil
+}
+
+// addFailureCause is err's message without the leading layers that only name
+// an operation and path: ark wraps a scan error as "<op> <path>: %w" and os
+// wraps it again as "open <path>: …", so the bullet that already names path
+// reads `read P: open P: permission denied` without this. It strips while the
+// next layer is exactly lowercase operation words followed by the path, and
+// stops at the first layer that says anything else, so a chunker's name, an
+// encoding explanation or a non-path context ("append resume: …") is never
+// dropped. Unwrapping to the innermost error would lose exactly those.
+// CRC: crc-DB.md | Seq: seq-add.md#1.4.1 | R4024
+func addFailureCause(path string, err error) string {
+	msg := err.Error()
+	sep := path + ": "
+	for {
+		i := strings.Index(msg, sep)
+		if i <= 0 || !isOperationWords(msg[:i-1]) || msg[i-1] != ' ' {
+			return msg
+		}
+		msg = msg[i+len(sep):]
+	}
+}
+
+// isOperationWords reports whether s is one or more lowercase words separated by
+// single spaces ("read", "split file", "reindex orphan cleanup"). R4024
+func isOperationWords(s string) bool {
+	if s == "" || s[0] == ' ' || s[len(s)-1] == ' ' {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c == ' ' {
+			if s[i-1] == ' ' {
+				return false
+			}
+			continue
+		}
+		if c < 'a' || c > 'z' {
+			return false
+		}
+	}
+	return true
+}
+
 // evictEmpty drops any previously-indexed path entries for empty
 // files reported by Scanner. microfts2 owns chunk refcounting, so
 // we only remove the path — chunks may still be referenced by other
@@ -2475,6 +2766,41 @@ func (db *DB) IndexPathsAsync(paths []string) error {
 type fileScan struct {
 	changeNum uint64
 	reuse     map[[32]byte]*microfts2.PreparedChunk // R3429: nil until first deposit
+	// add is what `ark add` requests wait on for this path; told the outcome of
+	// whichever scan of the path retires the entry. R4022, R4024
+	add *addWait
+	// retried marks the scan reEmitFileChange started after a failed store; its
+	// own failure is not re-emitted. Reset by every stamp. R3425
+	retried bool
+}
+
+// addWait is the `ark add` side of a registry entry: the outcome channels, the
+// add's options (so a carried retry scans as the add would), and whether the one
+// retry after a failed store has been carried. DB-actor state. R4024
+type addWait struct {
+	chans   []chan error
+	opts    scanOpts
+	carried bool
+}
+
+// deliver hands outcome to every waiting add and closes its channel. Nil-safe.
+func (a *addWait) deliver(outcome error) {
+	if a == nil {
+		return
+	}
+	for _, ch := range a.chans {
+		ch <- outcome // buffered 1, one send per channel
+		close(ch)
+	}
+}
+
+// scanOpts is how a scan was asked for. force re-chunks in place (R3568); an add
+// scan carries the strategy to use, whatever source the file is in, and addOnly,
+// which leaves an already-indexed file untouched (R73). R4023
+type scanOpts struct {
+	force    bool
+	strategy string
+	addOnly  bool
 }
 
 // reuseResult is one reuse-map consultation on the DB actor: superseded reports
@@ -2557,10 +2883,13 @@ type storeOutcome struct {
 // another chunker version re-emits a forced scan: a plain one would prepare the
 // same append and meet the same refusal on every retry. R3425, R3599
 // CRC: crc-FileScanActor.md | Seq: seq-file-scan-actor.md#1.10.2 | R3425, R3599
-func storeResultAction(err error) storeOutcome {
+func storeResultAction(err error, retried bool) storeOutcome {
 	return storeOutcome{
 		retire: true,
-		reEmit: err != nil,
+		// R3425: a failed store is re-scanned once. A failure of that retry is
+		// final until the next real change, or a broken file is re-stored in a
+		// hot loop (measured 2026-11-24: 11,606 attempts in one second).
+		reEmit: err != nil && !retried,
 		force:  errors.Is(err, microfts2.ErrChunkerVersionStale),
 	}
 }
@@ -2581,6 +2910,7 @@ func (db *DB) stampFileScan(path string) uint64 {
 		db.fileScans[path] = fs
 	}
 	fs.changeNum = db.scanSeq
+	fs.retried = false // R3425: a new scan gets its own one retry
 	return db.scanSeq
 }
 
@@ -2597,8 +2927,16 @@ func (db *DB) fileScanCurrent(path string, my uint64) bool {
 // retire-vs-new-event race. Signals write-idle when the registry empties. R3424
 // CRC: crc-FileScanActor.md | Seq: seq-file-scan-actor.md#1.10 | R3424
 func (db *DB) retireFileScanIfCurrent(path string, my uint64) {
+	db.retireFileScanWith(path, my, nil)
+}
+
+// retireFileScanWith is retireFileScanIfCurrent carrying the scan's outcome to
+// the entry's add waiters: nil, or the error that stopped it. On the DB actor.
+// CRC: crc-FileScanActor.md | Seq: seq-add.md#1.6 | R3424, R4022, R4024
+func (db *DB) retireFileScanWith(path string, my uint64, outcome error) {
 	if fs := db.fileScans[path]; fs != nil && fs.changeNum == my {
 		delete(db.fileScans, path)
+		fs.add.deliver(outcome) // R4022, R4024: the path's latest scan is over
 		db.checkWriteIdle()
 		if len(db.fileScans) == 0 {
 			db.releaseAfterScanBurst()
@@ -2660,6 +2998,12 @@ func (db *DB) startFileScan(idx *Indexer, path string) {
 // startFileScanWith is startFileScan, optionally forced: a forced scan re-chunks
 // the whole file in place even when it is unchanged or has only grown (R3568).
 func (db *DB) startFileScanWith(idx *Indexer, path string, force bool) {
+	db.startFileScanOpts(idx, path, scanOpts{force: force})
+}
+
+// startFileScanOpts is startFileScan with the scan's options. On the DB actor.
+// CRC: crc-FileScanActor.md | Seq: seq-file-scan-actor.md#1.2 | R3419, R3433, R4023
+func (db *DB) startFileScanOpts(idx *Indexer, path string, opts scanOpts) {
 	if db.Closing() {
 		return // R3869: no new scan once closing; the next start rescans
 	}
@@ -2684,7 +3028,7 @@ func (db *DB) startFileScanWith(idx *Indexer, path string, force bool) {
 	// runtime.NumCPU() preparations run at once and the actor never blocks. R3438
 	db.spawn(workerFileScan, func() { // R3870
 		db.runScanBounded(func(release func()) {
-			db.prepareFileScan(prepIdx, cfg, path, my, force, release)
+			db.prepareFileScan(prepIdx, cfg, path, my, opts, release)
 		})
 	})
 }
@@ -2743,7 +3087,8 @@ func (db *DB) scanConfigOnActor(idx *Indexer, path string, my uint64) {
 // startFileScan captured on the actor. idx is copy-bound (idx.fts is a private
 // fts.Copy).
 // CRC: crc-FileScanActor.md | Seq: seq-file-scan-actor.md#1.3 | R3419, R3426, R3433
-func (db *DB) prepareFileScan(idx *Indexer, cfg *Config, path string, my uint64, force bool, release func()) {
+func (db *DB) prepareFileScan(idx *Indexer, cfg *Config, path string, my uint64, opts scanOpts, release func()) {
+	force := opts.force
 	// R3612: every path but the hand-off to finishFileScan ends the scan here.
 	handedOff := false
 	defer func() {
@@ -2751,6 +3096,9 @@ func (db *DB) prepareFileScan(idx *Indexer, cfg *Config, path string, my uint64,
 			release()
 		}
 	}()
+	if opts.addOnly && db.addHook != nil {
+		db.addHook(addHookScan, path) // test seam, nil in production. R4020
+	}
 	fi, statErr := os.Stat(path)
 	status, checkErr := idx.fts.CheckFile(path) // private copy — off-actor safe
 	known := checkErr == nil && status.FileID != 0
@@ -2780,12 +3128,23 @@ func (db *DB) prepareFileScan(idx *Indexer, cfg *Config, path string, my uint64,
 		SyncVoid(db, func(db *DB) error { db.retireFileScanIfCurrent(path, my); return nil })
 		return
 	}
-	src, rel, ok := findSourceIn(cfg, path)
-	if !ok {
+	// R73, R4023: an add leaves an indexed file as it is, even a stale one; the
+	// watcher and `ark refresh` keep it current.
+	if opts.addOnly && known {
 		SyncVoid(db, func(db *DB) error { db.retireFileScanIfCurrent(path, my); return nil })
 		return
 	}
-	strategy := cfg.StrategyForFile(rel, src.Strategies)
+	// R4023: an add scan brings its strategy (explicit, or resolved from the
+	// file's source when the add was dispatched), so it needs no source here.
+	strategy := opts.strategy
+	if strategy == "" {
+		src, rel, ok := findSourceIn(cfg, path)
+		if !ok {
+			SyncVoid(db, func(db *DB) error { db.retireFileScanIfCurrent(path, my); return nil })
+			return
+		}
+		strategy = cfg.StrategyForFile(rel, src.Strategies)
+	}
 
 	// R3428-R3431: the gate carries per-chunk reuse + changeNum preemption for the
 	// full-file compute; its map hops run on the DB actor.
@@ -2800,9 +3159,14 @@ func (db *DB) prepareFileScan(idx *Indexer, cfg *Config, path string, my uint64,
 		}
 		// Nothing to store — retire so a later event re-scans cleanly. When
 		// superseded this is a no-op (changeNum != my); the newer scan keeps the
-		// entry and its already-cached grams.
+		// entry and its already-cached grams. Seq: seq-add.md#1.6.1 | R4024: a
+		// real failure is the outcome an add waiting on the path is told.
+		outcome := err
+		if errors.Is(err, errScanSuperseded) || errors.Is(err, microfts2.ErrNoChunks) || errors.Is(err, os.ErrNotExist) {
+			outcome = nil
+		}
 		SyncVoid(db, func(db *DB) error {
-			db.retireFileScanIfCurrent(path, my)
+			db.retireFileScanWith(path, my, outcome)
 			return nil
 		})
 		return
@@ -2831,28 +3195,42 @@ func (db *DB) finishFileScan(path string, prep *scanPrep, my uint64, release fun
 	db.enqueueWrite(func(ftsCopy *microfts2.DB) {
 		defer release() // R3612: after the store, even one that fails or panics
 		idx := db.indexer.withFTS(ftsCopy)
-		err := idx.storeScan(prep)
+		var err error
+		if db.storeFailHook != nil {
+			err = db.storeFailHook(path) // test seam, nil in production. R4024
+		}
+		if err == nil {
+			err = idx.storeScan(prep)
+		}
 		db.drainWriteSchedule(idx)
 		// R3424/R3425: retire on the actor; re-emit one bounded change event on
 		// failure. Fire-and-forget back to the actor is safe from a write
 		// goroutine (the loop is free to receive).
 		svc(db.svc, func() {
-			act := storeResultAction(err)
+			fs := db.fileScans[path]
+			act := storeResultAction(err, fs != nil && fs.changeNum == my && fs.retried) // R3425
 			if err == nil {
 				db.scanBytesSinceRelease += prep.chunkedBytes() // R3602
 			}
 			if act.reEmit {
 				log.Printf("index: store %s failed (%v) — re-scanning once", path, err)
 			}
+			// Seq: seq-add.md#1.6.2 | R4024: an add waiting on this path is carried
+			// to the retry once, so it hears the retry's outcome; after that the
+			// failure is its outcome (seq-add.md#1.6.3).
+			var carry *addWait
+			if act.reEmit {
+				carry = db.takeAddForRetry(path, my)
+			}
 			if act.retire {
-				db.retireFileScanIfCurrent(path, my)
+				db.retireFileScanWith(path, my, err)
 			}
 			// R3579: the file's new chunks now exist, so it can be embedded.
 			if err == nil && db.onFileStored != nil {
 				db.onFileStored(path)
 			}
 			if act.reEmit {
-				db.reEmitFileChange(path, act.force)
+				db.reEmitFileChange(path, act.force, carry)
 			}
 		})
 	})
@@ -2862,8 +3240,58 @@ func (db *DB) finishFileScan(path string, prep *scanPrep, my uint64, release fun
 // machinery so a failed store is re-scanned once — bounded, never an inline
 // full reindex (R3425). On the DB actor; the post defers to the queue tail.
 // CRC: crc-FileScanActor.md | Seq: seq-file-scan-actor.md#1.10.1 | R3425
-func (db *DB) reEmitFileChange(path string, force bool) {
-	db.Do(func(db *DB) { db.startFileScanWith(db.indexer, path, force) })
+func (db *DB) reEmitFileChange(path string, force bool, carry *addWait) {
+	db.Do(func(db *DB) {
+		opts := scanOpts{force: force}
+		if carry != nil {
+			// R4024: the retry of an add's failed store scans as the add would.
+			opts.strategy, opts.addOnly = carry.opts.strategy, carry.opts.addOnly
+		}
+		db.startFileScanOpts(db.indexer, path, opts)
+		if fs := db.fileScans[path]; fs != nil {
+			fs.retried = true // R3425: this retry's own failure is final
+		}
+		if carry != nil {
+			db.attachAdd(path, carry) // R4024: the add's waiters move to the retry
+		}
+	})
+}
+
+// takeAddForRetry takes path's add waiters off its entry for the retry of a
+// failed store, the first time only; after that it returns nil and the failure
+// is delivered at retire. On the DB actor.
+// CRC: crc-FileScanActor.md | Seq: seq-add.md#1.6.2 | R4024
+func (db *DB) takeAddForRetry(path string, my uint64) *addWait {
+	fs := db.fileScans[path]
+	if fs == nil || fs.changeNum != my || fs.add == nil || fs.add.carried {
+		return nil
+	}
+	carry := fs.add
+	carry.carried = true
+	fs.add = nil
+	return carry
+}
+
+// attachAdd hangs carried add waiters on path's new entry. With no entry the
+// retry already ended (a config file scans synchronously) or never started (the
+// database is closing). On the DB actor.
+// CRC: crc-FileScanActor.md | Seq: seq-add.md#1.6.2 | R4024
+func (db *DB) attachAdd(path string, carry *addWait) {
+	fs := db.fileScans[path]
+	if fs == nil {
+		if db.Closing() {
+			carry.deliver(errAddInterrupted)
+		} else {
+			carry.deliver(nil)
+		}
+		return
+	}
+	if fs.add == nil {
+		fs.add = carry
+		return
+	}
+	fs.add.chans = append(fs.add.chans, carry.chans...)
+	fs.add.carried = true
 }
 
 // SyncLinkPath brings the link table in line with one path, and records a

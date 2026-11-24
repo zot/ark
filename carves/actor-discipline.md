@@ -14,7 +14,7 @@ it).
 
 ## Status
 
-- [ ] **Item 1 — `ark add`.** **OPEN (not queued.)** `/mini-spec`. See Item 1.
+- [x] ~~**Item 1 — `ark add`.**~~ **LANDED (2026-11-24 — `#276`.)** `/mini-spec`. See Item 1.
 - [ ] **Item 2 — `ark scan` and the scan after a schedule fires.** **OPEN (not
       queued.)** `/mini-spec`. See Item 2.
 - [ ] **Item 3 — plain `ark refresh`.** **OPEN (not queued.)** `/mini-spec`. See
@@ -41,6 +41,28 @@ it).
 `ark add` (`POST /add`) wraps `db.Add` in `SyncVoid`; `Add` calls
 `indexer.AddFile` for a file, or per file for a directory, so every file added
 is chunked on the DB actor. Move it to the scan path.
+
+Re-checked 2026-11-24 against the code: still so (`handleAdd` → `SyncVoid` →
+`DB.Add` → `Indexer.AddFile` → microfts2 `AddFileWithContent`, read, chunk and
+store fused). The directory form is worse than the line above says:
+`addDirectory` first runs `db.scanner.Scan()`, a walk of **every** configured
+source, on the actor, then keeps only the new files under the added directory
+and chunks each one there. So `ark add some/dir` holds the actor for a full
+source walk as well as the chunking. The walk is Item 2's problem arriving
+through another door; this item should take it off the actor too, or scan only
+the added directory.
+
+**Repaired 2026-11-24 (#276).** With a server, `/add` runs `DB.AddScan` on the
+handler goroutine: each file goes through the per-file scan path, a directory's
+walk runs off the actor on snapshots exactly as the reconcile walk does, and the
+request waits off the actor until its scans retire (DECIDED, Bill, 2026-11-24:
+the add still returns once its files are stored). `DB.Add` stays as the
+no-server path. The rule lives in `specs/main.md` and R4020 to R4023.
+Item 2 can reuse the same walk-off, apply-on shape (`addDirectoryScan`), and
+nothing here changed Item 6's hashing.
+DECIDED (Bill, 2026-11-24): a file that fails to index is reported to the `ark add`
+caller as baby food with a non-zero exit (R4024), not only logged. The same pass
+bounded a failed store's re-emit to once (R3425), which had been unbounded.
 
 ## Item 2
 

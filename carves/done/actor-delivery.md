@@ -20,9 +20,13 @@ gaps follow the part list as prose, since they are not parts.
 - [x] ~~**Item 2 — tell ui-engine (`ark-messenger`).**~~ **SENT (2026-08-01.)**
       A cross-project message rather than a change made from this repo, so it
       lands as *sent* rather than as a commit here.
-- [ ] **Item 3 — cost (`/mini-spec` if taken).** **DEFERRED**, not
-      merely unstarted — the capacity half was settled by Item 1's DECIDED, and
-      what remains is an unmeasured cost question nobody has needed answered.
+- [x] ~~**Item 3 — cost (`/mini-spec` if taken).**~~ **DECIDED (Bill, 2026-11-24): accept the cost as built; no change.**
+      The four open questions below are answered; nothing is left to measure
+      or build.
+
+**FINISHED (Bill, 2026-11-24).** Item 1 landed, Item 2 was sent, and Item 3 was
+decided as accepting the cost. The banked gaps below stay open in
+`design/design.md`.
 
 Banked from Item 1, as gaps rather than parts: **O191**, the operation-object
 audit surface reaches only part of the read paths; and **O192**, post-after-stop
@@ -292,16 +296,21 @@ queue wants a depth warning is open.
 
 ## Open questions
 
-- [ ] **1. Channel capacity**, now that the loop cannot be held. A very small
+- [x] **1. Channel capacity**, now that the loop cannot be held. A very small
   buffer may be sufficient, since the queue absorbs the backlog.
-- [ ] **2. Should the internal queue be bounded, or report depth?** It replaces
+  **DECIDED (Bill, 2026-11-24):** it doesn't matter. The channel's messages are
+  taken off very quickly, because the work happens in another goroutine.
+- [x] **2. Should the internal queue be bounded, or report depth?** It replaces
   unbounded parked goroutines with an unbounded slice, which is strictly cheaper
   but still unbounded.
-- [ ] **3. Is the goroutine-per-closure cost acceptable on the hot path**, or does
+  **DECIDED (Bill, 2026-11-24):** no need to bound it.
+- [x] **3. Is the goroutine-per-closure cost acceptable on the hot path**, or does
   the DB actor's closure mix skew small enough to want an inline fast path? An
   inline path reintroduces head-of-line blocking, so the answer is probably
   "accept," but it should be measured rather than assumed.
-- [ ] **4. A better name**, for the carve and for the guarantee itself.
+  **DECIDED (Bill, 2026-11-24):** accept it; goroutines are cheap.
+- [x] **4. A better name**, for the carve and for the guarantee itself.
+  **DECIDED (Bill, 2026-11-24):** no need to rename.
 
 ## Where decisions go as parts land
 

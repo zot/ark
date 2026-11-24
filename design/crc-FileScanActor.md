@@ -1,5 +1,5 @@
 # FileScanActor
-**Requirements:** R3419-3433, R3438, R3599, R3600, R3612
+**Requirements:** R3419-3433, R3438, R3599, R3600, R3612, R4020, R4022-4024
 
 The per-file scan machinery that moves index compute (chunk + trigram + token)
 off the write slot. A registry of in-flight scans lives on the DB actor; each
@@ -19,6 +19,17 @@ orchestration on the actor) and `indexer.go` (the prepare/store split).
   entry, so a stale compute from a retired-and-recreated entry cannot collide
   with a fresh one. (R3421)
 - fileScan.changeNum: the stamp for the path's currently-authoritative scan. (R3421)
+- fileScan.add (*addWait): what an `ark add` waits on for this path — its
+  outcome channels, the add's scanOpts, and whether its one carried retry has
+  been used. Each channel receives the outcome of the scan that retires the
+  entry (whichever scan of the path that is: nil, or its read/chunk/store error)
+  and is then closed, so the add learns how the path's latest scan ended.
+  DB-actor state. (R4022, R4024)
+- scanOpts: how a scan was asked for — force (R3568), and for an add, the
+  strategy to use and addOnly. (R4023)
+- addHook (test seam, nil in production): called off the actor before an add's
+  directory walk and before each add scan's compute, so a test can hold the add
+  open and show the actor still answers. (R4020)
 - fileScan.reuse: map[[32]byte]*microfts2.PreparedChunk — the per-path chunk-hash
   → grams reuse map, keyed on microfts2's authoritative `SplitChunk.Hash`. Lives
   in the registry entry, survives across superseded scans of the path, DB-actor
@@ -49,9 +60,32 @@ orchestration on the actor) and `indexer.go` (the prepare/store split).
   on-actor path — os.Stat, CheckFile, deleted/dir/outside-source classification,
   and add/refresh/remove — because a dependent content write must see the chunker
   registered first (R1052). (R1052, R3433)
+- startAddScan(idx, path, strategy) (on the DB actor): startFileScanOpts with
+  the add's strategy and addOnly, then fileScanDone(path) for the add to wait on.
+  An `ark.toml` still goes through scanConfigOnActor. (R4020, R4022, R4023)
+- fileScanDone(path) (on the DB actor): a channel that receives path's outcome
+  when its registry entry retires; already closed (reading nil) when there is no
+  entry (a config file's synchronous scan retires before it returns). (R4022)
+- retireFileScanWith(path, my, outcome) (on the DB actor): retireFileScanIfCurrent
+  with the scan's outcome, handed to the entry's add waiters as it deletes the
+  entry; retireFileScanIfCurrent is retireFileScanWith(…, nil). A prepare error
+  other than supersession, no chunks or a vanished file is an outcome; so is a
+  store error. (R4024)
+- On a failed store with add waiters not yet carried, finishFileScan takes the
+  addWait off the entry before retiring it and reEmitFileChange re-dispatches
+  the retry with the add's strategy and addOnly, re-attaching the addWait to the
+  new entry, so the add reports the retry's outcome. A second failure is
+  delivered: the carry is bounded to one. (R4024)
+- fileScan.retried: set on the entry reEmitFileChange starts after a failed
+  store, reset by every stamp; storeResultAction(err, retried) re-emits only when
+  it is false, so a failed path is re-scanned once and a failure of that retry is
+  final until the next real change. Before 2026-11-24 nothing bounded it: a
+  store that kept failing was re-emitted about 11,000 times a second. (R3425)
 - prepareFileScan (off-slot goroutine, no write txn): classify a content file off
   the actor — os.Stat, CheckFile on the private fts copy, and the
-  deleted/dir/outside-source decision against the captured Config snapshot — then
+  deleted/dir/outside-source decision against the captured Config snapshot (an
+  add scan skips the source check and uses its given strategy, and retires an
+  already-indexed file untouched, R4023) — then
   run the compute (prepareScan) and post the registry touches (delete enqueue,
   retire, or finishFileScan's store) back on the actor. (R3419, R3426, R3433)
 - prepareScan (off-slot goroutine, no write txn): read the file, compute

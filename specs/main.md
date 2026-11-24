@@ -229,6 +229,23 @@ HTTP 400, never a server-side 500. An explicit `--strategy` is always
 honored, so any file (in or out of a source) can still be added by
 naming its strategy.
 
+**Adding through a server does not hold the database.** With a server
+running, `ark add` chunks each file the way the watcher and the reconcile
+do: the reading, chunking and gram computation run off the database actor,
+and only the store step runs on it, so every other request (`ark status`, a
+search) keeps being answered while a large add is in progress. Adding a
+directory also walks the configured sources off the actor, as the startup
+reconcile does, and then indexes only the new files under the added
+directory. The request still returns when its files are indexed, so `ark
+add x` followed by `ark search` finds `x`; the waiting happens outside the
+actor. A file that fails to index (its read, chunking or store, a failed store
+being retried once first) is reported back to the caller, who sees a short
+list of the failed paths and their reasons and a non-zero exit; the other files
+of the add are still indexed. When a newer change to the same file overtook
+the add's own scan, the add reports how that newer scan ended. Without a
+server, `ark add` indexes directly in the calling process, which holds the index
+alone anyway.
+
 **No rule means no action.** Files that don't match any include or
 exclude pattern are not indexed and not ignored — they're held in an
 "unresolved" list. The user must provide a rule or explicit decision.
