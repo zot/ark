@@ -136,7 +136,7 @@ func TestVanishedBatches(t *testing.T) {
 // R3803, R3804
 func TestRefreshRemovesVanishedAndHoldsEmptied(t *testing.T) {
 	db, _, paths := removalFixture(t, "first", "second")
-	db.config = &Config{Sources: []Source{{Dir: db.dbPath}}}
+	setTestConfig(db, &Config{Sources: []Source{{Dir: db.dbPath}}})
 	if err := os.Remove(paths["first"]); err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +186,7 @@ func TestStaleAndMissing(t *testing.T) {
 func TestRefreshAsyncRemovesVanished(t *testing.T) {
 	db, _, paths := removalFixture(t, "first", "second")
 	if err := SyncVoid(db, func(db *DB) error {
-		db.config = &Config{Sources: []Source{{Dir: db.dbPath}}}
+		setTestConfig(db, &Config{Sources: []Source{{Dir: db.dbPath}}})
 		return nil
 	}); err != nil {
 		t.Fatal(err)

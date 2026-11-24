@@ -465,7 +465,7 @@ func TestStore_ClearAllRecall_WipesAcrossSubstrates(t *testing.T) {
 func TestRecall_Propose_MinSimilarityFloor(t *testing.T) {
 	l, db := setupFileBackedRecall(t)
 	floor := 0.5
-	db.config.Recall.MinProposeSimilarity = &floor
+	db.Config().Recall.MinProposeSimilarity = &floor
 
 	cInput, _ := indexLine(t, db, "input.txt", "apple banana cherry")
 	cTarget, _ := indexLine(t, db, "target.txt", "apple banana grape")
@@ -508,7 +508,7 @@ func TestRecall_Propose_NoModelIsNoOp(t *testing.T) {
 	db.search = &Searcher{
 		fts:       db.fts,
 		store:     db.store,
-		config:    &Config{},
+		cfg:       fixedConfig(&Config{}),
 		librarian: l,
 	}
 

@@ -176,11 +176,12 @@ is ongoing tech debt.
 
 ### The configuration is copy-on-write
 
-The parsed `ark.toml` (`Config`) is read from many goroutines. The scanner,
-search, the indexer and the link table each hold it, and the reconcile walk
-takes it off the actor for the length of a scan. So a `Config`, once
-published, is never written again. A change is made to a deep copy, and
-the copy is installed by pointing every holder at it at once: a source
+The parsed `ark.toml` (`Config`) is read from many goroutines: the DB
+actor, the write actor, HTTP handlers, the watcher, the scheduler's timers,
+and the reconcile walk, which takes it off the actor for the length of a
+scan. So a `Config`, once published, is never written again. A change is
+made to a deep copy, and the copy is installed by publishing it to the
+config vendor (below), the one place a current `Config` lives: a source
 added, a pattern added or removed, a strategy, a log pairing, glob
 expansion, and the built-in sources ensured at startup and after a
 reload. A reader holding the old one keeps a consistent view until it
@@ -200,8 +201,8 @@ anything shared.
 Found 2026-10-28: the reconcile walk's "snapshot" was the live pointer, so
 `ark config add-source` while a walk ran was a data race.
 
-Installing is actor work. The holders' fields are actor state, so a config
-is installed on the DB actor wherever the install is asked for: the
+Installing is actor work, so a config is installed on the DB actor
+wherever the install is asked for: the
 watcher's reload when `ark.toml` settles and the schedule-suppress
 handler's reload both post `ReloadConfig` to the actor rather than running
 it on their own goroutines.
@@ -221,6 +222,58 @@ Found 2026-11-09: the race detector reported the watch loop reading the
 DB's `Config` while the reconcile path installed a new one. Reading the
 code the next day showed the opposite direction too: both reloads ran the
 install itself off the actor.
+
+### The config vendor: one home, read once per operation
+
+The published `Config` has exactly one home, the **config vendor**: a small
+closure actor of its own that holds the current pointer. Installing hands
+it the new `Config`, synchronously, from the DB actor. Anyone may ask it
+for the current one, from any goroutine, on or off any actor. The DB, the
+scanner, the searcher, the indexer and the event scheduler keep no `config`
+field of their own; `DB.Config()` is the vending call.
+
+**The vendor is a leaf.** Its closures only read or replace the one
+pointer, and it calls no other actor synchronously, ever. That is what
+makes a synchronous call into it safe from inside the DB actor (or any
+other): a synchronous call into a different actor deadlocks only if that
+actor can call back, and a leaf cannot. A test reads the vendor's source
+and fails on any synchronous actor call in it.
+
+**Read once per operation.** A published `Config` is immutable, so a
+snapshot taken when an operation starts is as safe as a fresh read, and
+consistent for the whole operation besides. So an operation vends once and
+reads its snapshot throughout: a method that consults the config more than
+once takes `cfg := db.Config()` at its top, `withFTS` vends once when it
+binds a view and the view answers `Config()` from that snapshot, and a
+per-file scan reads the `Config` its scan captured. No per-file or
+per-chunk loop vends; it reads the snapshot its loop's owner took. A
+reader never keeps a `Config` past its operation. The one exception is a
+holder that is handed every install, the watch loop's one-slot handoff
+above.
+
+**After the database closes** the vendor answers every request with the
+last `Config` it held, without running a closure, so a late reader on a
+shutdown path gets a valid, final `Config` instead of waiting forever on a
+stopped actor.
+
+Two holders are still written by the install rather than reading the
+vendor, both on the DB actor: the link table (`SetConfig`), whose config
+reads are actor-only by its own design, and the matcher's dotfiles flag,
+which the add walk reads off the actor, a race on a reload that flips
+`dotfiles` (gap O297).
+
+Decided 2026-11-24 (Bill: "One home, per-op snapshot"), after a census
+found 17 `Config()` calls and 12 `withFTS` binds reading the DB's fields off
+the actor (5 of the binds on the write actor), and 105 reads of a `config`
+field that never went through `Config()`.
+
+### The watchdog prune runs on the DB actor
+
+After a reload the watcher prunes the watchdog `tmp://` documents (entries
+for tags that are now schedule tags, or now subscribed). Pruning reads a
+document and rewrites it, so it runs on the DB actor in one turn, like any
+other `tmp://` write, and the read-modify-write cannot interleave with
+another writer.
 
 ### Raciness is a property of the caller, not the reader
 

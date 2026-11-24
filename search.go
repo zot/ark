@@ -336,7 +336,7 @@ type Searcher struct {
 	// crc-LinkTable.md. A search runs before the scanner exists in some
 	// tests, so a nil table simply resolves nothing.
 	links     *LinkTable
-	config    *Config
+	cfg       configRef // R4039: the vendor, or a withFTS view's snapshot
 	librarian *Librarian
 }
 
@@ -347,11 +347,17 @@ type Searcher struct {
 // resolves result paths through fts.FileIDPaths). Shares store, config,
 // and the librarian back-reference. CRC: crc-Searcher.md | R3163
 func (s *Searcher) withFTS(fts *microfts2.DB) *Searcher {
+	return s.withFTSConfig(fts, s.cfg.snapshot()) // R4041: one vend per bind
+}
+
+// withFTSConfig is withFTS with the bind's snapshot already taken, so a DB
+// view and its Searcher view share one vend. R4041
+func (s *Searcher) withFTSConfig(fts *microfts2.DB, cfg configRef) *Searcher {
 	return &Searcher{
 		fts:       fts,
 		links:     s.links,
 		store:     s.store,
-		config:    s.config,
+		cfg:       cfg,
 		librarian: s.librarian,
 	}
 }
@@ -1011,18 +1017,19 @@ func BuildChunkFilters(rows []ChunkFilterRow, links *LinkTable, cache *microfts2
 // explicit filter.
 // CRC: crc-Searcher.md | R939, R940, R2951, R3584, R3590
 func (s *Searcher) defaultExcludes(opts SearchOpts) (fence, noise []string) {
-	if s.config == nil {
+	cfg := s.cfg.get() // R4041: one snapshot for both lists
+	if cfg == nil {
 		return nil, nil
 	}
 	if !opts.System {
-		fence = s.config.SystemExcludes()
+		fence = cfg.SystemExcludes()
 	}
-	return fence, s.noiseExcludes(opts)
+	return fence, noiseExcludes(cfg, opts)
 }
 
 // noiseExcludes is the R939/R940 rule: search_exclude applies unless the
 // caller narrowed to an explicit file set.
-func (s *Searcher) noiseExcludes(opts SearchOpts) []string {
+func noiseExcludes(cfg *Config, opts SearchOpts) []string {
 	if len(opts.FilterFiles) > 0 || len(opts.ExcludeFiles) > 0 {
 		return nil
 	}
@@ -1031,7 +1038,7 @@ func (s *Searcher) noiseExcludes(opts SearchOpts) []string {
 			return nil
 		}
 	}
-	return s.config.SearchExcludes()
+	return cfg.SearchExcludes()
 }
 
 // withDefaultExcludes returns opts with the whole default scope appended to
@@ -2473,7 +2480,7 @@ func (s *Searcher) SearchGrouped(query string, opts SearchOpts) ([]GroupedResult
 		if k == 0 {
 			k = 20
 		}
-		ar, err := ResolveAboutFilters(opts.ChunkFilters, opts.About, k*2, s.librarian, s.store, s.config)
+		ar, err := ResolveAboutFilters(opts.ChunkFilters, opts.About, k*2, s.librarian, s.store, s.cfg.get())
 		if err != nil {
 			return nil, err
 		}
@@ -2565,7 +2572,7 @@ func (s *Searcher) groupResults(results []SearchResultEntry, tokenPatterns []*re
 			groups[r.FileID] = g
 			order = append(order, r.FileID)
 		}
-		pdfZoom := s.config.PdfPreviewZoom
+		pdfZoom := s.cfg.get().PdfPreviewZoom
 		if pdfZoom <= 0 {
 			pdfZoom = 1.5
 		}

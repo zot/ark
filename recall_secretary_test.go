@@ -85,7 +85,7 @@ func TestAssistantText(t *testing.T) {
 // dropped; other chunks and other sessions are unaffected.
 func TestDropCooledCandidates(t *testing.T) {
 	_, db := setupRecall(t)
-	db.config.Recall.SurfaceCooldown = "24h"
+	db.Config().Recall.SurfaceCooldown = "24h"
 	w := NewRecallWatcher(db, nil, db.store, nil)
 
 	if err := db.store.MarkSurfaced("sess-A", 100); err != nil {
@@ -106,7 +106,7 @@ func TestDropCooledCandidates(t *testing.T) {
 // floor (no candidates dropped). R2893
 func TestDropCooledCandidates_Disabled(t *testing.T) {
 	_, db := setupRecall(t)
-	db.config.Recall.SurfaceCooldown = "0"
+	db.Config().Recall.SurfaceCooldown = "0"
 	w := NewRecallWatcher(db, nil, db.store, nil)
 	if err := db.store.MarkSurfaced("sess-A", 100); err != nil {
 		t.Fatal(err)

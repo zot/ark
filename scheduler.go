@@ -189,11 +189,12 @@ type ScheduleEvent struct {
 // value is the right answer.
 // CRC: crc-EventScheduler.md | R3397
 func (es *EventScheduler) MarkSuppressed(events []ScheduleEvent) {
-	if es.config == nil {
+	cfg := es.cfg.get() // R4041: one snapshot for this call
+	if cfg == nil {
 		return
 	}
 	for i := range events {
-		events[i].Suppressed = es.config.IsSuppressed(events[i].Tag)
+		events[i].Suppressed = cfg.IsSuppressed(events[i].Tag)
 	}
 }
 
@@ -202,6 +203,7 @@ func (es *EventScheduler) MarkSuppressed(events []ScheduleEvent) {
 // If gaps is true, only returns past events without matching @ack: entries.
 // R1027, R1041, R1043
 func (es *EventScheduler) QueryRange(start, end time.Time, tag string, gaps bool) []ScheduleEvent {
+	cfg := es.cfg.get() // R4041: one snapshot for this call
 	var events []ScheduleEvent
 	if es.scheduleDir == "" {
 		return events
@@ -254,7 +256,7 @@ func (es *EventScheduler) QueryRange(start, end time.Time, tag string, gaps bool
 							Source: c.Source,
 							Spec:   spec,
 						}
-						applyDefaultDuration(&ev, es.config.DefaultDuration(c.Event), loc)
+						applyDefaultDuration(&ev, cfg.DefaultDuration(c.Event), loc)
 						events = append(events, ev)
 					}
 					next = ComputeNext(spec, next, notAfter)
@@ -271,7 +273,7 @@ func (es *EventScheduler) QueryRange(start, end time.Time, tag string, gaps bool
 							Source:  c.Source,
 							Spec:    spec,
 						}
-						applyDefaultDuration(&ev, es.config.DefaultDuration(c.Event), loc)
+						applyDefaultDuration(&ev, cfg.DefaultDuration(c.Event), loc)
 						events = append(events, ev)
 					}
 				}
@@ -281,7 +283,7 @@ func (es *EventScheduler) QueryRange(start, end time.Time, tag string, gaps bool
 				if err != nil {
 					continue
 				}
-				if def := es.config.DefaultDuration(c.Event); def != "" && dr.End == dr.Start {
+				if def := cfg.DefaultDuration(c.Event); def != "" && dr.End == dr.Start {
 					if def == "all-day" {
 						dr.AllDay = true
 						dr.End = time.Date(dr.Start.Year(), dr.Start.Month(), dr.Start.Day(), 23, 59, 59, 0, loc)
@@ -455,7 +457,7 @@ type EventScheduler struct {
 	stopCh      chan struct{}
 	reporter    ErrorReporter                           // nil = log only
 	scheduleDir string                                  // ~/.ark/schedule/
-	config      *Config                                 // schedule tag declarations
+	cfg         configRef                               // R4039: the server's vendor, or a fixed Config (CLI, tests); schedule tag declarations
 	WriteTmpLog func(path string, content []byte) error // set by caller for tmp:// log writes
 	ReadTmpLog  func(path string) ([]byte, error)       // set by caller for tmp:// log reads
 }
@@ -470,7 +472,7 @@ func NewEventScheduler(pubsub *PubSub, reporter ErrorReporter, scheduleDir strin
 		stopCh:      make(chan struct{}),
 		reporter:    reporter,
 		scheduleDir: scheduleDir,
-		config:      config,
+		cfg:         fixedConfig(config),
 	}
 }
 
@@ -861,11 +863,12 @@ func WriteLogFile(path string, chunks []LogChunk) error {
 //
 // CRC: crc-EventScheduler.md | Seq: seq-spec-change.md | R2778, R2809, R2812, R2815, R2816, R2817, R2818, R2819, R2820, R2825, R2826, R2835
 func (es *EventScheduler) EnsureUpcoming(tag, value, sourcePath string) error {
-	if es.config == nil {
+	cfg := es.cfg.get() // R4041: one snapshot for this call
+	if cfg == nil {
 		return nil
 	}
 	// R2835: suppressed tags don't arm.
-	if es.config.IsSuppressed(tag) {
+	if cfg.IsSuppressed(tag) {
 		return nil
 	}
 
@@ -879,7 +882,7 @@ func (es *EventScheduler) EnsureUpcoming(tag, value, sourcePath string) error {
 		notBefore, notAfter, spec = ExtractBounds(value, now.Location())
 	}
 
-	lifecycle := es.config.Lifecycle(tag)
+	lifecycle := cfg.Lifecycle(tag)
 
 	// Build the chunk in memory — used both for queue arming and
 	// (for audit-bearing lifecycles) as the persisted shape.
@@ -1055,6 +1058,7 @@ func parseLogChunks(content []byte) ([]LogChunk, error) {
 // anything currently due.
 // CRC: crc-EventScheduler.md | R812, R874, R875, R876, R2810, R2818, R2821
 func (es *EventScheduler) ScanScheduleLogs() error {
+	cfg := es.cfg.get() // R4041: one snapshot for the whole scan
 	if es.scheduleDir == "" {
 		return nil
 	}
@@ -1084,7 +1088,7 @@ func (es *EventScheduler) ScanScheduleLogs() error {
 
 			// R2810: drop chunks whose tag is no longer scheduled or
 			// whose source no longer passes the schedule filter.
-			if !es.chunkInCurrentConfig(c) {
+			if !es.chunkInCurrentConfig(cfg, c) {
 				log.Printf("schedule: dropping %s chunk for %s (retired by current config)",
 					c.Event, c.Source)
 				modified = true
@@ -1148,27 +1152,14 @@ func (es *EventScheduler) ScanScheduleLogs() error {
 // filter for that tag. Used by ScanScheduleLogs to retire entries
 // after the user tightens [schedule].tags or [schedule].exclude_files.
 // CRC: crc-EventScheduler.md | R2810
-func (es *EventScheduler) chunkInCurrentConfig(c *LogChunk) bool {
-	if es.config == nil {
+func (es *EventScheduler) chunkInCurrentConfig(cfg *Config, c *LogChunk) bool {
+	if cfg == nil {
 		return true
 	}
-	if !es.config.IsScheduleTag(c.Event) {
+	if !cfg.IsScheduleTag(c.Event) {
 		return false
 	}
-	return es.config.MatchesScheduleFilterForTag(c.Source, c.Event)
-}
-
-// SetConfig swaps the scheduler's config pointer. Called from the
-// watch loop's config-reload settle path so subsequent IsScheduleTag
-// / Lifecycle / IsSuppressed / DefaultDuration lookups see the
-// reloaded ark.toml. Without this, the scheduler keeps a stale
-// pointer captured at NewEventScheduler time and reload-driven
-// re-arming would use the pre-edit config.
-// CRC: crc-EventScheduler.md
-func (es *EventScheduler) SetConfig(cfg *Config) {
-	es.mu.Lock()
-	defer es.mu.Unlock()
-	es.config = cfg
+	return cfg.MatchesScheduleFilterForTag(c.Source, c.Event)
 }
 
 // DropAll empties the priority queue. Used by the watch-loop
@@ -1365,6 +1356,7 @@ func (es *EventScheduler) resetTimer() {
 // fire delivers the head event and reschedules if recurring.
 // CRC: crc-EventScheduler.md | Seq: seq-scheduling.md | seq-chimes.md | R2778, R806, R807, R877
 func (es *EventScheduler) fire() {
+	cfg := es.cfg.get() // R4041: one snapshot for this call
 	es.mu.Lock()
 	if es.queue.Len() == 0 {
 		es.mu.Unlock()
@@ -1399,7 +1391,7 @@ func (es *EventScheduler) fire() {
 	// value override above stays — chime subscribers still receive an
 	// RFC 3339 "now" tick rather than the source recurrence string.
 	switch {
-	case event.Path != "" && es.config != nil && es.config.Lifecycle(event.Tag) != LifecycleNone:
+	case event.Path != "" && cfg != nil && cfg.Lifecycle(event.Tag) != LifecycleNone:
 		// Audit-bearing lifecycle ("disk"/"tmp"): append fired entry
 		// to the audit chunk and re-enqueue. (R2823, R2824, R2826, R2827)
 		es.fireLogMutate(event)
@@ -1432,10 +1424,11 @@ func (es *EventScheduler) fire() {
 // audit destination (disk vs tmp:// — never called for "none").
 // CRC: crc-EventScheduler.md | Seq: seq-tmp-audit-trim.md | R2823, R2824, R2827, R2828, R2829
 func (es *EventScheduler) fireLogMutate(event *ScheduledEvent) {
-	if es.config == nil {
+	cfg := es.cfg.get() // R4041: one snapshot for this call
+	if cfg == nil {
 		return
 	}
-	lifecycle := es.config.Lifecycle(event.Tag)
+	lifecycle := cfg.Lifecycle(event.Tag)
 	if lifecycle == LifecycleNone {
 		return
 	}
@@ -1473,7 +1466,7 @@ func (es *EventScheduler) fireLogMutate(event *ScheduledEvent) {
 
 	// R906, R2827: log files are rotatable — log_cap trim drops the older
 	// half of @ark-event-fired: entries before append once at cap.
-	cap := es.config.LogCap(event.Tag)
+	cap := cfg.LogCap(event.Tag)
 	if len(c.Fired)+1 > cap {
 		drop := min(len(c.Fired)+1-cap/2, len(c.Fired))
 		c.Fired = c.Fired[drop:]
@@ -1486,7 +1479,7 @@ func (es *EventScheduler) fireLogMutate(event *ScheduledEvent) {
 	// loop, so check-gap entries for them would accumulate unboundedly
 	// and pollute tmp://watchdog/missed-events on every restart's
 	// ScanCheckGaps pass.
-	if es.config.DefaultDuration(event.Tag) != "" && !slices.Contains(c.CheckGaps, stamp) {
+	if cfg.DefaultDuration(event.Tag) != "" && !slices.Contains(c.CheckGaps, stamp) {
 		c.CheckGaps = append(c.CheckGaps, stamp)
 	}
 

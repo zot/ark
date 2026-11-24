@@ -29,7 +29,7 @@ func TestIsWatchableDirMatchesScannerDescent(t *testing.T) {
 		DefaultExclude: []string{".git/", "node_modules/"},
 		Sources:        []Source{{Dir: dir}},
 	}
-	db := &DB{config: cfg, matcher: &Matcher{Dotfiles: cfg.Dotfiles}}
+	db := &DB{cfg: fixedConfig(cfg), matcher: &Matcher{Dotfiles: cfg.Dotfiles}}
 
 	// The Scanner descends a directory iff Classify(isDir=true) is not Excluded
 	// (scanner.go). The watcher must make the identical decision.
@@ -109,7 +109,7 @@ func TestClassifyEventDivertsLinkPaths(t *testing.T) {
 		DefaultInclude: []string{"*.md"},
 	}
 	srv := &Server{
-		db:           &DB{config: cfg, matcher: &Matcher{}},
+		db:           &DB{cfg: fixedConfig(cfg), matcher: &Matcher{}},
 		ignoredPaths: make(map[string]struct{}),
 		watchConfig:  cfg,
 	}

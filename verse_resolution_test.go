@@ -133,7 +133,7 @@ func TestVirtualBookAddressResolves(t *testing.T) {
 	db := setupBibleDB(t)
 	// The hook is what classifies the virtual namespace as bible; without it
 	// the address would never reach the bible resolver.
-	if err := db.activateSourceChunkers(db.config); err != nil {
+	if err := db.activateSourceChunkers(db.Config()); err != nil {
 		t.Fatalf("activateSourceChunkers: %v", err)
 	}
 
@@ -208,7 +208,7 @@ func TestBareBibleTargetStillResolves(t *testing.T) {
 // see the test design for what the dispatch actually buys. R2377, R3179, R3220.
 func TestRangeAnchorOnNonBibleFileUnaffected(t *testing.T) {
 	_, db := setupRecall(t)
-	db.config.Sources = []Source{{Dir: db.dbPath}}
+	db.Config().Sources = []Source{{Dir: db.dbPath}}
 
 	path := filepath.Join(db.dbPath, "notes.md")
 	if err := os.WriteFile(path, []byte("alpha\nbravo\ncharlie\n"), 0o644); err != nil {

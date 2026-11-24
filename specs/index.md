@@ -108,6 +108,11 @@ the write actor (which writes on its own copy, then `InvalidateCaches` back
 on the actor). bbolt is MVCC-safe, so bbolt `View` reads are exempt — only
 the Go caches above them are protected.
 
+The published `Config` follows the same discipline by a different route: it
+lives only in the config vendor, a leaf actor; an operation vends once and
+reads that immutable snapshot throughout (`withFTS` vends at bind), and no
+holder keeps a `Config` field of its own.
+
 Invariant: **no off-actor goroutine touches the shared original's Go
 caches.** A bare `db.fts.FileIDPaths` / `FileInfoByID` / `SearchFuzzy` off
 the actor is a latent data race (this is what O154 was).

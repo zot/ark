@@ -77,7 +77,7 @@ func TestStatusUsesStoredStaleCount(t *testing.T) {
 		t.Fatal(err)
 	}
 	db := newTestDB(idx, dir)
-	db.config = &Config{}
+	setTestConfig(db, &Config{})
 
 	// Make the file genuinely stale on disk: different content AND a distinctly
 	// different mtime, so a live StaleFiles walk classifies it "stale".
@@ -140,7 +140,7 @@ func TestStatusTotalsMatchFileRecords(t *testing.T) {
 		}
 	}
 	db := newTestDB(idx, dir)
-	db.config = &Config{}
+	setTestConfig(db, &Config{})
 
 	paths, err := db.fts.FileIDPaths()
 	if err != nil {

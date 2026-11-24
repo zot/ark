@@ -51,7 +51,7 @@ var _ = Version // anchor for the migration's removal Rn refs
 type DB struct {
 	fts     *microfts2.DB
 	store   *Store
-	config  *Config
+	cfg     configRef // R4039: the vendor (live) or a withFTS view's snapshot
 	matcher *Matcher
 	// configSink is the watch loop's one-slot handoff: each install offers
 	// the new Config there (R3866). Nil without a watcher; set and used only
@@ -91,10 +91,10 @@ type DB struct {
 	writeQueue       []func(*microfts2.DB) // queued write closures
 	closeOnce        sync.Once             // R3779: Close runs once; later callers share closeErr
 	closeErr         error
-	writing          bool                 // true while a write goroutine is in flight
-	onWriteComplete  func([]scheduleItem) // callback for schedule items from write goroutines
-	onFileStored     func(path string)    // R3579: on the actor, after a scan's index writes for path landed
-	writeIdleWaiters []chan struct{}      // R2989: one-shot signals when the write queue drains; actor-only
+	writing          bool                           // true while a write goroutine is in flight
+	onWriteComplete  func([]scheduleItem)           // callback for schedule items from write goroutines
+	onFileStored     func(path string, cfg *Config) // R3579: on the actor, after a scan's index writes for path landed; cfg is the scan's snapshot (R4041)
+	writeIdleWaiters []chan struct{}                // R2989: one-shot signals when the write queue drains; actor-only
 
 	// Per-file scan actor registry (R3420). One entry per changed path with an
 	// in-flight scan, each carrying the changeNum stamp of its authoritative
@@ -489,16 +489,19 @@ func OpenWithTimeout(dbPath string, timeout time.Duration) (*DB, error) {
 	db := &DB{
 		fts:           fts,
 		store:         store,
-		config:        config,
+		cfg:           configRef{vendor: newConfigVendor(config)}, // R4039
 		matcher:       matcher,
 		scanner:       scanner,
 		closeSignal:   make(chan struct{}), // R3872: made before any worker can read it
-		search:        &Searcher{fts: fts, store: store, config: config, links: scanner.Links()},
+		search:        &Searcher{fts: fts, store: store, links: scanner.Links()},
 		dbPath:        dbPath,
 		svc:           newChanSvc(chanSvcSlots),
 		chunkerByName: make(map[string]any),
 		scanSem:       make(chan struct{}, runtime.NumCPU()),
 	}
+	// R4039: the live scanner and searcher read the DB's vendor, not a copy.
+	db.scanner.cfg = db.cfg
+	db.search.cfg = db.cfg
 
 	// CRC: crc-DB.md | R370, R382, R2273, R2386, R2389
 	// Register built-in chunkers (must happen on every Open, not just
@@ -541,7 +544,7 @@ func OpenWithTimeout(dbPath string, timeout time.Duration) (*DB, error) {
 	if err := db.addChunker("pdf", db.pdfChunker); err != nil {
 		log.Printf("warning: register pdf chunker: %v", err)
 	}
-	db.indexer = &Indexer{fts: fts, store: store, config: config, pdfChunker: db.pdfChunker, bibleChunker: db.bibleChunker}
+	db.indexer = &Indexer{fts: fts, store: store, cfg: db.cfg, pdfChunker: db.pdfChunker, bibleChunker: db.bibleChunker}
 
 	db.recordConfigParse(nil) // R3652: this open loaded ark.toml
 
@@ -772,14 +775,14 @@ func (db *DB) withFTS(fts *microfts2.DB) *DB {
 	cp := &DB{
 		fts:        fts,
 		store:      db.store,
-		config:     db.config,
+		cfg:        db.cfg.snapshot(), // R4041: one vend per bind
 		matcher:    db.matcher,
 		pdfChunker: db.pdfChunker,
 		dbPath:     db.dbPath,
 		extmap:     db.extmap,
 	}
 	if db.search != nil {
-		cp.search = db.search.withFTS(fts)
+		cp.search = db.search.withFTSConfig(fts, cp.cfg) // the view's one vend
 	}
 	return cp
 }
@@ -938,6 +941,7 @@ func (db *DB) Close() error {
 }
 
 func (db *DB) close() error {
+	defer db.closeConfigVendor() // R4043: late readers get the final Config
 	if db.svc != nil {
 		db.drain() // R3869: running workers end before the actor stops
 		// R3780: stop, but keep the handle. A write still running finishes
@@ -1350,24 +1354,35 @@ func (db *DB) SetPubSub(ps *PubSub) {
 }
 
 // Config returns the current configuration.
-func (db *DB) Config() *Config { return db.config }
-func (db *DB) Store() *Store   { return db.store }
+// Config vends the current Config, or answers a withFTS view's snapshot. An
+// operation that reads the config more than once takes one snapshot; no
+// per-file or per-chunk loop calls this. R4039, R4041
+func (db *DB) Config() *Config { return db.cfg.get() }
+
+// closeConfigVendor fixes the vendor's final Config. A DB built without one
+// (tests) has nothing to close. R4043
+func (db *DB) closeConfigVendor() {
+	if db.cfg.vendor != nil {
+		db.cfg.vendor.close()
+	}
+}
+func (db *DB) Store() *Store { return db.store }
 
 // ConfigPath returns the path to ark.toml.
 // CRC: crc-DB.md | R24 — config file lives in the database directory
 func (db *DB) ConfigPath() string { return filepath.Join(db.dbPath, "ark.toml") }
 
 // SaveConfig writes the current config to disk and re-validates.
-func (db *DB) SaveConfig() error { return db.config.SaveConfig(db.ConfigPath()) }
+func (db *DB) SaveConfig() error { return db.Config().SaveConfig(db.ConfigPath()) }
 
 // MutateConfig changes the configuration copy-on-write: fn edits a Clone, and
 // on success the Clone is installed whole. A published Config is never
 // written, so a goroutine holding the old one (the off-actor reconcile walk)
 // keeps a consistent view; a failed fn installs nothing. Every config write
 // goes through here. Callers that run beside a server call it on the DB actor.
-// CRC: crc-DB.md | R3673
+// CRC: crc-DB.md | R4039
 func (db *DB) MutateConfig(fn func(*Config) error) error {
-	next := db.config.Clone()
+	next := db.Config().Clone()
 	if err := fn(next); err != nil {
 		return err
 	}
@@ -1375,15 +1390,18 @@ func (db *DB) MutateConfig(fn func(*Config) error) error {
 	return nil
 }
 
-// installConfig publishes cfg: every holder of the configuration is pointed at
-// it at once. The one place a Config is published, and so the one place a
-// change is announced. On the actor (R3865).
-// CRC: crc-DB.md | R3673, R3675, R3700, R3702, R3865
+// installConfig publishes cfg to the config vendor, its only home, so every
+// later vend answers it. The one place a Config is published, and so the one
+// place a change is announced. On the actor (R3865); the synchronous publish is
+// safe because the vendor is a leaf (R4040). A DB built without a vendor
+// (tests) keeps cfg as its fixed Config.
+// CRC: crc-DB.md | R4039, R4040, R3675, R3700, R3702, R3865
 func (db *DB) installConfig(cfg *Config) {
-	db.config = cfg
-	db.scanner.config = cfg
-	db.search.config = cfg
-	db.indexer.config = cfg
+	if db.cfg.vendor != nil {
+		db.cfg.vendor.publish(cfg)
+	} else {
+		db.cfg = fixedConfig(cfg)
+	}
 	db.matcher.Dotfiles = cfg.Dotfiles
 	db.scanner.Links().SetConfig(cfg)
 	offerConfig(db.configSink, cfg) // Seq: seq-file-change.md#3.1 | R3866
@@ -1533,15 +1551,15 @@ func (db *DB) ReloadConfig() error {
 	return nil
 }
 
-// IsIndexable reports whether db.config would index path. On the actor; the
+// IsIndexable reports whether db.Config() would index path. On the actor; the
 // watch loop asks its own copy instead (R3867).
 // CRC: crc-DB.md | R392, R3867
-func (db *DB) IsIndexable(path string) bool { return db.config.IsIndexable(path) }
+func (db *DB) IsIndexable(path string) bool { return db.Config().IsIndexable(path) }
 
 // IsWatchableDir reports whether the live watcher should descend into dir
-// under db.config. On the actor; the watch loop asks its own copy (R3867).
+// under db.Config(). On the actor; the watch loop asks its own copy (R3867).
 // CRC: crc-DB.md | R2952, R3867
-func (db *DB) IsWatchableDir(path string) bool { return db.config.IsWatchableDir(path) }
+func (db *DB) IsWatchableDir(path string) bool { return db.Config().IsWatchableDir(path) }
 
 // FTS returns the microfts2 database (for creating ChunkCaches).
 func (db *DB) FTS() *microfts2.DB {
@@ -1818,8 +1836,9 @@ var ErrFileOutsideSource = errors.New("file is outside every configured source; 
 // CRC: crc-DB.md | R35 — Add walks source directories per config (addDirectory
 // applies the include/exclude classification during the walk)
 func (db *DB) Add(paths []string, strategy string) error {
-	if db.config.HasErrors() {
-		return fmt.Errorf("config errors: %v", db.config.Errors)
+	cfg := db.Config() // R4041: one snapshot for this operation
+	if cfg.HasErrors() {
+		return fmt.Errorf("config errors: %v", cfg.Errors)
 	}
 
 	for _, path := range paths {
@@ -1845,7 +1864,7 @@ func (db *DB) Add(paths []string, strategy string) error {
 				return err
 			}
 		} else {
-			fileStrategy, err := db.resolveAddStrategy(path, strategy)
+			fileStrategy, err := db.resolveAddStrategy(cfg, path, strategy)
 			if err != nil {
 				return err
 			}
@@ -1867,7 +1886,7 @@ func (db *DB) Add(paths []string, strategy string) error {
 // nothing to resolve against and yields ErrFileOutsideSource.
 //
 // CRC: crc-DB.md | Seq: seq-add.md | R2954, R2955
-func (db *DB) resolveAddStrategy(path, strategy string) (string, error) {
+func (db *DB) resolveAddStrategy(cfg *Config, path, strategy string) (string, error) {
 	if strategy != "" {
 		return strategy, nil
 	}
@@ -1875,11 +1894,11 @@ func (db *DB) resolveAddStrategy(path, strategy string) (string, error) {
 	if err != nil {
 		abs = path
 	}
-	src, rel, ok := db.findSourceForPath(abs)
+	src, rel, ok := findSourceIn(cfg, abs) // R4041: the caller's snapshot
 	if !ok {
 		return "", fmt.Errorf("%w: %s", ErrFileOutsideSource, path)
 	}
-	return db.config.StrategyForFile(rel, src.Strategies), nil
+	return cfg.StrategyForFile(rel, src.Strategies), nil
 }
 
 func (db *DB) addDirectory(dir string) error {
@@ -1944,8 +1963,8 @@ var errAddInterrupted = errors.New("add interrupted: the database is closing")
 // CRC: crc-DB.md | Seq: seq-add.md#1 | R73, R3403, R4020, R4021, R4022
 func (db *DB) AddScan(paths []string, strategy string) ([]AddFailure, error) {
 	if err := SyncVoid(db, func(db *DB) error {
-		if db.config.HasErrors() {
-			return fmt.Errorf("config errors: %v", db.config.Errors)
+		if cfg := db.Config(); cfg.HasErrors() {
+			return fmt.Errorf("config errors: %v", cfg.Errors)
 		}
 		return nil
 	}); err != nil {
@@ -1978,9 +1997,10 @@ func (db *DB) AddScan(paths []string, strategy string) ([]AddFailure, error) {
 		// Seq: seq-add.md#1.2 | R2955: every strategy resolves before any file is
 		// dispatched, so a file outside every source adds nothing of the batch.
 		chans, err := Sync(db, func(db *DB) ([]addPending, error) {
+			cfg := db.Config() // R4041: one snapshot for the batch
 			strategies := make([]string, len(files))
 			for i, f := range files {
-				st, err := db.resolveAddStrategy(f, strategy)
+				st, err := db.resolveAddStrategy(cfg, f, strategy)
 				if err != nil {
 					return nil, err
 				}
@@ -1988,7 +2008,7 @@ func (db *DB) AddScan(paths []string, strategy string) ([]AddFailure, error) {
 			}
 			out := make([]addPending, 0, len(files))
 			for i, f := range files {
-				out = append(out, db.startAddScan(db.indexer, f, strategies[i]))
+				out = append(out, db.startAddScan(cfg, db.indexer, f, strategies[i]))
 			}
 			return out, nil
 		})
@@ -2041,14 +2061,15 @@ type addWalkSnap struct {
 // CRC: crc-DB.md | Seq: seq-add.md#1.3, seq-add.md#2.1 | R3433, R4021, R4025
 func (db *DB) walkOffActor(hookPath string) (*ScanResults, error) {
 	snap, err := Sync(db, func(db *DB) (addWalkSnap, error) {
-		if db.config.HasErrors() {
-			return addWalkSnap{}, fmt.Errorf("config errors: %v", db.config.Errors)
+		snapCfg := db.Config() // R4041: one snapshot for the walk
+		if snapCfg.HasErrors() {
+			return addWalkSnap{}, fmt.Errorf("config errors: %v", snapCfg.Errors)
 		}
 		var empties *EmptyFiles
 		if db.scanner.emptyFiles != nil {
 			empties = db.scanner.emptyFiles.Clone()
 		}
-		return addWalkSnap{db.config, db.matcher, db.fts.Copy(), empties}, nil
+		return addWalkSnap{snapCfg, db.matcher, db.fts.Copy(), empties}, nil
 	})
 	if err != nil {
 		return nil, err
@@ -2093,8 +2114,9 @@ func (db *DB) applyWalk(results *ScanResults, under func(string) bool) ([]addPen
 	if under == nil {
 		under = func(string) bool { return true }
 	}
+	cfg := db.Config()                              // R4041: one snapshot for the walk's apply
 	for _, linkPath := range results.PendingLinks { // R3433: deferred classification
-		db.observeScannedLink(results, linkPath)
+		db.observeScannedLink(cfg, results, linkPath)
 	}
 	db.recordScannedLinks(results) // R3383
 	var inDir []UnresolvedRecord
@@ -2126,7 +2148,7 @@ func (db *DB) applyWalk(results *ScanResults, under func(string) bool) ([]addPen
 			}
 			continue
 		}
-		done = append(done, db.startAddScan(db.indexer, f.Path, f.Strategy))
+		done = append(done, db.startAddScan(cfg, db.indexer, f.Path, f.Strategy))
 	}
 	return done, nil
 }
@@ -2136,8 +2158,8 @@ func (db *DB) applyWalk(results *ScanResults, under func(string) bool) ([]addPen
 // ride on the entry's addWait, so a carried retry scans as the add would. On the
 // DB actor.
 // CRC: crc-FileScanActor.md | Seq: seq-add.md#1.2.2 | R4022, R4023, R4024
-func (db *DB) startAddScan(idx *Indexer, path, strategy string) addPending {
-	return db.startWaitedScan(idx, path, scanOpts{strategy: strategy, addOnly: true})
+func (db *DB) startAddScan(cfg *Config, idx *Indexer, path, strategy string) addPending {
+	return db.startWaitedScan(idx, path, scanOpts{strategy: strategy, addOnly: true, cfg: cfg})
 }
 
 // startWaitedScan dispatches one file through the per-file scan path with opts,
@@ -2296,8 +2318,9 @@ func (db *DB) Remove(patterns []string) error {
 
 // Scan walks configured directories, indexes new files, flags unresolved.
 func (db *DB) Scan() (*ScanResults, error) {
-	if db.config.HasErrors() {
-		return nil, fmt.Errorf("config errors: %v", db.config.Errors)
+	cfg := db.Config() // R4041: one snapshot for this operation
+	if cfg.HasErrors() {
+		return nil, fmt.Errorf("config errors: %v", cfg.Errors)
 	}
 
 	results, err := db.scanner.Scan()
@@ -2518,7 +2541,7 @@ func (db *DB) EmptiedSources() ([]EmptiedSource, error) {
 	for _, p := range byID {
 		paths = append(paths, p)
 	}
-	return emptiedSources(db.config, paths, func(p string) bool {
+	return emptiedSources(db.Config(), paths, func(p string) bool {
 		_, err := os.Stat(p)
 		return err == nil
 	}), nil
@@ -2541,7 +2564,8 @@ func (db *DB) Refresh(patterns []string) error {
 	if err != nil {
 		return err
 	}
-	batches, held := vanishedBatches(db.config, statuses, vanishedRemoveBatch)
+	cfg := db.Config() // R4041: one snapshot for the batches and the scans
+	batches, held := vanishedBatches(cfg, statuses, vanishedRemoveBatch)
 	logHeldSources(held)
 	for _, batch := range batches {
 		if err := db.indexer.RemoveFiles(batch); err != nil {
@@ -2603,7 +2627,8 @@ func (db *DB) RefreshOffActor(patterns []string) ([]AddFailure, error) {
 		}
 		// R3803, R3804: vanished files go in bounded batches; a source whose
 		// files are all gone is held and logged.
-		batches, held := vanishedBatches(db.config, statuses, vanishedRemoveBatch)
+		cfg := db.Config() // R4041: one snapshot for the batches and the scans
+		batches, held := vanishedBatches(cfg, statuses, vanishedRemoveBatch)
 		logHeldSources(held)
 		for _, batch := range batches {
 			if err := db.indexer.RemoveFiles(batch); err != nil {
@@ -2612,7 +2637,7 @@ func (db *DB) RefreshOffActor(patterns []string) ([]AddFailure, error) {
 		}
 		var out []addPending
 		for _, s := range staleMatching(statuses, patterns, db.matcher) {
-			out = append(out, db.startWaitedScan(db.indexer, s.Path, scanOpts{strategy: s.Strategy}))
+			out = append(out, db.startWaitedScan(db.indexer, s.Path, scanOpts{strategy: s.Strategy, cfg: cfg}))
 		}
 		return out, nil
 	})
@@ -2642,13 +2667,14 @@ func (db *DB) ForceRefresh(patterns []string) (int, error) {
 		return 0, err
 	}
 	queued := 0
+	cfg := db.Config() // R4041: one snapshot for every forced scan
 	for _, p := range paths {
 		if strings.HasPrefix(p, "tmp://") {
 			continue
 		}
 		for _, pat := range patterns {
 			if db.matcher.Match(pat, p, "", false) {
-				db.startFileScanWith(db.indexer, p, true)
+				db.startFileScanOpts(db.indexer, p, scanOpts{force: true, cfg: cfg})
 				queued++
 				break
 			}
@@ -2676,7 +2702,7 @@ type SweepResult struct {
 //
 // CRC: crc-DB.md | Seq: seq-reconcile.md | R2138, R2139, R2140, R2141
 func (db *DB) Sweep() (*SweepResult, error) {
-	return sweepWith(db.fts, db.indexer, db.matcher, db.config)
+	return sweepWith(db.fts, db.indexer, db.matcher, db.Config())
 }
 
 // CRC: crc-DB.md | Seq: seq-write-actor.md | R2138, R2141
@@ -2691,9 +2717,10 @@ func (db *DB) SweepAsync() error {
 		return nil
 	}
 	// R3806: one write-actor job per bounded batch, not one removal per file.
-	for _, batch := range sweepBatches(statuses, db.matcher, db.config) {
+	cfg := db.Config() // R4041: one snapshot for every batch
+	for _, batch := range sweepBatches(statuses, db.matcher, cfg) {
 		db.enqueueWrite(func(ftsCopy *microfts2.DB) {
-			if err := db.indexer.withFTS(ftsCopy).RemoveFiles(batch); err != nil {
+			if err := db.indexer.withFTSConfig(ftsCopy, fixedConfig(cfg)).RemoveFiles(batch); err != nil {
 				log.Printf("sweep: remove batch: %v", err)
 			}
 		})
@@ -2767,8 +2794,9 @@ func shouldSweep(path string, matcher *Matcher, cfg *Config) bool {
 // Returns scan results (new files found) immediately; indexing
 // continues in the background.
 func (db *DB) ScanAsync() (*ScanResults, error) {
-	if db.config.HasErrors() {
-		return nil, fmt.Errorf("config errors: %v", db.config.Errors)
+	cfg := db.Config() // R4041: one snapshot for this operation
+	if cfg.HasErrors() {
+		return nil, fmt.Errorf("config errors: %v", cfg.Errors)
 	}
 
 	results, err := db.scanner.Scan()
@@ -2825,7 +2853,7 @@ func (db *DB) ScanAsync() (*ScanResults, error) {
 		})
 	}
 	for _, f := range contentFiles {
-		db.startFileScan(db.indexer, f.Path)
+		db.startFileScanOpts(db.indexer, f.Path, scanOpts{cfg: cfg}) // R4041: the walk's snapshot
 	}
 	return results, nil
 }
@@ -2849,11 +2877,12 @@ func (db *DB) RefreshAsync() error {
 
 	// R3803, R3804: vanished files go, in bounded batches through the write
 	// actor; a source whose files are all gone is held and logged.
-	batches, held := vanishedBatches(db.config, statuses, vanishedRemoveBatch)
+	cfg := db.Config() // R4041: one snapshot for the batches and the scans
+	batches, held := vanishedBatches(cfg, statuses, vanishedRemoveBatch)
 	logHeldSources(held)
 	for _, batch := range batches {
 		db.enqueueWrite(func(ftsCopy *microfts2.DB) {
-			if err := db.indexer.withFTS(ftsCopy).RemoveFiles(batch); err != nil {
+			if err := db.indexer.withFTSConfig(ftsCopy, fixedConfig(cfg)).RemoveFiles(batch); err != nil {
 				log.Printf("reconcile: remove vanished files: %v", err)
 			}
 		})
@@ -2871,7 +2900,7 @@ func (db *DB) RefreshAsync() error {
 
 	// R3419: each stale file is its own scan — compute off-slot, store on-slot.
 	for _, s := range stale {
-		db.startFileScan(db.indexer, DiskSpelling(s.Path)) // R3631: stored spelling in, disk spelling out
+		db.startFileScanOpts(db.indexer, DiskSpelling(s.Path), scanOpts{cfg: cfg}) // R3631: stored spelling in, disk spelling out
 	}
 	return nil
 }
@@ -2919,8 +2948,9 @@ func (db *DB) applyReconcileScan(results *ScanResults) {
 	// Directory-symlink classification was deferred off the actor (the LinkTable
 	// is actor-owned); run Observe on the collected paths here, in walk order,
 	// exactly as the inline walk did. R3433
+	cfg := db.Config() // R4041: one snapshot for the reconcile's apply
 	for _, linkPath := range results.PendingLinks {
-		db.observeScannedLink(results, linkPath)
+		db.observeScannedLink(cfg, results, linkPath)
 	}
 
 	// R3383: record the links this walk met, deliberately AHEAD of the unresolved
@@ -2961,7 +2991,7 @@ func (db *DB) applyReconcileScan(results *ScanResults) {
 		})
 	}
 	for _, f := range contentFiles {
-		db.startFileScan(db.indexer, f.Path)
+		db.startFileScanOpts(db.indexer, f.Path, scanOpts{cfg: cfg}) // R4041: the walk's snapshot
 	}
 }
 
@@ -2970,7 +3000,7 @@ func (db *DB) applyReconcileScan(results *ScanResults) {
 // results.NewUnresolved exactly as the inline walk did before the enumeration
 // moved off the actor. On the DB actor. R3433
 // CRC: crc-DB.md | R3352, R3355, R3357, R3433
-func (db *DB) observeScannedLink(results *ScanResults, path string) {
+func (db *DB) observeScannedLink(cfg *Config, results *ScanResults, path string) {
 	if linksToRegularFile(path) {
 		return // a link to a regular file keeps today's handling
 	}
@@ -2982,7 +3012,7 @@ func (db *DB) observeScannedLink(results *ScanResults, path string) {
 		// The link proposes its target; the candidate is keyed on the target, so
 		// it needs the source the link lives in to say where the proposal came
 		// from. R3355, R3357
-		src, _, ok := findSourceIn(db.config, entry.Path)
+		src, _, ok := findSourceIn(cfg, entry.Path)
 		if !ok {
 			return
 		}
@@ -3004,13 +3034,14 @@ func (db *DB) IndexPathsAsync(paths []string) error {
 	if len(paths) == 0 {
 		return nil
 	}
+	cfg := db.Config() // R4041: one snapshot for every path's scan
 	for _, path := range paths {
 		// Settle each path's link status here, on the actor that owns the table,
 		// before its scan is dispatched. Order matters as well as goroutine: a
 		// link replaced by an indexable file must stop being an alias prefix
 		// before its replacement is indexed, or the two answers disagree. R3390
 		db.SyncLinkPath(path)
-		db.startFileScan(db.indexer, path)
+		db.startFileScanOpts(db.indexer, path, scanOpts{cfg: cfg})
 	}
 	return nil
 }
@@ -3067,7 +3098,8 @@ type scanOpts struct {
 	force    bool
 	strategy string
 	addOnly  bool
-	waited   bool // a caller waits on the outcome (an add, a refresh); addHook reports it. R4029
+	waited   bool    // a caller waits on the outcome (an add, a refresh); addHook reports it. R4029
+	cfg      *Config // the dispatching loop's snapshot; nil vends one for this scan. R4041
 }
 
 // reuseResult is one reuse-map consultation on the DB actor: superseded reports
@@ -3288,8 +3320,13 @@ func (db *DB) startFileScanOpts(idx *Indexer, path string, opts scanOpts) {
 	// classification, and the chunk+gram compute — runs off the slot. The Config
 	// captured here on the actor is the snapshot the goroutine classifies against
 	// (Config is replaced by pointer swap, never mutated in place). R3433
-	cfg := db.config
-	prepIdx := idx.withFTS(db.fts.Copy())
+	// R4041: one snapshot for the whole scan, the loop owner's when it passed one.
+	snap := fixedConfig(opts.cfg)
+	if opts.cfg == nil {
+		snap = db.cfg.snapshot()
+	}
+	cfg := snap.get()
+	prepIdx := idx.withFTSConfig(db.fts.Copy(), snap)
 	// Bound the dispatch: the actor's spawn returns immediately, and the
 	// goroutine acquires scanSem before the heavy prepareScan, so at most
 	// runtime.NumCPU() preparations run at once and the actor never blocks. R3438
@@ -3307,6 +3344,7 @@ func (db *DB) startFileScanOpts(idx *Indexer, path string, opts scanOpts) {
 // DB actor. R1052, R3433
 // CRC: crc-FileScanActor.md | Seq: seq-file-scan-actor.md#1.2.1 | R1052, R3433
 func (db *DB) scanConfigOnActor(idx *Indexer, path string, my uint64) {
+	cfg := db.Config() // R4041: one snapshot for this config file's scan
 	fi, statErr := os.Stat(path)
 	status, checkErr := db.fts.CheckFile(path)
 	known := checkErr == nil && status.FileID != 0
@@ -3314,7 +3352,7 @@ func (db *DB) scanConfigOnActor(idx *Indexer, path string, my uint64) {
 	if statErr != nil {
 		if known {
 			db.enqueueWrite(func(ftsCopy *microfts2.DB) {
-				if err := idx.withFTS(ftsCopy).RemoveFile(path); err != nil {
+				if err := idx.withFTSConfig(ftsCopy, fixedConfig(cfg)).RemoveFile(path); err != nil {
 					log.Printf("watch: remove %s: %v", path, err)
 				}
 				svc(db.svc, func() { db.retireFileScanIfCurrent(path, my) })
@@ -3328,12 +3366,12 @@ func (db *DB) scanConfigOnActor(idx *Indexer, path string, my uint64) {
 		db.retireFileScanIfCurrent(path, my)
 		return
 	}
-	src, rel, ok := db.findSourceForPath(path)
+	src, rel, ok := findSourceIn(cfg, path)
 	if !ok {
 		db.retireFileScanIfCurrent(path, my)
 		return
 	}
-	strategy := db.config.StrategyForFile(rel, src.Strategies)
+	strategy := cfg.StrategyForFile(rel, src.Strategies)
 	if known {
 		if err := idx.RefreshFile(path, strategy); err != nil {
 			log.Printf("scan: config refresh %s: %v", path, err)
@@ -3379,7 +3417,7 @@ func (db *DB) prepareFileScan(idx *Indexer, cfg *Config, path string, my uint64,
 			// them, so it only retires the entry.
 			if known && !force {
 				db.enqueueWrite(func(ftsCopy *microfts2.DB) {
-					if err := db.indexer.withFTS(ftsCopy).RemoveFile(path); err != nil {
+					if err := db.indexer.withFTSConfig(ftsCopy, idx.cfg).RemoveFile(path); err != nil {
 						log.Printf("watch: remove %s: %v", path, err)
 					}
 					svc(db.svc, func() { db.retireFileScanIfCurrent(path, my) })
@@ -3442,7 +3480,7 @@ func (db *DB) prepareFileScan(idx *Indexer, cfg *Config, path string, my uint64,
 	}
 	SyncVoid(db, func(db *DB) error {
 		handedOff = true
-		db.finishFileScan(path, prep, my, release)
+		db.finishFileScan(path, prep, idx.cfg, my, release)
 		return nil
 	})
 }
@@ -3450,7 +3488,7 @@ func (db *DB) prepareFileScan(idx *Indexer, cfg *Config, path string, my uint64,
 // finishFileScan applies the changeNum redo-escape and, if the scan is still
 // current, enqueues the store step. On the DB actor.
 // CRC: crc-FileScanActor.md | Seq: seq-file-scan-actor.md#1.7 | R3422
-func (db *DB) finishFileScan(path string, prep *scanPrep, my uint64, release func()) {
+func (db *DB) finishFileScan(path string, prep *scanPrep, cfg configRef, my uint64, release func()) {
 	// R3422: a newer event bumped the changeNum (or the entry was retired) — drop
 	// without storing. The newer scan owns the entry and will store + retire.
 	if !db.fileScanCurrent(path, my) {
@@ -3462,8 +3500,8 @@ func (db *DB) finishFileScan(path string, prep *scanPrep, my uint64, release fun
 		return
 	}
 	db.enqueueWrite(func(ftsCopy *microfts2.DB) {
-		defer release() // R3612: after the store, even one that fails or panics
-		idx := db.indexer.withFTS(ftsCopy)
+		defer release()                               // R3612: after the store, even one that fails or panics
+		idx := db.indexer.withFTSConfig(ftsCopy, cfg) // R4041: the scan's snapshot
 		var err error
 		if db.storeFailHook != nil {
 			err = db.storeFailHook(path) // test seam, nil in production. R4024
@@ -3496,7 +3534,7 @@ func (db *DB) finishFileScan(path string, prep *scanPrep, my uint64, release fun
 			}
 			// R3579: the file's new chunks now exist, so it can be embedded.
 			if err == nil && db.onFileStored != nil {
-				db.onFileStored(path)
+				db.onFileStored(path, cfg.get())
 			}
 			if act.reEmit {
 				db.reEmitFileChange(path, act.force, carry)
@@ -3638,12 +3676,13 @@ func (db *DB) SyncLinkPath(path string) {
 // findSourceForPath locates the non-glob source whose Dir is a prefix of path.
 // Returns the source, the path relative to src.Dir, and ok=true on hit.
 func (db *DB) findSourceForPath(path string) (*Source, string, bool) {
-	return findSourceIn(db.config, path)
+	cfg := db.Config() // R4041: one snapshot for this operation
+	return findSourceIn(cfg, path)
 }
 
 // findSourceIn is findSourceForPath against an explicit config snapshot, so the
 // off-slot content scan can classify a path against the Config captured on the
-// actor without reading the live db.config off the actor. R3433
+// actor without reading the live cfg off the actor. R3433
 func findSourceIn(cfg *Config, path string) (*Source, string, bool) {
 	for i := range cfg.Sources {
 		s := &cfg.Sources[i]
@@ -4008,13 +4047,14 @@ func (db *DB) resolveExtPathBase(parts ExtTargetParts) ExtResolution {
 // a path no rule claims.
 // CRC: crc-DB.md | R3218, R3220
 func (db *DB) targetStrategy(path string) string {
+	cfg := db.Config() // R4041: one snapshot for this operation
 	if s := db.FileStrategy(path); s != "" {
 		return s
 	}
-	if db.config == nil {
+	if cfg == nil {
 		return "" // no config, no rules to classify an unindexed path by
 	}
-	return db.config.StrategyForPath(path)
+	return cfg.StrategyForPath(path)
 }
 
 // resolveBibleTarget decodes a bible address in two stages (R3220).
@@ -4551,7 +4591,7 @@ func (db *DB) resolveExtMirror(targetSpec string) (mirrorPath string, err error)
 	if err != nil {
 		return "", err
 	}
-	src, ok := db.config.SourceForPath(targetFile)
+	src, ok := db.Config().SourceForPath(targetFile)
 	if !ok {
 		return "", fmt.Errorf("no source root contains %s", targetFile)
 	}
@@ -4582,14 +4622,23 @@ func pathWithin(root, path string) bool {
 // readability turned up in the pending ledger as a genuine candidate.
 // CRC: crc-DB.md | Seq: seq-ext-routing.md | R3264
 func (db *DB) IsExtMirrorPath(path string) bool {
+	return isExtMirrorPathIn(db.Config(), path)
+}
+
+// isExtMirrorPathIn is IsExtMirrorPath against a Config the caller holds, so
+// per-file routing reads its scan's snapshot instead of vending. R4041
+func isExtMirrorPathIn(cfg *Config, path string) bool {
 	if path == "" {
 		return false
 	}
 	if home := arkHomeDir(); home != "" && pathWithin(filepath.Join(home, "external"), path) {
 		return true
 	}
-	for i := range db.config.Sources {
-		s := &db.config.Sources[i]
+	if cfg == nil {
+		return false
+	}
+	for i := range cfg.Sources {
+		s := &cfg.Sources[i]
 		if s.ExtMirror == "" || IsGlob(s.Dir) {
 			continue
 		}
@@ -5194,13 +5243,14 @@ func classifyField(field string) ConfigChangeAction {
 // Returns nil if no stored config exists (first run after rebuild).
 // CRC: crc-DB.md | R1540, R1550-R1555
 func (db *DB) DiffConfig() ([]ConfigChange, error) {
+	cfg := db.Config() // R4041: one snapshot for this operation
 	stored, err := db.store.ReadConfig()
 	if err != nil {
 		return nil, err
 	}
 	if stored == nil {
 		// No stored config — first run, write current config
-		return nil, db.store.WriteConfig(db.config)
+		return nil, db.store.WriteConfig(cfg)
 	}
 
 	var changes []ConfigChange
@@ -5227,26 +5277,26 @@ func (db *DB) DiffConfig() ([]ConfigChange, error) {
 		}
 	}
 
-	check(IFieldDotfiles, strconv.FormatBool(stored.Dotfiles), strconv.FormatBool(db.config.Dotfiles))
-	check(IFieldCaseInsensitive, strconv.FormatBool(stored.CaseInsensitive), strconv.FormatBool(db.config.CaseInsensitive))
-	check(IFieldEmbedCmd, stored.EmbedCmd, db.config.EmbedCmd)
-	check(IFieldQueryCmd, stored.QueryCmd, db.config.QueryCmd)
-	check(IFieldTagModel, stored.Embedding.Model, db.config.Embedding.Model)
-	check(IFieldSessionTTL, stored.SessionTTL, db.config.SessionTTL)
-	checkJSON(IFieldDefaultInclude, stored.DefaultInclude, db.config.DefaultInclude)
-	checkJSON(IFieldDefaultExclude, stored.DefaultExclude, db.config.DefaultExclude)
-	checkJSON(IFieldStrategies, stored.Strategies, db.config.Strategies)
-	checkJSON(IFieldSources, stored.allSources(), db.config.allSources()) // R3815: disabled ones included
-	checkJSON(IFieldChunkers, stored.Chunkers, db.config.Chunkers)
+	check(IFieldDotfiles, strconv.FormatBool(stored.Dotfiles), strconv.FormatBool(cfg.Dotfiles))
+	check(IFieldCaseInsensitive, strconv.FormatBool(stored.CaseInsensitive), strconv.FormatBool(cfg.CaseInsensitive))
+	check(IFieldEmbedCmd, stored.EmbedCmd, cfg.EmbedCmd)
+	check(IFieldQueryCmd, stored.QueryCmd, cfg.QueryCmd)
+	check(IFieldTagModel, stored.Embedding.Model, cfg.Embedding.Model)
+	check(IFieldSessionTTL, stored.SessionTTL, cfg.SessionTTL)
+	checkJSON(IFieldDefaultInclude, stored.DefaultInclude, cfg.DefaultInclude)
+	checkJSON(IFieldDefaultExclude, stored.DefaultExclude, cfg.DefaultExclude)
+	checkJSON(IFieldStrategies, stored.Strategies, cfg.Strategies)
+	checkJSON(IFieldSources, stored.allSources(), cfg.allSources()) // R3815: disabled ones included
+	checkJSON(IFieldChunkers, stored.Chunkers, cfg.Chunkers)
 	// R3589: stored values are effective lists; compare against the effective ones.
-	checkJSON(IFieldSearchExclude, stored.SearchExclude, db.config.SearchExcludes())
-	checkJSON(IFieldSystemExclude, stored.SystemExclude, db.config.SystemExcludes())
-	checkJSON(IFieldSchedule, stored.Schedule, db.config.Schedule)
-	checkJSON(IFieldEmbedTiers, stored.Embedding.Tiers, db.config.Embedding.Tiers)
+	checkJSON(IFieldSearchExclude, stored.SearchExclude, cfg.SearchExcludes())
+	checkJSON(IFieldSystemExclude, stored.SystemExclude, cfg.SystemExcludes())
+	checkJSON(IFieldSchedule, stored.Schedule, cfg.Schedule)
+	checkJSON(IFieldEmbedTiers, stored.Embedding.Tiers, cfg.Embedding.Tiers)
 
 	// Check for catastrophe: all sources gone. A disabled source is still
 	// configured, so disabling every source is not this (R3815).
-	if len(stored.allSources()) > 0 && len(db.config.allSources()) == 0 {
+	if len(stored.allSources()) > 0 && len(cfg.allSources()) == 0 {
 		changes = append(changes, ConfigChange{
 			Field:  "sources_catastrophe",
 			Action: ActionDefer,
@@ -5507,7 +5557,7 @@ func (db *DB) Status(rc reconcileCounts, tmpCount int) (*StatusInfo, error) {
 		Stale:      rc.stale,
 		Unresolved: rc.unresolved,
 		Chunks:     totalChunks,
-		Sources:    len(db.config.Sources),
+		Sources:    len(db.Config().Sources),
 		Strategies: strategies,
 		MapUsed:    mapUsed,
 		MapTotal:   mapTotal,
@@ -6177,7 +6227,7 @@ func (db *DB) ReadSourceFile(path string) ([]byte, error) {
 	// R3359. This is also the `/content` door: the URL handler reaches the
 	// bytes through here, so resolving once covers both.
 	absPath = db.resolvePath(absPath)
-	if !db.config.IsInSource(absPath) {
+	if !db.Config().IsInSource(absPath) {
 		return nil, fmt.Errorf("not in source: %s", absPath)
 	}
 	data, err := os.ReadFile(absPath)

@@ -39,8 +39,8 @@ func TestTagValuePathsHonorFence(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	db.config.SystemExclude = &[]string{filepath.Join(db.dbPath, "fenced") + "/**"}
-	db.config.SearchExclude = &[]string{filepath.Join(db.dbPath, "noise") + "/**"}
+	db.Config().SystemExclude = &[]string{filepath.Join(db.dbPath, "fenced") + "/**"}
+	db.Config().SearchExclude = &[]string{filepath.Join(db.dbPath, "noise") + "/**"}
 	var want string
 	for _, d := range []string{"fenced", "noise", "open"} {
 		cid, fp := indexLine(t, db, filepath.Join(d, "f.txt"), "body of "+d)
@@ -70,7 +70,7 @@ func TestTagValuePathsKeepRoutedNoise(t *testing.T) {
 	if _, err := db.indexer.AddFile(targetPath, "line"); err != nil {
 		t.Fatalf("index target: %v", err)
 	}
-	db.config.SearchExclude = &[]string{targetPath} // the target is noise, as a chat log would be
+	db.Config().SearchExclude = &[]string{targetPath} // the target is noise, as a chat log would be
 	src := extMirrorSource(t, db, "notes.md")
 	if err := os.WriteFile(src, []byte("@ext: "+targetPath+" @note: hello\n"), 0o644); err != nil {
 		t.Fatal(err)

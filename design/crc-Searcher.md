@@ -1,5 +1,5 @@
 # Searcher
-**Requirements:** R46-60, R108-116, R183-186, R188-190, R192, R193, R215-228, R372-375, R403-409, R512-516, R572, R574-578, R585-589, R593-604, R652, R653, R672, R673, R683, R684, R697-700, R738, R744-747, R750, R939, R940, R950, R1094-1097, R1139-1141, R1230, R1395-1401, R1470, R1471, R1703-1708, R1783-1785, R1787, R1867-1872, R1915-1918, R1921, R1922, R1932-1935, R1939, R2128, R2433, R2434, R2453-2456, R2951, R2959, R3163, R3192, R3193, R3195, R3197, R3359, R3362, R3377, R3400-3402, R3571, R3573, R3584, R3587, R3590, R3620, R3641, R3788, R3789, R3791, R3792, R3799, R3800, R3861, R3862
+**Requirements:** R46-60, R108-116, R183-186, R188-190, R192, R193, R215-228, R372-375, R403-409, R512-516, R572, R574-578, R585-589, R593-604, R652, R653, R672, R673, R683, R684, R697-700, R738, R744-747, R750, R939, R940, R950, R1094-1097, R1139-1141, R1230, R1395-1401, R1470, R1471, R1703-1708, R1783-1785, R1787, R1867-1872, R1915-1918, R1921, R1922, R1932-1935, R1939, R2128, R2433, R2434, R2453-2456, R2951, R2959, R3163, R3192, R3193, R3195, R3197, R3359, R3362, R3377, R3400-3402, R3571, R3573, R3584, R3587, R3590, R3620, R3641, R3788, R3789, R3791, R3792, R3799, R3800, R3861, R3862, R4041
 
 Queries one or both engines and merges or intersects results.
 Optionally retrieves chunk text or full file content.
@@ -8,6 +8,7 @@ Optionally retrieves chunk text or full file content.
 - fts: *microfts2.DB — trigram engine
 - librarian: *Librarian — embeds query text and ranks chunks via EC records (R1915, R1916)
 - store: *Store — store for tag index queries and centroid (EF) reads
+- config: configRef — vends from the ConfigVendor; a withFTS view holds its bind's snapshot (R4039, R4041)
 
 ## Does
 - Chunk text for a filter (R3799): `chunkText` reads a chunk through each of its files in `CRecord.FileIDs` order, resolving each with `resolveChunkLocation(crec, fileID, paths)`, and returns the first that reads. A shared chunk can list a missing file first (missing files keep their claims until dismissed), so reading only the first made the chunk unverifiable and R1401 let it through every text filter. nil only when no file reads.

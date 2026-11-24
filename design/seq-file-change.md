@@ -70,7 +70,7 @@ and append detection.
   └── 2.2. if ErrEventOverflow (the OS dropped events): Server.reconcile()
         — coalesced, so a run of overflows costs one scan (R3625)
 
-3. a Config installed (DB.installConfig, on the DB actor)
+3. a Config installed (DB.installConfig, on the DB actor: published to the ConfigVendor, R4039)
   │
   ├── 3.1. offer it to configHandoff: empty the one slot, then fill it —
   │         newest wins, never blocks, the actor being the only sender (R3866)

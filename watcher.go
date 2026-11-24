@@ -35,7 +35,7 @@ func (srv *Server) startWatching() {
 	srv.configHandoff = make(chan *Config, 1)
 	srv.watchConfig, _ = Sync(srv.db, func(db *DB) (*Config, error) {
 		db.configSink = srv.configHandoff
-		return db.config, nil
+		return db.Config(), nil
 	})
 
 	// Watch ark.toml
@@ -305,7 +305,7 @@ func (srv *Server) watchLoop() {
 				if err := db.ReloadConfig(); err != nil {
 					return nil, err
 				}
-				return db.config, nil
+				return db.Config(), nil
 			})
 			if err != nil {
 				log.Printf("watch: config reload failed: %v", err)
@@ -316,11 +316,8 @@ func (srv *Server) watchLoop() {
 					srv.pubsub.SetExcludes(cfg.SystemExcludes(), cfg.SearchExcludes())
 				}
 				if srv.scheduler != nil {
-					// Re-point scheduler at the new config pointer.
-					// ReloadConfig swaps db.config; the scheduler's
-					// own pointer (captured at NewEventScheduler)
-					// would otherwise stay stale.
-					srv.scheduler.SetConfig(cfg)
+					// The scheduler reads the vendor, so it already sees the
+					// reloaded Config; nothing re-points it. R4039
 					if n := srv.scheduler.DropAll(); n > 0 {
 						log.Printf("watch: dropped %d queue entry/entries; re-arming", n)
 					}
@@ -347,9 +344,7 @@ func (srv *Server) watchLoop() {
 					srv.scheduler.WriteTmpLog = nil
 					srv.scheduler.ReadTmpLog = nil
 				}
-				if srv.pubsub != nil {
-					srv.pubsub.PruneWatchdog(cfg)
-				}
+				srv.pruneWatchdogOnActor(cfg)
 				srv.reconcile() // Seq: seq-file-change.md#1.2.1
 			}
 			configDebounce = nil
@@ -493,4 +488,19 @@ func handleWatchError(err error, reconcile func()) {
 		log.Println("watch: events were dropped, reconciling")
 		reconcile()
 	}
+}
+
+// pruneWatchdogOnActor prunes the watchdog tmp:// documents after a reload on
+// the DB actor, so each document's read and rewrite is one actor turn, like
+// every other tmp:// write. PruneWatchdog makes no synchronous actor call, so
+// running it inside the turn cannot deadlock.
+// CRC: crc-Server.md | R4044
+func (srv *Server) pruneWatchdogOnActor(cfg *Config) {
+	if srv.pubsub == nil {
+		return
+	}
+	_ = SyncVoid(srv.db, func(*DB) error {
+		srv.pubsub.PruneWatchdog(cfg)
+		return nil
+	})
 }

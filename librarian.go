@@ -207,6 +207,12 @@ func (o *relatedFilesOp) run() (any, error) {
 // chunk keeps its path (R3587).
 // CRC: crc-Librarian.md | Seq: seq-tag-value-index.md | R1887, R3585, R3587
 func (l *Librarian) resolveTagValuePaths(tag, value string) []string {
+	return l.resolveTagValuePathsIn(l.db.Config(), tag, value)
+}
+
+// resolveTagValuePathsIn is resolveTagValuePaths against a Config the caller
+// holds, so a loop over tag values vends once. R4041
+func (l *Librarian) resolveTagValuePathsIn(cfg *Config, tag, value string) []string {
 	chunkids, err := l.db.store.TagValueChunks(tag, value)
 	if err != nil {
 		return nil
@@ -225,7 +231,6 @@ func (l *Librarian) resolveTagValuePaths(tag, value string) []string {
 			routedFiles = l.db.store.FilesForChunks(routedSet)
 		}
 	}
-	cfg := l.db.Config()
 	fence, noise := cfg.SystemExcludes(), cfg.SearchExcludes()
 	var paths []string
 	for fid := range l.db.store.FilesForChunks(chunkSet) {
@@ -1846,6 +1851,7 @@ func (l *Librarian) RelatedTagValues(query string, k int) ([]TagMatch, error) {
 		}
 	}
 	var out []TagMatch
+	cfg := l.db.Config() // R4041: one snapshot for every value's paths
 	for _, m := range ranked {
 		if len(out) == k {
 			break
@@ -1855,7 +1861,7 @@ func (l *Librarian) RelatedTagValues(query string, k int) ([]TagMatch, error) {
 			vals = []string{m.Value}
 		}
 		for _, v := range vals {
-			if paths := l.resolveTagValuePaths(m.Tag, v); len(paths) > 0 {
+			if paths := l.resolveTagValuePathsIn(cfg, m.Tag, v); len(paths) > 0 {
 				out = append(out, m)
 				break
 			}

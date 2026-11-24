@@ -1447,7 +1447,9 @@ func (l *Librarian) runDerivationPass(scoresMap map[uint64]*chunkScoresAcc) (map
 	}
 
 	const derivationK = 10
-	minSim := l.db.Config().Recall.EffectiveMinProposeSimilarity()
+	rc := l.db.Config().Recall // R4041: one snapshot for the whole pass
+	minSim := rc.EffectiveMinProposeSimilarity()
+	ceiling := rc.EffectiveRejectProposeCeiling()
 	work := make(map[uint64]*chunkWork, len(scoresMap))
 
 	// Compute-only: no RF freshness skip (RF retired), no durable write.
@@ -1459,7 +1461,7 @@ func (l *Librarian) runDerivationPass(scoresMap map[uint64]*chunkScoresAcc) (map
 		if err != nil || chunkVec == nil {
 			continue // can't derive without an EC vector
 		}
-		work[chunkID] = l.selectCandidates(chunkID, chunkVec, eds, acc.alreadyOn, derivationK, minSim)
+		work[chunkID] = l.selectCandidates(chunkID, chunkVec, eds, acc.alreadyOn, derivationK, minSim, ceiling)
 	}
 	return work, nil
 }
@@ -1471,7 +1473,7 @@ func (l *Librarian) runDerivationPass(scoresMap map[uint64]*chunkScoresAcc) (map
 // net-rejected filter reads ExtMap.rejectByChunk (R3070), not an RJ
 // key lookup.
 // CRC: crc-Librarian.md | R2670, R2671, R2672, R2742, R3070
-func (l *Librarian) selectCandidates(chunkID uint64, chunkVec []float32, eds []TagDefEmbedding, alreadyOn map[string]bool, k int, minSim float64) *chunkWork {
+func (l *Librarian) selectCandidates(chunkID uint64, chunkVec []float32, eds []TagDefEmbedding, alreadyOn map[string]bool, k int, minSim float64, ceiling int) *chunkWork {
 	// Per-tag max similarity across all ED records for that tag.
 	perTag := make(map[string]float64)
 	for _, ed := range eds {
@@ -1493,7 +1495,6 @@ func (l *Librarian) selectCandidates(chunkID uint64, chunkVec []float32, eds []T
 		}
 		if score := l.db.extmap.RejectScore(chunkID, tag); score < 0 {
 			magnitude := uint64(-score)
-			ceiling := l.db.Config().Recall.EffectiveRejectProposeCeiling()
 			if ceiling == 0 || magnitude >= uint64(ceiling) {
 				continue // R3070, R2765, R2878 — net-rejected suppresses when ceiling=0; magnitude gates when ceiling>0
 			}

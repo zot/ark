@@ -40,7 +40,7 @@ func setupFileBackedRecall(t *testing.T) (*Librarian, *DB) {
 	// index dir) and the authored mirrors (~/.ark/external) resolve — what
 	// resolveExtMirror and the propose pass's per-file scan both need.
 	_ = db.indexer.fts.AddStrategyFunc("lines", microfts2.LineChunkFunc)
-	db.config.Sources = []Source{
+	db.Config().Sources = []Source{
 		{Dir: db.dbPath},
 		{Dir: filepath.Join(home, ".ark")},
 	}
@@ -1153,7 +1153,7 @@ func TestExtHonoredOnlyFromMirrorTree(t *testing.T) {
 	}
 
 	// Source-local mirror trees (R3171) are authoritative too.
-	db.config.Sources = append(db.config.Sources, Source{Dir: filepath.Join(home, "bibles"), ExtMirror: "mirrors"})
+	db.Config().Sources = append(db.Config().Sources, Source{Dir: filepath.Join(home, "bibles"), ExtMirror: "mirrors"})
 	if got := db.IsExtMirrorPath(filepath.Join(home, "bibles", "mirrors", "john.text.xhtml.md")); !got {
 		t.Error("a source-local ext_mirror tree must be authoritative (R3171)")
 	}
@@ -1207,14 +1207,14 @@ func extMirrorSource(t *testing.T, db *DB, name string) string {
 	t.Helper()
 	const mirror = "mirrors"
 	var configured bool
-	for i := range db.config.Sources {
-		if db.config.Sources[i].Dir == db.dbPath {
-			db.config.Sources[i].ExtMirror = mirror
+	for i := range db.Config().Sources {
+		if db.Config().Sources[i].Dir == db.dbPath {
+			db.Config().Sources[i].ExtMirror = mirror
 			configured = true
 		}
 	}
 	if !configured {
-		db.config.Sources = append(db.config.Sources, Source{Dir: db.dbPath, ExtMirror: mirror})
+		db.Config().Sources = append(db.Config().Sources, Source{Dir: db.dbPath, ExtMirror: mirror})
 	}
 	dir := filepath.Join(db.dbPath, mirror)
 	if err := os.MkdirAll(dir, 0o755); err != nil {

@@ -256,5 +256,5 @@ func TestRecallWatcher_SourceQualifies(t *testing.T) {
 // it in these unit tests; other DB facilities remain nil.
 func newWatcherTestDB(rc RecallConfig) *DB {
 	cfg := &Config{Recall: rc}
-	return &DB{config: cfg}
+	return &DB{cfg: fixedConfig(cfg)}
 }

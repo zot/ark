@@ -63,7 +63,7 @@ func newDiscoveryBuilder(t *testing.T, home string, projectDirs ...string) *Reca
 	for _, d := range projectDirs {
 		srcs = append(srcs, Source{Dir: d})
 	}
-	db := &DB{config: &Config{Sources: srcs}}
+	db := &DB{cfg: fixedConfig(&Config{Sources: srcs})}
 	b := NewRecallAgentBuilder(db)
 	b.monitorPath = filepath.Join(home, "recall.jsonl")
 	return b

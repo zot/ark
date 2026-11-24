@@ -196,7 +196,7 @@ func TestWriteDateIndexAppendIsPartial(t *testing.T) {
 		db.svc.start()
 		db.scheduleErrors.store = storeWith(t, scheduleErrorValue("2020-01-01", path, scheduleFailure{Tag: "dentist", Value: "2026-13-45"}))
 		cfg := &Config{dbPath: dir, Schedule: ScheduleConfig{Tag: map[string]ScheduleTagConfig{"dentist": {}}}}
-		idx := &Indexer{scheduler: &EventScheduler{}, config: cfg, db: db}
+		idx := &Indexer{scheduler: &EventScheduler{}, cfg: fixedConfig(cfg), db: db}
 		idx.writeDateIndex(path, []TagValue{{Tag: "dentist", Value: "2026-12-15"}}, tc.whole)
 		left, _ := Sync(db, func(db *DB) (int, error) { return len(db.scheduleErrors.store.Entries()), nil })
 		if left != tc.left {

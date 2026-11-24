@@ -379,7 +379,7 @@ func setupBibleDB(t *testing.T) *DB {
 	}
 	db.chunkerByName[bibleStrategy] = db.bibleChunker
 	db.indexer.bibleChunker = db.bibleChunker
-	db.config.Sources = []Source{{Dir: db.dbPath, Strategies: map[string]string{"**/*.text.xhtml": bibleStrategy}}}
+	db.Config().Sources = []Source{{Dir: db.dbPath, Strategies: map[string]string{"**/*.text.xhtml": bibleStrategy}}}
 	return db
 }
 
@@ -472,8 +472,8 @@ func TestBibleChunker_CollisionIsAnnouncedAndClears(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	sources := len(db.config.Sources)
-	if err := db.activateSourceChunkers(db.config); err == nil {
+	sources := len(db.Config().Sources)
+	if err := db.activateSourceChunkers(db.Config()); err == nil {
 		t.Fatal("a colliding source activated without error")
 	}
 	recs, err := db.store.ReadERecords()
@@ -495,8 +495,8 @@ func TestBibleChunker_CollisionIsAnnouncedAndClears(t *testing.T) {
 	}
 	// The source stays configured — dropping it would make DiffConfig report a
 	// sources change on every boot and could trip the catastrophe check.
-	if len(db.config.Sources) != sources {
-		t.Errorf("the source was removed from the config (%d → %d)", sources, len(db.config.Sources))
+	if len(db.Config().Sources) != sources {
+		t.Errorf("the source was removed from the config (%d → %d)", sources, len(db.Config().Sources))
 	}
 
 	// Fixing the collision clears the condition on the next config load, with
@@ -504,7 +504,7 @@ func TestBibleChunker_CollisionIsAnnouncedAndClears(t *testing.T) {
 	if err := os.Remove(reserved); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.activateSourceChunkers(db.config); err != nil {
+	if err := db.activateSourceChunkers(db.Config()); err != nil {
 		t.Fatalf("activation after the fix: %v", err)
 	}
 	recs, _ = db.store.ReadERecords()

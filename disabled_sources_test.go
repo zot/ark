@@ -159,9 +159,9 @@ func TestSweepDropsDisabledSource(t *testing.T) {
 	_, keep := indexLine(t, db, "live/keep.md", "kept text\n")
 	_, drop := indexLine(t, db, "off/drop.md", "dropped text\n")
 	md := PatternSpec{Add: []string{"*.md"}}
-	db.config = &Config{Sources: []Source{{Dir: live, Include: md}, {Dir: off, Include: md}}}
+	setTestConfig(db, &Config{Sources: []Source{{Dir: live, Include: md}, {Dir: off, Include: md}}})
 	db.matcher = &Matcher{}
-	if err := db.config.DisableSource(off); err != nil {
+	if err := db.Config().DisableSource(off); err != nil {
 		t.Fatal(err)
 	}
 	res, err := db.Sweep()
@@ -192,7 +192,7 @@ func TestDisablingEverySourceIsNoCatastrophe(t *testing.T) {
 	if err := db.store.WriteConfig(&Config{Sources: []Source{{Dir: dir}}}); err != nil {
 		t.Fatal(err)
 	}
-	db.config = &Config{DisabledSources: []Source{{Dir: dir, Disabled: true}}}
+	setTestConfig(db, &Config{DisabledSources: []Source{{Dir: dir, Disabled: true}}})
 	changes, err := db.DiffConfig()
 	if err != nil {
 		t.Fatal(err)

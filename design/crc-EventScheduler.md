@@ -1,5 +1,5 @@
 # EventScheduler
-**Requirements:** R805-807, R809-812, R821-825, R857-865, R869, R874-878, R890-892, R899-908, R964-974, R978, R996-1008, R1012-1017, R1023-1027, R1035, R1036, R1038-1041, R1043, R2778-2780, R2783, R2809, R2810, R2812-2829, R2846-2848, R3000, R3396, R3397, R3703-3709
+**Requirements:** R805-807, R809-812, R821-825, R857-865, R869, R874-878, R890-892, R899-908, R964-974, R978, R996-1008, R1012-1017, R1023-1027, R1035, R1036, R1038-1041, R1043, R2778-2780, R2783, R2809, R2810, R2812-2829, R2846-2848, R3000, R3396, R3397, R3703-3709, R4041
 
 Priority queue of time-tagged events with a single timer. Reads
 schedule logs at startup. Delivers events as crank handles through
@@ -11,7 +11,7 @@ occurrences from recurrence specs + schedule logs — no stored buckets.
 - timer: *time.Timer — set to the head of the queue
 - pushed: map[string]bool — eventID → delivered this server lifetime
 - monthBuckets: map[eventKey][]MonthEntry — skip list for range queries (R1023, R1024)
-- config: *Config — knows which tags are schedule tags
+- config: configRef — vends the current Config (the server's) or holds a fixed one (the CLI's); each method reads one snapshot. No SetConfig: the vendor is the only home (R4039, R4041)
 - scheduleDir: string — ~/.ark/schedule/
 - mu: sync.Mutex — protects queue and timer
 

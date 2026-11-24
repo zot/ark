@@ -27,7 +27,7 @@ it).
       callers are Item 13. See Item 6.
 - [x] ~~**Item 7 — measure startup.**~~ **LANDED (2026-11-02 — `#199`.)** Per-phase timing. See
       Item 7.
-- [ ] **Item 8 — the config reload runs off the actor.** **OPEN (#188.)**
+- [x] ~~**Item 8 — the config reload runs off the actor.**~~ **LANDED (2026-11-24 — `#188`.)**
       The other direction: state written outside the actor that belongs on it.
       Found 2026-10-28 during windows-support 8.5 (#181). DECIDED: a leaf
       vending actor publishes the Config. `/mini-spec`. See Item 8.
@@ -272,6 +272,47 @@ The shape:
 3. `ReloadConfig`'s other work (the link-table rebuild, the U and E record writes,
    `ApplyConfigChanges`) moves onto the DB actor in a `SyncVoid` at both callers,
    with `ScanScheduleLogs` outside it.
+
+**Re-checked 2026-11-24: step 3 landed, steps 1 and 2 have not.** #228
+(`217b770`, R3865, R3866) runs `ReloadConfig` on the actor at both callers (the
+watcher's settled-`ark.toml` branch through `Sync`, `handleScheduleSuppress`
+through `SyncVoid`) and gives the watch loop its own Config through a one-slot
+handoff (`offerConfig`). What remains is the vending actor: `installConfig`
+still assigns `db.config` (and the scanner, searcher and indexer fields) on the
+actor while 46 `Config()` calls in 16 files (21 in `server.go`, mostly HTTP
+handlers) and 15 `withFTS` binds read it, several off the actor. One more
+off-actor write sits in the same watcher branch, found by Item 5's call-site
+count (#281): `PubSub.PruneWatchdog` runs on the watcher goroutine after the
+reload and, through `pruneWatchdogDoc`, calls `UpdateTmpFile` on no actor. It
+folds into this item: run it on the actor as the reload is.
+
+**Measured 2026-11-24, then DECIDED.** Of the 46 `Config()` calls, 17 run off
+the DB actor and race `installConfig` today, 16 run on it, and the rest run at
+startup, in the CLI with no server, or through a bound view. Of the 15
+`withFTS` binds, 7 run off the actor and 5 more on the write actor, which is a
+separate goroutine (`SweepAsync`, `RefreshAsync`, `scanConfigOnActor`,
+`prepareFileScan`, and `finishFileScan` once per stored file); the inventory
+above had missed those five. Beyond both, 105 reads of a `config` field never
+go through `Config()` at all. A round trip to an idle closure actor measured
+1.6 µs on the dev box, against 0.6 ns for a field read.
+
+DECIDED (Bill, 2026-11-24): **one home, per-op snapshot.** The vending actor is
+the published Config's only home; the `config` fields on the DB, scanner,
+searcher and indexer go away. An operation vends once when it starts and reads
+that snapshot for its whole run, which copy-on-write makes as safe as a fresh
+read and consistent besides; this is the discipline `withFTS` already follows,
+and `withFTS` vends once at bind. `Config()` becomes the vending call for
+callers with no operation snapshot to hand. No per-file or per-chunk loop
+vends; it reads the snapshot its loop's owner took. A reader never keeps a
+config past its operation, except a holder notified on every install (the
+watch loop's one-slot handoff, R3866). This supersedes step 2 above, which left
+`Config()`'s role open.
+
+**Landed 2026-11-24 (#188).** Now in `specs/db-concurrency.md` ("The config
+vendor: one home, read once per operation", "The watchdog prune runs on the DB
+actor"), R4039-R4044 (R3673 retired by R4039), `design/crc-ConfigVendor.md` and
+`design/test-ConfigVendor.md`. One holder remains: the matcher's dotfiles flag,
+read off the actor by the add walk (gap O297).
 
 ## Item 9
 

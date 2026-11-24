@@ -242,7 +242,7 @@ func TestExplainEncoding(t *testing.T) {
 // rendered content.
 func encodingServer(t *testing.T, db *DB) *http.ServeMux {
 	t.Helper()
-	db.config.Sources = []Source{{Dir: db.dbPath}} // the content routes serve only files under a source
+	db.Config().Sources = []Source{{Dir: db.dbPath}} // the content routes serve only files under a source
 	htmlDir := filepath.Join(db.dbPath, "html")
 	if err := os.MkdirAll(htmlDir, 0o755); err != nil {
 		t.Fatal(err)

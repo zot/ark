@@ -231,7 +231,7 @@ func TestPreparedScanReleasesSlotOnClose(t *testing.T) {
 	queued, _ := Sync(db, func(db *DB) (int, error) {
 		my := db.stampFileScan("/x/note.md")
 		db.beginClose()
-		db.finishFileScan("/x/note.md", nil, my, func() { released = true })
+		db.finishFileScan("/x/note.md", nil, configRef{}, my, func() { released = true })
 		return len(db.writeQueue), nil
 	})
 	if !released {

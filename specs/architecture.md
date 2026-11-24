@@ -91,12 +91,15 @@ so bbolt `View` reads (e.g. `ReadCRecord`, `ViewChunkEmbeddings`) are safe
 off the actor — only the Go caches above them are not.
 
 The parsed `Config` is **copy-on-write** instead: never written once
-published, every change made to a deep copy and installed by re-pointing all
-its holders at once, so any goroutine may read the one it holds. The install
-itself runs on the actor, and the watch loop holds a copy of its own, handed
-to it by each install, rather than reading the DB's. (R3673-R3675,
-R3865-R3868; `db-concurrency.md` §The configuration is copy-on-write
-canonical.)
+published, every change made to a deep copy and installed by publishing it to
+the **config vendor**, a leaf closure actor that is the current `Config`'s
+only home. The install runs on the DB actor and hands the vendor the new
+`Config` synchronously, which is safe because the vendor never calls another
+actor. Readers vend once per operation (`DB.Config()`, or `withFTS` at bind)
+and read that immutable snapshot for the whole operation; no per-file or
+per-chunk loop vends. The watch loop holds a copy of its own, handed to it by
+each install. (R3673-R3675, R3865-R3868, R4039-R4044; `db-concurrency.md`
+§The configuration is copy-on-write and §The config vendor canonical.)
 
 ## The operation-object discipline
 

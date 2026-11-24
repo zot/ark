@@ -396,7 +396,8 @@ func Serve(dbPath string, opts ServeOpts) error {
 	db.SetPubSub(ps)
 	ps.SetExcludes(db.Config().SystemExcludes(), db.Config().SearchExcludes()) // R3586, R3595
 	schedDir := scheduleDirFor(dbPath)                                         // R3581: the fence default names the same dir
-	sched := NewEventScheduler(ps, nil, schedDir, db.Config())                 // TODO: wire ErrorReporter when tmp:// append lands
+	sched := NewEventScheduler(ps, nil, schedDir, nil)                         // TODO: wire ErrorReporter when tmp:// append lands
+	sched.cfg = db.cfg                                                         // R4039: the server's scheduler reads the vendor
 	// R2780: auto-create ~/.ark/chimes.md so the indexer can pick up
 	// chime tag declarations on the normal `[schedule].tags` path.
 	// EnsureUpcoming now enqueues live (R2778), so the events fire in
@@ -437,7 +438,7 @@ func Serve(dbPath string, opts ServeOpts) error {
 
 	// Wire pubsub into the indexer so tag extraction publishes events
 	db.indexer.SetPubSub(ps)
-	db.indexer.SetScheduler(sched, db.Config())
+	db.indexer.SetScheduler(sched)
 	ps.SetDB(db)
 
 	// CRC: crc-Server.md | Seq: seq-recall-watcher.md#1, seq-recall-agent.md#1 | R2687, R2753, R2754
@@ -1093,7 +1094,7 @@ func (srv *Server) reconcile() {
 			go srv.processScheduleItems(items)
 		}
 		// R3579: a scan whose writes landed feeds the edited-files embed set.
-		db.onFileStored = func(path string) { srv.noteStoredFile(db, path) }
+		db.onFileStored = func(path string, cfg *Config) { srv.noteStoredFile(db, cfg, path) }
 		srv.doReconcile(db)
 		// The schedule drain from synchronous config indexing moved into
 		// finishReconcile (seq-reconcile.md#2.4): config files are now indexed in
@@ -1157,7 +1158,7 @@ func (srv *Server) doReconcile(db *DB) {
 // CRC: crc-Server.md | Seq: seq-reconcile.md#2.2 | R3433, R3434
 func (srv *Server) startReconcileWalk(db *DB) {
 	// Snapshots captured on the actor so the walk touches no shared state.
-	cfg := db.config
+	cfg := db.Config()
 	matcher := db.matcher
 	ftsCopy := db.fts.Copy()
 	empties := db.scanner.emptyFiles.Clone()
@@ -1279,11 +1280,11 @@ func (srv *Server) launchFullEmbed(db *DB) {
 // joins the pending set nor moves its timer — the chat logs change every few
 // seconds. On the db.svc actor.
 // CRC: crc-Server.md | R3579
-func (srv *Server) noteStoredFile(db *DB, path string) {
+func (srv *Server) noteStoredFile(db *DB, cfg *Config, path string) {
 	if srv.librarian == nil || !srv.librarian.EmbeddingAvailable() {
 		return
 	}
-	if matchesAnyGlob(path, db.Config().SearchExcludes()) {
+	if matchesAnyGlob(path, cfg.SearchExcludes()) { // R4041: the stored scan's snapshot
 		return
 	}
 	if arm, delay := srv.embedWait.note(path, time.Now()); arm {
@@ -2874,9 +2875,7 @@ func (srv *Server) configMutate(w http.ResponseWriter, r *http.Request, v any, f
 		if err := db.MutateConfig(fn); err != nil {
 			return err
 		}
-		if srv.scheduler != nil {
-			srv.scheduler.SetConfig(db.Config()) // it holds the pointer too
-		}
+		// The scheduler reads the vendor, so nothing re-points it. R4039
 		return db.SaveConfig()
 	}); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -5563,7 +5562,7 @@ func (cr *contentRender) unchunkedBody() string {
 		attrs, _ := Sync(cr.srv.db, func(db *DB) ([]microfts2.Pair, error) {
 			return db.ChunkAttrs(cr.path, cr.rangeParam), nil
 		})
-		pdfZoom := cr.rdb.config.PdfPreviewZoom
+		pdfZoom := cr.rdb.Config().PdfPreviewZoom
 		if pdfZoom <= 0 {
 			pdfZoom = 1.5
 		}

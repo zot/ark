@@ -16,7 +16,7 @@ import (
 // 2026-11-19).
 func TestAddRelativePathIndexesAbsolute(t *testing.T) {
 	db := openTaglessDB(t)
-	dir := db.config.Sources[0].Dir
+	dir := db.Config().Sources[0].Dir
 	if err := os.WriteFile(filepath.Join(dir, "probe.md"), []byte("# probe\n\nrelative add\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +35,7 @@ func TestAddRelativePathIndexesAbsolute(t *testing.T) {
 // microfts2.ErrAlreadyIndexed, which the server reported as a 500.
 func TestAddAlreadyIndexedIsNoOp(t *testing.T) {
 	db := openTaglessDB(t)
-	path := filepath.Join(db.config.Sources[0].Dir, "twice.md")
+	path := filepath.Join(db.Config().Sources[0].Dir, "twice.md")
 	if err := os.WriteFile(path, []byte("# twice\n\nadded twice\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}

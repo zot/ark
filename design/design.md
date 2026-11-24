@@ -225,6 +225,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 
 ### CRC Cards
 - [x] crc-DB.md → `db.go`, `locator.go`, `compact.go`, `util.go`, `memory.go`, `indexstate.go`, `tagless.go`
+- [x] crc-ConfigVendor.md → `config_vendor.go`
 - [x] crc-Config.md → `config.go`, `ptyhost.go`
 - [x] crc-ClaudeLocator.md → `claude_locate.go`
 - [x] crc-LuhmannSetup.md → `luhmann_setup.go`
@@ -554,6 +555,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [ ] test-RecallWatcher.md → `recall_watcher_test.go`
 - [x] test-AmbientRouting.md → `ambient_routing_test.go`
 - [x] test-FileListing.md → `file_listing_test.go`, `recall_dispatch_actor_test.go`
+- [x] test-ConfigVendor.md → `config_vendor_test.go`
 - [x] test-ContextDiscovery.md → `context_discovery_test.go`
 - [x] test-SessionIdentity.md → `cmd/ark/session_identity_test.go`
 
@@ -1530,3 +1532,5 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - T400: R1089 retired by R4033 (2026-11-24 #279: the watcher's event coalesces with the save's scan instead of a separate refresh racing it)
 - [x] O295: The live editor page was not refreshed by `ark update --no-exe` (2026-11-24, after #279), which kept `html/content-markdown.html` as "user-modified". **Misdiagnosed, closed with no code change (Bill, 2026-11-24).** First blamed on the server's startup theme injection making the page never match its hash; that was wrong: R3669 (`manifestContent`) already hashes an html file with the `#frictionless` region restored to its shipped form. Measured by #280: injecting the theme block into copies of all 7 bundled pages changes no manifest hash, and `index.html`, `luhmann-setup.html` and `luhmann-terminal.html` match too. The real cause: the live page was a stale hand install (the manifest names the 10-28 page; an 11-13 page reached disk by hand, with no updater write in fossil), which matches no shipped hash and so is correctly kept as an edit. Only a developer machine copies pages in by hand, so nothing is changed; the 2026-11-24 hand copy equals the current bundle and should be recorded at the next update (R3479). Teaching the update to recognise every previously shipped version was offered and declined.
 - [ ] O296: indexedFiles (R4037) must list through a private fts.Copy(), because Files() runs off the actor (SessionJSONLs from the /connections/clean handler and recentConversation; the librarian's embed pass). Listing through the shared db.fts.FileIDPaths() would read pathCache unguarded against InvalidateCaches, a data race that changes no output, so no test here can see it; only go test -race could, and it cannot run on the dev box (no C compiler). Untested by necessity, not by choice (#285).
+- T401: R3673 retired by R4039 (2026-11-24 #188: installing publishes to the config vendor, the only home; holders no longer re-pointed)
+- [ ] O297: The matcher's Dotfiles flag is still a second home for one Config field: installConfig writes db.matcher.Dotfiles on the DB actor, while walkOffActor hands the same Matcher pointer to an off-actor walk (addWalkSnap) and Matcher.Match reads Dotfiles there, so a reload that flips dotfiles races that walk. Found by #188, which made the vendor the Config's only home (R4039) and left this holder, as specs/db-concurrency.md says. Repair: the walk takes a Matcher built from its Config snapshot (config.go already builds one per walk for its own walks), or Match reads dotfiles from a Config it is handed.

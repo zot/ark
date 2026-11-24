@@ -23,7 +23,7 @@ func setupAnnounceDB(t *testing.T, withPubSub bool) (*DB, *PubSub) {
 	if err := db.fts.AddChunker("markdown", microfts2.FuncChunker{Fn: microfts2.LineChunkFunc}); err != nil {
 		t.Fatal(err)
 	}
-	db.config = &Config{}
+	setTestConfig(db, &Config{})
 	db.matcher = &Matcher{}
 	db.indexer = &Indexer{}
 	db.search = &Searcher{}

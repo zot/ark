@@ -520,8 +520,8 @@ func TestCLIReturnRawSkipsCuration(t *testing.T) {
 // Refs: R3038
 func TestCLIRequestRecordsRawIntent(t *testing.T) {
 	_, db, _ := setupConnections(t)
-	if db.config == nil {
-		db.config = &Config{} // poolMax() reads db.Config().Luhmann; setupConnections leaves it nil
+	if db.Config() == nil {
+		setTestConfig(db, &Config{}) // poolMax() reads db.Config().Luhmann; setupConnections leaves it nil
 	}
 	b := NewRecallAgentBuilder(db)
 	hub := &fakeLuhmannHub{owner: "S"}

@@ -277,7 +277,7 @@ func (db *DB) ChatSessions(opts ChatSessionOptions) ([]ChatSession, error) {
 // error — except when a named source does not exist, which is a caller mistake.
 // CRC: crc-CLI.md | R3287, R3288
 func (db *DB) chatSourceDirs(opts ChatSessionOptions) (map[string]string, error) {
-	cfg := db.config
+	cfg := db.Config()
 	dirs := make(map[string]string)
 
 	switch {

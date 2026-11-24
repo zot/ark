@@ -1,12 +1,12 @@
 # Scanner
-**Requirements:** R8, R9, R14, R15, R35, R75, R106, R206-208, R1644-1651, R3352, R3353, R3373, R3433, R3437, R3672
+**Requirements:** R8, R9, R14, R15, R35, R75, R106, R206-208, R1644-1651, R3352, R3353, R3373, R3433, R3437, R3672, R4041
 
 Walks configured source directories and classifies files using the
 pattern matcher. Identifies new files to index and new unresolved
 files.
 
 ## Knows
-- config: *Config — source configuration
+- config: configRef — vends from the ConfigVendor; a Scan reads one snapshot (R4039, R4041)
 - matcher: *Matcher — pattern evaluation
 - fts: *microfts2.DB — to check if files are already indexed
 - emptyFiles: *EmptyFiles — in-memory map of size-zero paths → mtime. Access is confined to the DB actor goroutine (R1644, R1651)

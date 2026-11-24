@@ -39,7 +39,7 @@ func TestInstallOffersConfigToWatchLoop(t *testing.T) {
 		if err := db.MutateConfig(func(*Config) error { return nil }); err != nil {
 			return nil, err
 		}
-		return db.config, nil
+		return db.Config(), nil
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -75,7 +75,7 @@ func TestWatchLoopClassifiesAgainstItsOwnConfig(t *testing.T) {
 
 	// The DB already runs withB; the watch loop still holds onlyA.
 	srv := &Server{
-		db:           &DB{config: withB, matcher: &Matcher{}},
+		db:           &DB{cfg: fixedConfig(withB), matcher: &Matcher{}},
 		watchConfig:  onlyA,
 		ignoredPaths: make(map[string]struct{}),
 	}
@@ -109,7 +109,7 @@ func TestStartWatchingSubscribesToInstalls(t *testing.T) {
 	t.Cleanup(func() { srv.watcher.Close() }) // runs before encodingDB's Close
 	sink, first := srv.configHandoff, srv.watchConfig
 	subscribed, err := Sync(db, func(db *DB) (bool, error) {
-		return db.configSink == sink && db.config == first, nil
+		return db.configSink == sink && db.Config() == first, nil
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -526,7 +526,7 @@ func TestSyncLinkPathRecordsProposedTarget(t *testing.T) {
 	db := &DB{
 		fts:     fts,
 		store:   store,
-		config:  cfg,
+		cfg:     fixedConfig(cfg),
 		dbPath:  dbPath,
 		scanner: NewScanner(cfg, &Matcher{}, fts, NewEmptyFiles()),
 	}
@@ -931,7 +931,7 @@ func TestBothScanPathsRecordLinks(t *testing.T) {
 		return &DB{
 			fts:     fts,
 			store:   store,
-			config:  cfg,
+			cfg:     fixedConfig(cfg),
 			dbPath:  dbPath,
 			scanner: NewScanner(cfg, &Matcher{}, fts, NewEmptyFiles()),
 		}, link

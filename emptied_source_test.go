@@ -32,7 +32,7 @@ func TestResolveEmptied(t *testing.T) {
 		}
 	}
 	if err := SyncVoid(db, func(db *DB) error {
-		db.config = &Config{Sources: []Source{{Dir: a}, {Dir: b}}}
+		setTestConfig(db, &Config{Sources: []Source{{Dir: a}, {Dir: b}}})
 		// The holders installConfig points at the new config, zero-valued as in
 		// setupAnnounceDB, since nothing here reads through them.
 		db.matcher = &Matcher{}

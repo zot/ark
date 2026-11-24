@@ -48,12 +48,12 @@ func setupRecall(t *testing.T) (*Librarian, *DB) {
 		modelPath: "fake-model.gguf",
 	}
 
-	db.config = &Config{}
+	setTestConfig(db, &Config{})
 
 	db.search = &Searcher{
 		fts:       db.fts,
 		store:     db.store,
-		config:    db.config,
+		cfg:       db.cfg,
 		librarian: l,
 	}
 
@@ -241,7 +241,7 @@ func TestRecall_TrigramOnlyFallback(t *testing.T) {
 	db.search = &Searcher{
 		fts:       db.fts,
 		store:     db.store,
-		config:    &Config{},
+		cfg:       fixedConfig(&Config{}),
 		librarian: l,
 	}
 
@@ -426,7 +426,7 @@ func TestRecall_TaglessFilter(t *testing.T) {
 func TestRecall_NewLibrarianWithoutClaude(t *testing.T) {
 	idx, dir := testIndexer(t)
 	db := newTestDB(idx, dir)
-	db.config = &Config{} // newTestDB leaves config nil; NewLibrarian needs it.
+	setTestConfig(db, &Config{}) // newTestDB leaves config nil; NewLibrarian needs it.
 
 	// No claude anywhere: not on the PATH, and a home with no native or
 	// desktop copy. The Librarian neither looks for one nor needs one (R3899).
@@ -442,7 +442,7 @@ func TestRecall_NewLibrarianWithoutClaude(t *testing.T) {
 
 	c1, _ := indexLine(t, db, "1.txt", "apple banana cherry")
 	indexLine(t, db, "2.txt", "apple banana grape")
-	db.search = &Searcher{fts: db.fts, store: db.store, config: &Config{}, librarian: lib}
+	db.search = &Searcher{fts: db.fts, store: db.store, cfg: fixedConfig(&Config{}), librarian: lib}
 
 	res, err := lib.Recall([]ConnectionsInput{{ChunkID: c1}}, RecallOpts{K: 5, KeepTagless: true})
 	if err != nil {

@@ -21,7 +21,7 @@ func setupContentView(t *testing.T) (*Server, *DB, string) {
 	t.Helper()
 	l, db := setupRecall(t)
 	_ = l
-	db.config.Sources = []Source{{Dir: db.dbPath}}
+	db.Config().Sources = []Source{{Dir: db.dbPath}}
 
 	htmlDir := filepath.Join(db.dbPath, "html")
 	if err := os.MkdirAll(htmlDir, 0o755); err != nil {

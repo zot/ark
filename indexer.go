@@ -107,7 +107,7 @@ func (idx *Indexer) fileLevelTags(path string, content []byte, strategy string) 
 		return nil, nil
 	}
 	vals, defs := ExtractTagValues(content, strategy), ExtractTagDefs(content)
-	if name, desc, ok := NewPatterns(idx.config.PatternsRoot()).DerivedDef(path, content); ok {
+	if name, desc, ok := NewPatterns(idx.cfg.get().PatternsRoot()).DerivedDef(path, content); ok {
 		if defs == nil {
 			defs = map[string]string{}
 		}
@@ -126,7 +126,7 @@ type Indexer struct {
 	store         *Store
 	pubsub        *PubSub         // nil when running without server
 	scheduler     *EventScheduler // nil when running without server
-	config        *Config         // for schedule tag checks
+	cfg           configRef       // R4039: the vendor (the DB's indexer) or a view's snapshot; schedule tag checks
 	pdfChunker    *PDFChunker     // R1720: flushes per-page blobs after microfts2 assigns fileids
 	bibleChunker  *bibleChunker   // R3214: flushes staged book-index records after a file commits
 	extmap        *ExtMap         // CRC: crc-ExtMap.md | R1996, R2000-R2008
@@ -148,12 +148,18 @@ type scheduleItem struct {
 // microfts2.DB (typically from Copy()). Used by the write actor to
 // run indexing off the main actor.
 func (idx *Indexer) withFTS(fts *microfts2.DB) *Indexer {
+	return idx.withFTSConfig(fts, idx.cfg.snapshot()) // R4041: one vend per bind
+}
+
+// withFTSConfig is withFTS with a snapshot the operation already holds (a
+// scan's Config, a batch's), so per-file work never vends. R4041
+func (idx *Indexer) withFTSConfig(fts *microfts2.DB, cfg configRef) *Indexer {
 	return &Indexer{
 		fts:       fts,
 		store:     idx.store,
 		pubsub:    idx.pubsub,
 		scheduler: idx.scheduler,
-		config:    idx.config,
+		cfg:       cfg,
 		// extmap + db are the pair runExtRouting gates on. Every caller of
 		// withFTS is inside an enqueueWrite closure — the write actor, which
 		// is exactly where @ext routing belongs — so dropping them here does
@@ -178,9 +184,8 @@ func (idx *Indexer) SetPubSub(ps *PubSub) {
 
 // SetScheduler injects the event scheduler. Called by the server.
 // CRC: crc-Indexer.md | R866
-func (idx *Indexer) SetScheduler(sched *EventScheduler, config *Config) {
+func (idx *Indexer) SetScheduler(sched *EventScheduler) {
 	idx.scheduler = sched
-	idx.config = config
 }
 
 // SetRecallWatcher injects the simple-recall watcher. Called by the
@@ -199,24 +204,28 @@ func (idx *Indexer) SetRecallWatcher(w *RecallWatcher) {
 // whole is false for an append, which sees only the appended chunks' values, so
 // its failures can add error files but never clear them. R3727
 func (idx *Indexer) writeDateIndex(path string, tagValues []TagValue, whole bool) {
-	if idx.scheduler == nil || idx.config == nil {
+	if idx.scheduler == nil {
+		return
+	}
+	cfg := idx.cfg.get() // R4041: one snapshot (a view's, so no vend on the scan path)
+	if cfg == nil {
 		return
 	}
 	// Schedule log files are output, not input — skip to prevent cascade.
-	if strings.HasPrefix(path, idx.config.dbPath+"/schedule/") {
+	if strings.HasPrefix(path, cfg.dbPath+"/schedule/") {
 		return
 	}
 	// Error files are output too; a change to one goes to the error-file cache,
 	// which recognizes its own writes. Seq: seq-schedule-errors.md#1.3 | R3732
-	if isErrorFile(idx.config.dbPath, path) {
+	if isErrorFile(cfg.dbPath, path) {
 		content, err := os.ReadFile(path)
 		idx.db.postErrorFileChanged(path, string(content), err == nil)
 		return
 	}
 	var failures []scheduleFailure
 	for _, tv := range tagValues {
-		if idx.config.IsScheduleTag(tv.Tag) && tv.Value != "" {
-			if !idx.config.MatchesScheduleFilterForTag(path, tv.Tag) {
+		if cfg.IsScheduleTag(tv.Tag) && tv.Value != "" {
+			if !cfg.MatchesScheduleFilterForTag(path, tv.Tag) {
 				continue
 			}
 			idx.pendingSchedule = append(idx.pendingSchedule, scheduleItem{
@@ -237,10 +246,21 @@ func (idx *Indexer) writeDateIndex(path string, tagValues []TagValue, whole bool
 // its failures are now none, or, for an error file, it is gone.
 // CRC: crc-ScheduleErrors.md | Seq: seq-schedule-errors.md#1.2 | R3719, R3732
 func (idx *Indexer) noteScheduleRemoval(path string) {
-	if idx.scheduler == nil || idx.config == nil {
+	if idx.scheduler == nil {
 		return
 	}
-	if isErrorFile(idx.config.dbPath, path) {
+	// R4041: called once per removed file, so it reads no Config: the only
+	// field it needs, dbPath, is the DB's own and never changes.
+	var dbPath string
+	switch {
+	case idx.db != nil:
+		dbPath = idx.db.dbPath
+	case idx.cfg.get() != nil: // a bare test Indexer
+		dbPath = idx.cfg.get().dbPath
+	default:
+		return
+	}
+	if isErrorFile(dbPath, path) {
 		idx.db.postErrorFileChanged(path, "", false)
 		return
 	}
@@ -641,7 +661,11 @@ func (idx *Indexer) runExtRouting(fileID uint64, addedChunkIDs, orphanedChunkIDs
 	// Re-resolution is not gated: it is driven by the target side and only
 	// ever re-resolves routings a mirror already authored.
 	var idxPlans []extIndexPlan
-	if path, ok := idx.db.fileIDPath(fileID); ok && idx.db.IsExtMirrorPath(path) {
+	cfg := idx.cfg.get() // R4041: the scan's snapshot; a bare test Indexer falls back to its DB
+	if cfg == nil {
+		cfg = idx.db.Config()
+	}
+	if path, ok := idx.db.fileIDPath(fileID); ok && isExtMirrorPathIn(cfg, path) {
 		idxPlans = idx.collectIndexExtPlans(fileID, chunkTags)
 	} else if n := countExtFamilyTags(chunkTags); n > 0 {
 		// Loud, because a silent skip is indistinguishable from a broken

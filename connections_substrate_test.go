@@ -144,7 +144,7 @@ func TestWithFTS_ReadViewResolves(t *testing.T) {
 
 	// The test harness omits the Searcher; wire one so we can verify the
 	// rebind (production always sets db.search — db.go:291).
-	db.search = &Searcher{fts: db.fts, store: db.store, config: db.config, librarian: l}
+	db.search = &Searcher{fts: db.fts, store: db.store, cfg: db.cfg, librarian: l}
 
 	view := db.withFTS(db.fts.Copy())
 	if view.fts == db.fts {

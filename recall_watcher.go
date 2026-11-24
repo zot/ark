@@ -200,18 +200,18 @@ func (w *RecallWatcher) SourceQualifies(path, strategy string) bool {
 	if strategy != "chat-jsonl" {
 		return false
 	}
-	cfg := w.config()
-	if len(cfg.Sources) == 0 {
+	if w.db == nil { // config() is the zero RecallConfig: no sources
 		return true
 	}
-	if w.db == nil {
-		return false
+	full := w.db.Config() // R4041: one snapshot for both questions
+	if len(full.Recall.Sources) == 0 {
+		return true
 	}
-	root, ok := w.db.Config().SourceRootForPath(path)
+	root, ok := full.SourceRootForPath(path)
 	if !ok {
 		return false
 	}
-	return slices.Contains(cfg.Sources, root)
+	return slices.Contains(full.Recall.Sources, root)
 }
 
 // sessionFromJSONLPath derives the Claude Code session UUID from
@@ -525,7 +525,8 @@ func (w *RecallWatcher) OnAppend(path, strategy string, newBytes []byte, added [
 				if st.pendingTimer != nil {
 					st.pendingTimer.Stop()
 				}
-				delay := time.Duration(w.config().EffectiveActivationDelay()) * time.Second
+				delaySecs := w.config().EffectiveActivationDelay() // R4041: one snapshot
+				delay := time.Duration(delaySecs) * time.Second
 				sid := sessionID
 				st.pendingTimer = time.AfterFunc(delay, func() {
 					svc(w.jobs, func() { w.fire(sid) })
@@ -533,7 +534,7 @@ func (w *RecallWatcher) OnAppend(path, strategy string, newBytes []byte, added [
 				st.armReady = false // R2734: consumed this user turn's single arm
 				Logv(2, "recall-watcher: armed session=%s pending=%d delay=%ds",
 					sessionID, len(st.pendingChunks),
-					w.config().EffectiveActivationDelay())
+					delaySecs)
 			}
 		}
 	}

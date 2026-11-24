@@ -145,7 +145,7 @@ func TestScanStoresUnresolvedInOneTransaction(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := &Config{Sources: []Source{{Dir: src}}}
-	db := &DB{fts: fts, store: store, config: cfg, dbPath: dbPath,
+	db := &DB{fts: fts, store: store, cfg: fixedConfig(cfg), dbPath: dbPath,
 		scanner: NewScanner(cfg, &Matcher{}, fts, NewEmptyFiles())}
 
 	before := txid(t, store)

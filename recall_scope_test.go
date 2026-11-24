@@ -635,7 +635,7 @@ func fencedTagFixture(t *testing.T) (*Librarian, uint64, uint64, string) {
 			t.Fatal(err)
 		}
 	}
-	db.config.SystemExclude = &[]string{fencedDir + "/**"}
+	db.Config().SystemExclude = &[]string{fencedDir + "/**"}
 	query, _ := indexLine(t, db, "query.txt", "what should we cook tonight")
 	if err := db.store.WriteChunkEmbedding(query, vecFrom(0, 0, 1, 0)); err != nil {
 		t.Fatal(err)

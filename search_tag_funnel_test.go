@@ -42,7 +42,7 @@ func TestSearchTagChunksPostFilterFunnel(t *testing.T) {
 	idx.store.LoadTvidMap()
 
 	cfg := &Config{SearchExclude: &[]string{"**/excluded.md"}}
-	s := &Searcher{fts: idx.fts, store: idx.store, config: cfg}
+	s := &Searcher{fts: idx.fts, store: idx.store, cfg: fixedConfig(cfg)}
 
 	// Tag-primary candidate set: every chunk carrying @guard.
 	p, err := ParseMatchSyntax("guard")
@@ -136,7 +136,7 @@ func fenceFixture(t *testing.T) (*Searcher, []uint64, map[string]uint64) {
 		SystemExclude: &[]string{"**/fenced/**"},
 		SearchExclude: &[]string{"**/noise/**"},
 	}
-	s := &Searcher{fts: idx.fts, store: idx.store, config: cfg}
+	s := &Searcher{fts: idx.fts, store: idx.store, cfg: fixedConfig(cfg)}
 	p, err := ParseMatchSyntax("guard")
 	if err != nil {
 		t.Fatal(err)

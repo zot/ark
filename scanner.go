@@ -46,7 +46,7 @@ type ScanResults struct {
 // Scanner walks configured source directories and classifies files.
 // R1644
 type Scanner struct {
-	config     *Config
+	cfg        configRef // R4039: the vendor (the DB's scanner) or a fixed Config
 	matcher    *Matcher
 	fts        *microfts2.DB
 	emptyFiles *EmptyFiles
@@ -72,7 +72,7 @@ type Scanner struct {
 // CRC: crc-Scanner.md | R1644
 func NewScanner(config *Config, matcher *Matcher, fts *microfts2.DB, emptyFiles *EmptyFiles) *Scanner {
 	return &Scanner{
-		config:     config,
+		cfg:        fixedConfig(config),
 		matcher:    matcher,
 		fts:        fts,
 		emptyFiles: emptyFiles,
@@ -96,7 +96,7 @@ func (sc *Scanner) Links() *LinkTable { return sc.links }
 func (sc *Scanner) Scan() (*ScanResults, error) {
 	results := &ScanResults{}
 
-	leaves, links, dirs, err := walkSources(sc.config, sc.matcher, sc.walkWorkers)
+	leaves, links, dirs, err := walkSources(sc.cfg.get(), sc.matcher, sc.walkWorkers)
 	if err != nil {
 		return results, err
 	}
