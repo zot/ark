@@ -1865,26 +1865,36 @@ func (srv *Server) handleRefresh(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	var pending []scheduleItem
 	queued := 0
-	if err := SyncVoid(srv.db, func(db *DB) error {
-		var err error
-		if req.Force {
-			// R3568: dispatch only; each file's scan chunks off the actor.
+	var failed []AddFailure
+	var err error
+	if req.Force {
+		// R3568: dispatch only; each file's scan chunks off the actor.
+		err = SyncVoid(srv.db, func(db *DB) error {
 			queued, err = db.ForceRefresh(req.Patterns)
-		} else {
-			err = db.Refresh(req.Patterns)
-		}
-		pending = db.indexer.DrainSchedule()
-		return err
-	}); err != nil {
+			return err
+		})
+	} else {
+		// CRC: crc-Server.md | Seq: seq-add.md#3 | R4029, R4030: on this
+		// goroutine, so the actor stays free while the files are re-chunked.
+		failed, err = srv.db.RefreshOffActor(req.Patterns)
+	}
+	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	// Seq: seq-add.md#3.5 | R4030
+	pending, _ := Sync(srv.db, func(db *DB) ([]scheduleItem, error) {
+		return db.indexer.DrainSchedule(), nil
+	})
 	if len(pending) > 0 {
 		go srv.processScheduleItems(pending)
 	}
-	writeJSON(w, map[string]any{"status": "ok", "queued": queued})
+	reply := map[string]any{"status": "ok", "queued": queued}
+	if len(failed) > 0 { // R4031
+		reply["status"], reply["failed"] = "failed", failed
+	}
+	writeJSON(w, reply)
 }
 
 // statusOp serves GET /status. The simplest operation shape: one query

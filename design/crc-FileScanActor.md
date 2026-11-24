@@ -1,5 +1,5 @@
 # FileScanActor
-**Requirements:** R3419-3433, R3438, R3599, R3600, R3612, R4020, R4022-4024, R4026
+**Requirements:** R3419-3433, R3438, R3599, R3600, R3612, R4020, R4022-4024, R4026, R4029, R4030
 
 The per-file scan machinery that moves index compute (chunk + trigram + token)
 off the write slot. A registry of in-flight scans lives on the DB actor; each
@@ -60,9 +60,13 @@ orchestration on the actor) and `indexer.go` (the prepare/store split).
   on-actor path — os.Stat, CheckFile, deleted/dir/outside-source classification,
   and add/refresh/remove — because a dependent content write must see the chunker
   registered first (R1052). (R1052, R3433)
-- startAddScan(idx, path, strategy) (on the DB actor): startFileScanOpts with
-  the add's strategy and addOnly, then fileScanDone(path) for the add to wait on.
-  An `ark.toml` still goes through scanConfigOnActor. (R4020, R4022, R4023)
+- startWaitedScan(idx, path, opts) (on the DB actor): startFileScanOpts with
+  opts marked waited, then fileScanDone(path) for the caller to wait on, and the
+  opts kept on the entry's addWait so a carried retry scans the same way. A
+  waited scan is the only kind `addHook`'s scan stage reports. An `ark.toml`
+  still goes through scanConfigOnActor. (R4022, R4029, R4030)
+- startAddScan(idx, path, strategy) (on the DB actor): startWaitedScan with the
+  add's strategy and addOnly. (R4020, R4022, R4023)
 - fileScanDone(path) (on the DB actor): a channel that receives path's outcome
   when its registry entry retires; already closed (reading nil) when there is no
   entry (a config file's synchronous scan retires before it returns). (R4022)

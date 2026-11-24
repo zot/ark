@@ -1,6 +1,6 @@
 package main
 
-// CRC: crc-CLI.md | Test: test-AddScan.md, test-ScanOffActor.md | R4024, R4027
+// CRC: crc-CLI.md | Test: test-AddScan.md, test-ScanOffActor.md, test-RefreshOffActor.md | R4024, R4027, R4031
 
 import (
 	"bytes"
@@ -103,5 +103,22 @@ func TestScanReportsFailuresToCaller(t *testing.T) {
 	want := "new files: 2, new unresolved: 0\n\nFailed to index 1 file:\n\n- `" + bad + "`: no space left on device\n"
 	if !strings.Contains(out, want) {
 		t.Fatalf("ark scan printed:\n%s\nwant it to contain:\n%s", out, want)
+	}
+}
+
+// R4031: through a server, a plain `ark refresh` prints `refresh complete`, then
+// the files it could not refresh exactly as an add does, and exits non-zero.
+func TestRefreshReportsFailuresToCaller(t *testing.T) {
+	out, bad := runFailureChild(t, "/refresh",
+		func(bad string) any {
+			return map[string]any{"status": "failed", "queued": 0, "failed": []ark.AddFailure{{Path: bad, Error: "permission denied"}}}
+		},
+		func(string) []string { return []string{"refresh"} })
+	if bad == "" {
+		return // the child
+	}
+	want := "refresh complete\n\nFailed to index 1 file:\n\n- `" + bad + "`: permission denied\n"
+	if !strings.Contains(out, want) {
+		t.Fatalf("ark refresh printed:\n%s\nwant it to contain:\n%s", out, want)
 	}
 }

@@ -98,8 +98,10 @@ Matcher cannot yet match an absolute path, 8.4).
 **Refs:** crc-FilenameCase.md, crc-Indexer.md
 **Code:** pathcase_windows_test.go
 **Fire alarm:** take the stale path as stored; the refresh reindexes and keeps
-the old name
-**Inject:** indexer.go:Indexer.RefreshStale
+the old name. Since #278 the spelling line lives in staleMatching, which both
+RefreshStale and the server's RefreshOffActor use; not re-pulled there yet,
+because the test runs only on Windows.
+**Inject:** indexer.go:staleMatching
 **Pulled:** 2026-10-26 (windows-gpu) — rang: stored spelling stayed `Casey.md`
 
 ## Test: a reconcile scans under the current spelling

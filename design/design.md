@@ -513,6 +513,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] test-FFIFloor.md → `ffi_floor_test.go`
 - [x] test-AddScan.md → `add_scan_test.go`, `cmd/ark/add_failures_test.go`
 - [x] test-ScanOffActor.md → `scan_offactor_test.go`, `cmd/ark/add_failures_test.go`
+- [x] test-RefreshOffActor.md → `refresh_offactor_test.go`, `cmd/ark/add_failures_test.go`
 - [x] test-BloodhoundWatermarkPool.md → `bloodhound_watermark_pool_test.go`
 - [x] test-BloodhoundCLI.md → `cmd/ark/bloodhound_cli_test.go`
 - [x] test-FilterStack.md → `cmd/ark/main_test.go`

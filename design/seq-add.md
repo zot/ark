@@ -1,5 +1,5 @@
 # Sequence: Add Files
-**Requirements:** R4020-4028
+**Requirements:** R4020-4031
 
 Covers `ark add <file-or-dir>` and `ark scan`. When given a directory,
 walks per config and classifies files before indexing.
@@ -147,4 +147,23 @@ fires (`processScheduleItems`, already on its own goroutine) runs steps 2.1 to
 2.5  off the actor: addFailures → []AddFailure for the failed paths, full errors logged   (R4027)
 2.6  Server.handleScan → Sync: DrainSchedule → go processScheduleItems; 200 {newFiles, newUnresolved[, failed]}   (R4027)
 2.7  CLI cmdScan → prints the counts line, then writeAddFailures and exit 1 when any failed   (R4027)
+```
+
+## Flow: plain ark refresh through a server (POST /refresh)
+
+The same waited per-file scans, over the stale files instead of a walk's new
+files. `--force` is unchanged (R3568). Without a server, `DB.Refresh` runs
+`RefreshStale` (seq-parallel-refresh.md).
+
+```
+3. Server.handleRefresh (handler goroutine, NOT on the DB actor) → DB.RefreshOffActor(patterns)   (R4029)
+3.1  Sync on DBActor:
+       3.1.1  fts.StaleFiles() (still on the actor: carve Item 6); staleMatching(patterns)   (R3631)
+       3.1.2  vanishedBatches → logHeldSources; indexer.RemoveFiles per batch   (R3803, R3804)
+       3.1.3  each stale file → startWaitedScan(path, {strategy: stored strategy}) + fileScanDone   (R4029)
+3.2  OffSlotGoroutine per file (seq-file-scan-actor.md#1.3): addHook("scan"); prepareScan as stale, never unchanged-skipped   (R3600)
+3.3  off the actor: waitScanOutcomes, or db.closeSignal → error   (R4030)
+3.4  addFailures, no chunks counted as a failure   (R4031)
+3.5  Server.handleRefresh → Sync: DrainSchedule → go processScheduleItems; 200 {status, queued:0[, failed]}   (R4030, R4031)
+3.6  CLI cmdRefresh → prints `refresh complete`, then writeAddFailures and exit 1 when any failed   (R4031)
 ```

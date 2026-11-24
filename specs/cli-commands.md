@@ -1302,7 +1302,16 @@ ark refresh [--force] [PATTERN...]
 
 Re-indexes stale files: a file whose modification time differs from the index
 and whose content hash differs too (a touched but unchanged file is still
-fresh). Optional glob patterns scope the refresh.
+fresh). Optional glob patterns scope the refresh. Prints `refresh complete`.
+
+With a server, each stale file is re-chunked off the DB actor with the strategy
+it was indexed with, and the command returns once all are stored. A file that
+could not be refreshed, including one that now yields no chunks (its old content
+stays indexed), is listed after `refresh complete` exactly as `ark add` lists a
+failure, and the command exits 1; the other files are still refreshed. `POST
+/refresh` answers 200 with `{"status":"ok","queued":0}`, or `"status":"failed"`
+with `"failed":[{path,error}]`. Without a server, a file that fails is logged and
+skipped.
 
 `--force` re-chunks every file the patterns match, stale or not, in place:
 unchanged chunk text keeps its chunk id and embedding, chunks the current

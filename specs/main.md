@@ -261,6 +261,16 @@ work on its own goroutine, with no caller to report to, so its failures go to
 the server log. Without a server, `ark scan` indexes directly in the calling
 process.
 
+**Refreshing through a server holds the database only to decide.** Plain `ark
+refresh` finds the stale files and removes the vanished ones on the database
+actor, then re-chunks each stale file the way the watcher does, off the actor,
+with the strategy the file was indexed with. The request returns once every
+stale file is stored, and a file that could not be refreshed (its read, its
+chunking, its store, or no chunks at all, which leaves its old content in the
+index) is reported back as `ark add` and `ark scan` report one, with a non-zero
+exit; the other files are still refreshed. Without a server, `ark refresh`
+re-indexes in the calling process.
+
 **No rule means no action.** Files that don't match any include or
 exclude pattern are not indexed and not ignored — they're held in an
 "unresolved" list. The user must provide a rule or explicit decision.
@@ -651,6 +661,8 @@ module path, not `ark`); a plain `go build` leaves it as `dev`.
 - `ark refresh [--dir <path>] [--force] [<pattern>...]`
   Re-index stale files. If patterns given, only refresh matching
   files. No patterns = all stale files. Report missing files.
+  Returns once the stale files are re-indexed; a file that could not be
+  refreshed is listed with its cause and the command exits non-zero.
   `--force` re-chunks every file the patterns match, stale or not, through
   the same in-place reindex, for when the chunker's rules changed but the
   files did not. Unchanged chunk text keeps its chunk id, and so its

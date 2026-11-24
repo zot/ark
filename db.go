@@ -1927,7 +1927,7 @@ func (db *DB) AddScan(paths []string, strategy string) ([]AddFailure, error) {
 		done = append(done, chans...)
 	}
 	outcomes, complete := db.waitScanOutcomes(done)
-	failed := addFailures("add", done, outcomes)
+	failed := addFailures("add", done, outcomes, false)
 	if !complete {
 		return failed, errAddInterrupted
 	}
@@ -2059,7 +2059,15 @@ func (db *DB) applyWalk(results *ScanResults, under func(string) bool) ([]addPen
 // DB actor.
 // CRC: crc-FileScanActor.md | Seq: seq-add.md#1.2.2 | R4022, R4023, R4024
 func (db *DB) startAddScan(idx *Indexer, path, strategy string) addPending {
-	opts := scanOpts{strategy: strategy, addOnly: true}
+	return db.startWaitedScan(idx, path, scanOpts{strategy: strategy, addOnly: true})
+}
+
+// startWaitedScan dispatches one file through the per-file scan path with opts,
+// marked waited, and returns what the caller waits on. The opts ride on the
+// entry's addWait, so a carried retry scans the same way. On the DB actor.
+// CRC: crc-FileScanActor.md | Seq: seq-add.md#3.1.3 | R4022, R4029, R4030
+func (db *DB) startWaitedScan(idx *Indexer, path string, opts scanOpts) addPending {
+	opts.waited = true
 	db.startFileScanOpts(idx, path, opts)
 	ch := db.fileScanDone(path)
 	if fs := db.fileScans[path]; fs != nil {
@@ -2104,13 +2112,14 @@ func (db *DB) waitScanOutcomes(done []addPending) (outcomes []error, complete bo
 }
 
 // addFailures lists the paths whose outcome is a failure, with its cause, and
-// logs each full error. No chunks is not a failure. verb names the operation in
-// the log line.
-// CRC: crc-DB.md | Seq: seq-add.md#1.4.1, seq-add.md#2.5 | R4024, R4027
-func addFailures(verb string, done []addPending, outcomes []error) []AddFailure {
+// logs each full error. No chunks is a failure only when noChunksFails (a
+// refresh, whose file keeps its old content). verb names the operation in the
+// log line.
+// CRC: crc-DB.md | Seq: seq-add.md#1.4.1, seq-add.md#2.5, seq-add.md#3.4 | R4024, R4027, R4031
+func addFailures(verb string, done []addPending, outcomes []error, noChunksFails bool) []AddFailure {
 	var failed []AddFailure
 	for i, err := range outcomes {
-		if err == nil || errors.Is(err, microfts2.ErrNoChunks) {
+		if err == nil || (!noChunksFails && errors.Is(err, microfts2.ErrNoChunks)) {
 			continue
 		}
 		path := done[i].path
@@ -2288,8 +2297,8 @@ func (db *DB) ScanOffActor() (*ScanResults, []AddFailure, error) {
 	if err != nil {
 		return results, nil, err
 	}
-	outcomes, complete := db.waitScanOutcomes(done) // Seq: seq-add.md#2.3
-	failed := addFailures("scan", done, outcomes)   // Seq: seq-add.md#2.5
+	outcomes, complete := db.waitScanOutcomes(done)      // Seq: seq-add.md#2.3
+	failed := addFailures("scan", done, outcomes, false) // Seq: seq-add.md#2.5
 	if !complete {
 		return results, failed, errScanInterrupted
 	}
@@ -2462,6 +2471,49 @@ func (db *DB) Refresh(patterns []string) error {
 		}
 	}
 	return nil
+}
+
+// errRefreshInterrupted ends a refresh whose file scans were still running when
+// the database began closing. R4030
+var errRefreshInterrupted = errors.New("refresh interrupted: the database is closing")
+
+// RefreshOffActor is the server's plain `ark refresh`: Refresh's work without
+// holding the DB actor for any file's chunking. One actor turn lists the stale
+// files, removes the vanished ones and dispatches each stale file as a waited
+// scan with the strategy it was indexed with; it then waits off the actor and
+// returns the files that could not be refreshed. A file that now yields no
+// chunks is one of them: its old content stays in the index.
+// CRC: crc-DB.md | Seq: seq-add.md#3 | R4029, R4030, R4031
+func (db *DB) RefreshOffActor(patterns []string) ([]AddFailure, error) {
+	done, err := Sync(db, func(db *DB) ([]addPending, error) { // Seq: seq-add.md#3.1
+		statuses, err := db.fts.StaleFiles() // still on the actor: carve Item 6
+		if err != nil {
+			return nil, fmt.Errorf("stale files: %w", err)
+		}
+		// R3803, R3804: vanished files go in bounded batches; a source whose
+		// files are all gone is held and logged.
+		batches, held := vanishedBatches(db.config, statuses, vanishedRemoveBatch)
+		logHeldSources(held)
+		for _, batch := range batches {
+			if err := db.indexer.RemoveFiles(batch); err != nil {
+				return nil, err
+			}
+		}
+		var out []addPending
+		for _, s := range staleMatching(statuses, patterns, db.matcher) {
+			out = append(out, db.startWaitedScan(db.indexer, s.Path, scanOpts{strategy: s.Strategy}))
+		}
+		return out, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	outcomes, complete := db.waitScanOutcomes(done)        // Seq: seq-add.md#3.3
+	failed := addFailures("refresh", done, outcomes, true) // Seq: seq-add.md#3.4
+	if !complete {
+		return failed, errRefreshInterrupted
+	}
+	return failed, nil
 }
 
 // ForceRefresh re-chunks every indexed file the patterns match, stale or not,
@@ -2904,6 +2956,7 @@ type scanOpts struct {
 	force    bool
 	strategy string
 	addOnly  bool
+	waited   bool // a caller waits on the outcome (an add, a refresh); addHook reports it. R4029
 }
 
 // reuseResult is one reuse-map consultation on the DB actor: superseded reports
@@ -3199,8 +3252,8 @@ func (db *DB) prepareFileScan(idx *Indexer, cfg *Config, path string, my uint64,
 			release()
 		}
 	}()
-	if opts.addOnly && db.addHook != nil {
-		db.addHook(addHookScan, path) // test seam, nil in production. R4020
+	if opts.waited && db.addHook != nil {
+		db.addHook(addHookScan, path) // test seam, nil in production. R4020, R4029
 	}
 	fi, statErr := os.Stat(path)
 	status, checkErr := idx.fts.CheckFile(path) // private copy — off-actor safe

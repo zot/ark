@@ -48,7 +48,7 @@ forced refresh only re-chunks files that exist, so it keeps a missing one
 **Code:** refresh_force_test.go
 **Fire alarm:** let a forced scan remove a missing file; CheckFile reports it gone.
 **Inject:** db.go:prepareFileScan
-**Pulled:** 2026-10-25 — rang: "a forced refresh removed a missing file from the index"
+**Pulled:** 2026-11-24 — rang, re-pulled after #277 and #278 changed prepareFileScan (recorded by hand: the `pulled` verb refuses this file over an earlier entry's duplicated alarm fields): "a forced refresh removed a missing file from the index: file not found: …/gone.jsonl" *Earlier —* 2026-10-25 — rang: "a forced refresh removed a missing file from the index"
 
 ## Test: a forced refresh needs a pattern
 **Purpose:** R3569. Forcing the whole index is rarely meant, so `--force` without

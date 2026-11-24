@@ -1670,31 +1670,7 @@ func (idx *Indexer) RefreshStale(patterns []string, matcher *Matcher) ([]microft
 		return nil, fmt.Errorf("stale files: %w", err)
 	}
 
-	// The stale files, with the optional pattern filter.
-	var stale []microfts2.FileStatus
-	for _, s := range statuses {
-		if s.Status != statusStale {
-			continue
-		}
-		// R3631: a stale path comes from the index in its stored spelling; spell
-		// it as the disk does, so a pattern naming the current spelling matches
-		// and the refresh stores that spelling.
-		s.Path = DiskSpelling(s.Path)
-		if len(patterns) > 0 {
-			matched := false
-			for _, p := range patterns {
-				if matcher.Match(p, s.Path, "", false) {
-					matched = true
-					break
-				}
-			}
-			if !matched {
-				continue
-			}
-		}
-		stale = append(stale, s)
-	}
-
+	stale := staleMatching(statuses, patterns, matcher)
 	if len(stale) == 0 {
 		return statuses, nil
 	}
@@ -1780,6 +1756,36 @@ func (idx *Indexer) RefreshStale(patterns []string, matcher *Matcher) ([]microft
 	}
 	releaseAfterRefresh(chunked)
 	return statuses, nil
+}
+
+// staleMatching returns the stale files among statuses, each spelled as the disk
+// spells it, kept when any pattern matches (all of them when none is given).
+// CRC: crc-Indexer.md | R3631, R4029
+func staleMatching(statuses []microfts2.FileStatus, patterns []string, matcher *Matcher) []microfts2.FileStatus {
+	var stale []microfts2.FileStatus
+	for _, s := range statuses {
+		if s.Status != statusStale {
+			continue
+		}
+		// R3631: a stale path comes from the index in its stored spelling; spell
+		// it as the disk does, so a pattern naming the current spelling matches
+		// and the refresh stores that spelling.
+		s.Path = DiskSpelling(s.Path)
+		if len(patterns) > 0 {
+			matched := false
+			for _, p := range patterns {
+				if matcher.Match(p, s.Path, "", false) {
+					matched = true
+					break
+				}
+			}
+			if !matched {
+				continue
+			}
+		}
+		stale = append(stale, s)
+	}
+	return stale
 }
 
 // releaseAfterRefresh releases memory when a stale refresh chunked at least the

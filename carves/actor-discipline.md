@@ -16,9 +16,9 @@ it).
 
 - [x] ~~**Item 1 — `ark add`.**~~ **LANDED (2026-11-24 — `#276`.)** `/mini-spec`. See Item 1.
 - [x] ~~**Item 2 — `ark scan` and the scan after a schedule fires.**~~ **LANDED (2026-11-24 — `#277`.)** `/mini-spec`. See Item 2.
-- [ ] **Item 3 — plain `ark refresh`.** **OPEN (not queued.)** `/mini-spec`. See
+- [x] ~~**Item 3 — plain `ark refresh`.**~~ **LANDED (2026-11-24 — `#278`.)** `/mini-spec`. See
       Item 3.
-- [ ] **Item 4 — saving a file from the UI.** **OPEN (not queued.)**
+- [ ] **Item 4 — saving a file from the UI.** **OPEN (#279.)**
       `/mini-spec`. See Item 4.
 - [ ] **Item 5 — `tmp://` writes.** **OPEN (not queued.)** Small documents; may
       be fine as they are. See Item 5.
@@ -97,10 +97,30 @@ inline, so the actor is held for the whole job. `RefreshAsync`, used by the
 reconcile, already dispatches each stale file as its own scan; plain refresh can
 do the same, as `--force` now does.
 
+**Repaired 2026-11-24 (#278).** With a server, plain `/refresh` runs
+`DB.RefreshOffActor` on the handler goroutine: one actor turn lists the stale
+files, removes the vanished ones (unchanged, `logHeldSources` included) and
+dispatches each stale file as a waited per-file scan with the strategy it was
+indexed with; the request waits off the actor and reports failures as `add` and
+`scan` do (R4029 to R4031), a file that now yields no chunks among them, since
+its old content stays indexed. `DB.Refresh`, `RefreshStale`'s parallel path and
+`releaseAfterRefresh` (R3603) stay as the no-server path, which the CLI and five
+test files call. `StaleFiles()` still runs on the actor at the top: Item 6.
+
 ## Item 4
 
 `handleSave` (the UI editor's save) calls `indexer.RefreshFile` inside
 `SyncVoid`. One file, but chunked on the actor while the person waits.
+
+Re-checked 2026-11-24 against the code: still so (`handleSave` → `SyncVoid` →
+`Indexer.RefreshFile` → `prepareRefresh`, `executeRefresh`). Two more things the
+line above does not say. The handler discards `SyncVoid`'s result and answers
+200, so a save whose re-index fails reports success while the index keeps the
+old content. And the watcher sees the same write and scans the file again off
+the actor, so every save chunks it twice. Dispatching through `startFileScan`
+and waiting off the actor, as `add` and `scan` now do, fixes both: the per-file
+path coalesces the save's scan with the watcher's. How the editor shows a
+failure is a Frictionless question for a separate `/ui-*` pass.
 
 ## Item 5
 

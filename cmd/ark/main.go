@@ -1342,10 +1342,19 @@ func cmdRefreshForce(patterns []string, force bool) {
 	}
 	proxyOrLocal(
 		func(client *http.Client) error {
-			if err := proxyOK(client, "POST", "/refresh", map[string]any{"patterns": patterns}); err != nil {
+			var resp struct {
+				Failed []ark.AddFailure `json:"failed"`
+			}
+			if err := proxyDecode(client, "POST", "/refresh", map[string]any{"patterns": patterns}, &resp); err != nil {
 				return err
 			}
 			fmt.Println("refresh complete")
+			// CRC: crc-CLI.md | Seq: seq-add.md#3.6 | R4031
+			if len(resp.Failed) > 0 {
+				fmt.Println()
+				writeAddFailures(os.Stdout, resp.Failed)
+				os.Exit(1)
+			}
 			return nil
 		},
 		func(d *ark.DB) error {
