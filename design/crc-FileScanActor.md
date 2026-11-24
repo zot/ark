@@ -1,5 +1,5 @@
 # FileScanActor
-**Requirements:** R3419-3433, R3438, R3599, R3600, R3612, R4020, R4022-4024
+**Requirements:** R3419-3433, R3438, R3599, R3600, R3612, R4020, R4022-4024, R4026
 
 The per-file scan machinery that moves index compute (chunk + trigram + token)
 off the write slot. A registry of in-flight scans lives on the DB actor; each
@@ -69,8 +69,9 @@ orchestration on the actor) and `indexer.go` (the prepare/store split).
 - retireFileScanWith(path, my, outcome) (on the DB actor): retireFileScanIfCurrent
   with the scan's outcome, handed to the entry's add waiters as it deletes the
   entry; retireFileScanIfCurrent is retireFileScanWith(…, nil). A prepare error
-  other than supersession, no chunks or a vanished file is an outcome; so is a
-  store error. (R4024)
+  other than supersession or a vanished file is an outcome; so is a store
+  error. No chunks is delivered as `ErrNoChunks`, which a scan records as
+  `unindexable` and an add does not count as a failure. (R4024, R4026)
 - On a failed store with add waiters not yet carried, finishFileScan takes the
   addWait off the entry before retiring it and reEmitFileChange re-dispatches
   the retry with the add's strategy and addOnly, re-attaching the addWait to the

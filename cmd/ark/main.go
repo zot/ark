@@ -1272,13 +1272,20 @@ func cmdScan(args []string) {
 	proxyOrLocal(
 		func(client *http.Client) error {
 			var result struct {
-				NewFiles      int `json:"newFiles"`
-				NewUnresolved int `json:"newUnresolved"`
+				NewFiles      int              `json:"newFiles"`
+				NewUnresolved int              `json:"newUnresolved"`
+				Failed        []ark.AddFailure `json:"failed"`
 			}
 			if err := proxyDecode(client, "POST", "/scan", nil, &result); err != nil {
 				return err
 			}
 			fmt.Printf("new files: %d, new unresolved: %d\n", result.NewFiles, result.NewUnresolved)
+			// CRC: crc-CLI.md | Seq: seq-add.md#2.7 | R4027
+			if len(result.Failed) > 0 {
+				fmt.Println()
+				writeAddFailures(os.Stdout, result.Failed)
+				os.Exit(1)
+			}
 			return nil
 		},
 		func(d *ark.DB) error {

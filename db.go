@@ -1926,7 +1926,12 @@ func (db *DB) AddScan(paths []string, strategy string) ([]AddFailure, error) {
 		}
 		done = append(done, chans...)
 	}
-	return db.waitAddScans(done)
+	outcomes, complete := db.waitScanOutcomes(done)
+	failed := addFailures("add", done, outcomes)
+	if !complete {
+		return failed, errAddInterrupted
+	}
+	return failed, nil
 }
 
 // AddFailure is one file an add could not index, with the reason. R4024
@@ -1951,12 +1956,16 @@ type addWalkSnap struct {
 	empties *EmptyFiles
 }
 
-// addDirectoryScan walks the configured sources off the actor, as the reconcile
-// walk does, then applies the walk for dir on the actor and returns the done
-// channels of the scans it dispatched. Off the DB actor.
-// CRC: crc-DB.md | Seq: seq-add.md#1.3 | R3433, R4021
-func (db *DB) addDirectoryScan(dir string) ([]addPending, error) {
+// walkOffActor walks every configured source off the DB actor, as the reconcile
+// walk does: one actor turn refuses a config with errors and captures the
+// snapshots, then a throwaway Scanner walks them. hookPath is what addHook is
+// told. Off the DB actor.
+// CRC: crc-DB.md | Seq: seq-add.md#1.3, seq-add.md#2.1 | R3433, R4021, R4025
+func (db *DB) walkOffActor(hookPath string) (*ScanResults, error) {
 	snap, err := Sync(db, func(db *DB) (addWalkSnap, error) {
+		if db.config.HasErrors() {
+			return addWalkSnap{}, fmt.Errorf("config errors: %v", db.config.Errors)
+		}
 		var empties *EmptyFiles
 		if db.scanner.emptyFiles != nil {
 			empties = db.scanner.emptyFiles.Clone()
@@ -1969,35 +1978,47 @@ func (db *DB) addDirectoryScan(dir string) ([]addPending, error) {
 	// Seq: seq-add.md#1.3.1: a throwaway Scanner on private copies; deferred
 	// links keep it off the actor-owned LinkTable. R3433
 	if db.addHook != nil {
-		db.addHook(addHookWalk, dir) // test seam, nil in production. R4020
+		db.addHook(addHookWalk, hookPath) // test seam, nil in production. R4020
 	}
 	walker := NewScanner(snap.cfg, snap.matcher, snap.fts, snap.empties)
 	walker.deferLinks = true
-	results, err := walker.Scan()
+	return walker.Scan()
+}
+
+// addDirectoryScan walks the configured sources off the actor, then applies the
+// walk for dir on the actor and returns the done channels of the scans it
+// dispatched. Off the DB actor.
+// CRC: crc-DB.md | Seq: seq-add.md#1.3 | R3433, R4021
+func (db *DB) addDirectoryScan(dir string) ([]addPending, error) {
+	results, err := db.walkOffActor(dir)
 	if err != nil {
 		return nil, err
 	}
-	return Sync(db, func(db *DB) ([]addPending, error) {
-		return db.applyAddWalk(results, dir)
-	})
-}
-
-// applyAddWalk applies an add's off-actor walk for dir: the link and unresolved
-// metadata the inline walk wrote, the empty-file eviction, and a scan for every
-// new file under dir. The shared empty-file set is not swapped in, so a
-// reconcile walk in flight cannot have its clone overwritten; an empty file is at
-// worst reported again by the next walk, and eviction is idempotent. On the DB
-// actor.
-// CRC: crc-DB.md | Seq: seq-add.md#1.3.2 | R1052, R1648, R3383, R3766, R4021, R4022
-func (db *DB) applyAddWalk(results *ScanResults, dir string) ([]addPending, error) {
-	for _, linkPath := range results.PendingLinks { // R3433: deferred classification
-		db.observeScannedLink(results, linkPath)
-	}
-	db.recordScannedLinks(results) // R3383
 	under := func(p string) bool {
 		abs, _ := filepath.Abs(p)
 		return abs == dir || strings.HasPrefix(abs, dir+string(filepath.Separator))
 	}
+	return Sync(db, func(db *DB) ([]addPending, error) {
+		return db.applyWalk(results, under)
+	})
+}
+
+// applyWalk applies an off-actor walk: the link and unresolved metadata the
+// inline walk wrote, the empty-file eviction, and a scan for every new file. A
+// non-nil under limits the unresolved records and the new files to the paths it
+// admits (an add of a directory); nil admits every path (a scan). The shared
+// empty-file set is not swapped in, so a reconcile walk in flight cannot have its
+// clone overwritten; an empty file is at worst reported again by the next walk,
+// and eviction is idempotent. On the DB actor.
+// CRC: crc-DB.md | Seq: seq-add.md#1.3.2, seq-add.md#2.2 | R1052, R1648, R3383, R3766, R4021, R4022, R4025
+func (db *DB) applyWalk(results *ScanResults, under func(string) bool) ([]addPending, error) {
+	if under == nil {
+		under = func(string) bool { return true }
+	}
+	for _, linkPath := range results.PendingLinks { // R3433: deferred classification
+		db.observeScannedLink(results, linkPath)
+	}
+	db.recordScannedLinks(results) // R3383
 	var inDir []UnresolvedRecord
 	for _, u := range results.NewUnresolved {
 		if under(u.Path) {
@@ -2023,7 +2044,7 @@ func (db *DB) applyAddWalk(results *ScanResults, dir string) ([]addPending, erro
 		if filepath.Base(f.Path) == "ark.toml" { // R1052: config files stay on the actor
 			if _, err := db.indexer.AddFile(f.Path, f.Strategy); err != nil &&
 				!errors.Is(err, microfts2.ErrNoChunks) && !errors.Is(err, microfts2.ErrAlreadyIndexed) && !errors.Is(err, os.ErrNotExist) {
-				log.Printf("add: config %s: %v", f.Path, err)
+				log.Printf("scan: config %s: %v", f.Path, err)
 			}
 			continue
 		}
@@ -2066,25 +2087,39 @@ func (db *DB) fileScanDone(path string) <-chan error {
 	return ch
 }
 
-// waitAddScans waits, off the DB actor, for every dispatched add scan's outcome,
-// or for the database to begin closing, and returns the paths that failed.
-// CRC: crc-DB.md | Seq: seq-add.md#1.4 | R4022, R4024
-func (db *DB) waitAddScans(done []addPending) ([]AddFailure, error) {
-	var failed []AddFailure
-	for _, p := range done {
+// waitScanOutcomes waits, off the DB actor, for every dispatched scan's outcome
+// (outcomes[i] is done[i]'s), or for the database to begin closing, when it
+// reports false and the outcomes not yet received read nil.
+// CRC: crc-DB.md | Seq: seq-add.md#1.4, seq-add.md#2.3 | R4022, R4026
+func (db *DB) waitScanOutcomes(done []addPending) (outcomes []error, complete bool) {
+	outcomes = make([]error, len(done))
+	for i, p := range done {
 		select {
-		case err := <-p.outcome:
-			if err != nil {
-				// Seq: seq-add.md#1.4.1 | R4024: the caller gets the cause; the
-				// server keeps the whole chain.
-				log.Printf("add: %s failed: %v", p.path, err)
-				failed = append(failed, AddFailure{Path: p.path, Error: addFailureCause(p.path, err)})
-			}
+		case outcomes[i] = <-p.outcome:
 		case <-db.closeSignal:
-			return failed, errAddInterrupted
+			return outcomes, false
 		}
 	}
-	return failed, nil
+	return outcomes, true
+}
+
+// addFailures lists the paths whose outcome is a failure, with its cause, and
+// logs each full error. No chunks is not a failure. verb names the operation in
+// the log line.
+// CRC: crc-DB.md | Seq: seq-add.md#1.4.1, seq-add.md#2.5 | R4024, R4027
+func addFailures(verb string, done []addPending, outcomes []error) []AddFailure {
+	var failed []AddFailure
+	for i, err := range outcomes {
+		if err == nil || errors.Is(err, microfts2.ErrNoChunks) {
+			continue
+		}
+		path := done[i].path
+		// Seq: seq-add.md#1.4.1 | R4024: the caller gets the cause; the server
+		// keeps the whole chain.
+		log.Printf("%s: %s failed: %v", verb, path, err)
+		failed = append(failed, AddFailure{Path: path, Error: addFailureCause(path, err)})
+	}
+	return failed
 }
 
 // addFailureCause is err's message without the leading layers that only name
@@ -2102,7 +2137,7 @@ func addFailureCause(path string, err error) string {
 	for {
 		i := strings.Index(msg, sep)
 		if i <= 0 || !isOperationWords(msg[:i-1]) || msg[i-1] != ' ' {
-			return msg
+			return strings.TrimSuffix(msg, " in "+path) // microfts2 names the path again at the end. R4024
 		}
 		msg = msg[i+len(sep):]
 	}
@@ -2228,6 +2263,74 @@ func (db *DB) Scan() (*ScanResults, error) {
 		return results, err
 	}
 	return results, nil
+}
+
+// errScanInterrupted ends a scan whose file scans were still running when the
+// database began closing. R4026
+var errScanInterrupted = errors.New("scan interrupted: the database is closing")
+
+// ScanOffActor is the server's `ark scan`, and the scan after a schedule fires:
+// Scan's work without holding the DB actor for the walk or any file's chunking.
+// The walk runs off the actor on snapshots, one actor turn applies it and
+// dispatches each new file as an add scan, and it waits off the actor for them,
+// then records the outcomes R3358 needs in one more turn. It returns the walk's
+// results, with NewUnresolved counting the unindexable files, and the files that
+// failed to index; the rest are indexed regardless.
+// CRC: crc-DB.md | Seq: seq-add.md#2 | R4025, R4026, R4027, R4028
+func (db *DB) ScanOffActor() (*ScanResults, []AddFailure, error) {
+	results, err := db.walkOffActor("") // Seq: seq-add.md#2.1
+	if err != nil {
+		return nil, nil, err
+	}
+	done, err := Sync(db, func(db *DB) ([]addPending, error) { // Seq: seq-add.md#2.2
+		return db.applyWalk(results, nil)
+	})
+	if err != nil {
+		return results, nil, err
+	}
+	outcomes, complete := db.waitScanOutcomes(done) // Seq: seq-add.md#2.3
+	failed := addFailures("scan", done, outcomes)   // Seq: seq-add.md#2.5
+	if !complete {
+		return results, failed, errScanInterrupted
+	}
+	if err := SyncVoid(db, func(db *DB) error { // Seq: seq-add.md#2.4
+		return db.recordScanOutcomes(results, done, outcomes)
+	}); err != nil {
+		return results, failed, err
+	}
+	return results, failed, nil
+}
+
+// recordScanOutcomes is R3358 for scans dispatched to the per-file path: a file
+// whose scan yielded no chunks becomes an unindexable candidate (and is counted
+// in results.NewUnresolved), and a file that indexed loses any candidate it had,
+// since nothing else drops one. Each set is one write transaction. On the DB
+// actor.
+// CRC: crc-DB.md | Seq: seq-add.md#2.4 | R3358, R4026
+func (db *DB) recordScanOutcomes(results *ScanResults, done []addPending, outcomes []error) error {
+	var unindexable []UnresolvedRecord
+	var indexed []string
+	for i, err := range outcomes {
+		path := done[i].path
+		switch {
+		case errors.Is(err, microfts2.ErrNoChunks):
+			unindexable = append(unindexable, UnresolvedRecord{
+				Path:   path,
+				Dir:    path,
+				Reason: UnresolvedReasonUnindexable,
+			})
+		case err == nil:
+			indexed = append(indexed, path)
+		}
+	}
+	if _, err := db.store.SyncUnresolved(unindexable); err != nil {
+		return fmt.Errorf("track unindexable: %w", err)
+	}
+	results.NewUnresolved = append(results.NewUnresolved, unindexable...)
+	if err := db.store.RemoveUnresolvedPaths(indexed); err != nil {
+		return fmt.Errorf("clear unresolved: %w", err)
+	}
+	return nil
 }
 
 // vanishedRemoveBatch bounds one batched removal of vanished files: a write
@@ -3161,8 +3264,10 @@ func (db *DB) prepareFileScan(idx *Indexer, cfg *Config, path string, my uint64,
 		// superseded this is a no-op (changeNum != my); the newer scan keeps the
 		// entry and its already-cached grams. Seq: seq-add.md#1.6.1 | R4024: a
 		// real failure is the outcome an add waiting on the path is told.
+		// R4026: no chunks is delivered as itself, for a scan to record as
+		// unindexable; an add does not count it as a failure.
 		outcome := err
-		if errors.Is(err, errScanSuperseded) || errors.Is(err, microfts2.ErrNoChunks) || errors.Is(err, os.ErrNotExist) {
+		if errors.Is(err, errScanSuperseded) || errors.Is(err, os.ErrNotExist) {
 			outcome = nil
 		}
 		SyncVoid(db, func(db *DB) error {

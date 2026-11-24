@@ -388,6 +388,7 @@ func TestAddFailureCause(t *testing.T) {
 		{"a chunker's name is kept", fmt.Errorf("split file %s: %w", p, fmt.Errorf("chunker %q: %w", "pdf", errors.New("exit status 1"))), `chunker "pdf": exit status 1`},
 		{"a non-path context stops the trim", fmt.Errorf("prepare append %s: %w", p, fmt.Errorf("append resume: read file: %w", &fs.PathError{Op: "open", Path: p, Err: syscall.ENOENT})),
 			"append resume: read file: open " + p + ": no such file or directory"},
+		{"microfts2's trailing path is dropped", fmt.Errorf("fts add %s: %w", p, fmt.Errorf("chunk %q contains invalid UTF-8 in %s", "13-13", p)), `chunk "13-13" contains invalid UTF-8`},
 		{"no layer names the path", errors.New("microfts2: database closed"), "microfts2: database closed"},
 		{"a longer path is not this path", fmt.Errorf("read %s: %w", p+"x", errors.New("gone")), "read " + p + "x: gone"},
 	}

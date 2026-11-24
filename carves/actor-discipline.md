@@ -15,8 +15,7 @@ it).
 ## Status
 
 - [x] ~~**Item 1 — `ark add`.**~~ **LANDED (2026-11-24 — `#276`.)** `/mini-spec`. See Item 1.
-- [ ] **Item 2 — `ark scan` and the scan after a schedule fires.** **OPEN (not
-      queued.)** `/mini-spec`. See Item 2.
+- [x] ~~**Item 2 — `ark scan` and the scan after a schedule fires.**~~ **LANDED (2026-11-24 — `#277`.)** `/mini-spec`. See Item 2.
 - [ ] **Item 3 — plain `ark refresh`.** **OPEN (not queued.)** `/mini-spec`. See
       Item 3.
 - [ ] **Item 4 — saving a file from the UI.** **OPEN (not queued.)**
@@ -70,6 +69,24 @@ bounded a failed store's re-emit to once (R3425), which had been unbounded.
 both run `db.Scan` inside `Sync`/`SyncVoid`, and `Scan` calls `AddFile` for each
 new file. The startup reconcile already does the same job off-actor
 (`startReconcileWalk`); these should share it.
+
+**Repaired 2026-11-24 (#277).** With a server, `/scan` and `processScheduleItems`
+run `DB.ScanOffActor` off the actor: the walk of every source runs on snapshots
+(`walkOffActor`, now shared with an add's directory walk), one actor turn applies
+it (`applyWalk`, the add's apply step with no directory filter), each new file is
+an add scan, and the request waits off the actor. R3358 moved with it: a scan's
+no-chunks outcome now reaches its waiters, and a last actor turn records the
+`unindexable` candidates and clears those of files that indexed, one transaction
+each. DECIDED (Bill, 2026-11-24): `ark scan` waits for its files and reports
+failures as `ark add` does (R4027). The rule lives in `specs/main.md` and R4025 to
+R4028. `DB.Scan` stays as the no-server path.
+
+`ScanAsync` was left as it is: its only caller is `ark rebuild`, whose read-only
+server waits behind the walk on an emptied index. Taking that walk off too is the
+same `walkOffActor` plus `applyReconcileScan`, but it rewrites R1651, R3419 and
+R3766 and `specs/db-write-actor.md`, which all name `ScanAsync`, and how long the
+rebuild walk holds the actor has not been measured. Worth its own part if a
+rebuild's `ark status` stall is ever seen. Nothing here touched Item 6's hashing.
 
 ## Item 3
 

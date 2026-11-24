@@ -1395,13 +1395,12 @@ func (srv *Server) processScheduleItems(items []scheduleItem) {
 	}
 	srv.scheduler.WriteTmpLog = nil // clean up
 	srv.scheduler.ReadTmpLog = nil
-	// Scan picks up new schedule log files for indexing.
-	SyncVoid(srv.db, func(db *DB) error {
-		if _, err := db.Scan(); err != nil {
-			log.Printf("schedule: post-scan error: %v", err)
-		}
-		return nil
-	})
+	// Scan picks up new schedule log files for indexing, off the DB actor; this
+	// goroutine waits for it, and a failed file is logged by the scan itself.
+	// CRC: crc-Server.md | Seq: seq-add.md#2 | R4028
+	if _, _, err := srv.db.ScanOffActor(); err != nil {
+		log.Printf("schedule: post-scan error: %v", err)
+	}
 }
 
 // PidFileName is the emergency-kill PID file, ark infrastructure that lives in
@@ -1833,27 +1832,31 @@ func (srv *Server) handleRemove(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]string{"status": "ok"})
 }
 
+// handleScan runs the scan on the handler goroutine, not inside an actor turn,
+// so the DB actor stays free while the walk and the chunking run and the request
+// waits for them.
+// CRC: crc-Server.md | Seq: seq-add.md#2, seq-add.md#2.6 | R4025, R4026, R4027
 func (srv *Server) handleScan(w http.ResponseWriter, r *http.Request) {
-	type scanResult struct {
-		results *ScanResults
-		pending []scheduleItem
-	}
-	sr, err := Sync(srv.db, func(db *DB) (scanResult, error) {
-		results, err := db.Scan()
-		pending := db.indexer.DrainSchedule()
-		return scanResult{results, pending}, err
-	})
+	results, failed, err := srv.db.ScanOffActor()
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	if len(sr.pending) > 0 {
-		go srv.processScheduleItems(sr.pending)
-	}
-	writeJSON(w, map[string]any{
-		"newFiles":      len(sr.results.NewFiles),
-		"newUnresolved": len(sr.results.NewUnresolved),
+	// R1014: schedule items from a config file the scan indexed on the actor.
+	pending, _ := Sync(srv.db, func(db *DB) ([]scheduleItem, error) {
+		return db.indexer.DrainSchedule(), nil
 	})
+	if len(pending) > 0 {
+		go srv.processScheduleItems(pending)
+	}
+	reply := map[string]any{
+		"newFiles":      len(results.NewFiles),
+		"newUnresolved": len(results.NewUnresolved),
+	}
+	if len(failed) > 0 {
+		reply["failed"] = failed // R4027
+	}
+	writeJSON(w, reply)
 }
 
 func (srv *Server) handleRefresh(w http.ResponseWriter, r *http.Request) {

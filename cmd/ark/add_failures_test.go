@@ -1,6 +1,6 @@
 package main
 
-// CRC: crc-CLI.md | Test: test-AddScan.md | R4024
+// CRC: crc-CLI.md | Test: test-AddScan.md, test-ScanOffActor.md | R4024, R4027
 
 import (
 	"bytes"
@@ -18,27 +18,26 @@ import (
 	"github.com/zot/ark"
 )
 
-// addChildEnv marks the child process TestAddReportsFailuresToCaller re-runs
-// itself as; its value is the ark dir to use.
-const addChildEnv = "ARK_ADD_FAILURE_CHILD"
+// failureChildEnv marks the child process a failure-report test re-runs itself
+// as; its value is the ark dir to use.
+const failureChildEnv = "ARK_FAILURE_CHILD"
 
-// R4024: through a server, `ark add` prints the files that failed to index as
-// baby food (a heading line, one bullet per file) and exits non-zero. The
-// command exits the process, so it runs in a child; the parent serves the
-// reply a failed add gets and reads the child's stdout and exit status.
-func TestAddReportsFailuresToCaller(t *testing.T) {
-	if dir := os.Getenv(addChildEnv); dir != "" {
+// runFailureChild runs `ark ARGS...` in a child process (the command exits the
+// process) against a socket serving reply on route, and returns the child's
+// stdout after checking it exited non-zero. In the child it runs the command
+// and returns "".
+func runFailureChild(t *testing.T, route string, reply func(bad string) any, args func(dir string) []string) (out, bad string) {
+	if dir := os.Getenv(failureChildEnv); dir != "" {
 		arkDir = dir
 		root := buildArkCommand()
-		root.Run(context.Background(), []string{"ark", "--dir", dir, "add", filepath.Join(dir, "bad.md")})
-		return // a clean add returns here, and the child exits 0
+		root.Run(context.Background(), append([]string{"ark", "--dir", dir}, args(dir)...))
+		return "", "" // a clean command returns here, and the child exits 0
 	}
-
 	dir := t.TempDir()
 	if err := ark.Init(dir, ark.InitOpts{}); err != nil {
 		t.Fatal(err)
 	}
-	bad := filepath.Join(dir, "bad.md")
+	bad = filepath.Join(dir, "bad.md")
 	if err := os.WriteFile(bad, []byte("# Bad\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -48,11 +47,8 @@ func TestAddReportsFailuresToCaller(t *testing.T) {
 	}
 	defer listener.Close()
 	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodPost && r.URL.Path == "/add" {
-			json.NewEncoder(w).Encode(map[string]any{
-				"status": "failed",
-				"failed": []ark.AddFailure{{Path: bad, Error: "no space left\non device"}},
-			})
+		if r.Method == http.MethodPost && r.URL.Path == route {
+			json.NewEncoder(w).Encode(reply(bad))
 			return
 		}
 		w.WriteHeader(http.StatusOK) // anything else the dial probes
@@ -60,22 +56,52 @@ func TestAddReportsFailuresToCaller(t *testing.T) {
 	go srv.Serve(listener)
 	defer srv.Close()
 
-	cmd := exec.Command(os.Args[0], "-test.run=^TestAddReportsFailuresToCaller$", "-test.count=1")
-	cmd.Env = append(os.Environ(), addChildEnv+"="+dir)
+	cmd := exec.Command(os.Args[0], "-test.run=^"+t.Name()+"$", "-test.count=1")
+	cmd.Env = append(os.Environ(), failureChildEnv+"="+dir)
 	var stdout bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = os.Stderr
 	err = cmd.Run()
 	var exit *exec.ExitError
 	if !errors.As(err, &exit) || exit.ExitCode() == 0 {
-		t.Fatalf("ark add with a failed file exited %v; want a non-zero exit. stdout:\n%s", err, stdout.String())
+		t.Fatalf("ark %s with a failed file exited %v; want a non-zero exit. stdout:\n%s", route, err, stdout.String())
 	}
-	out := stdout.String()
+	return stdout.String(), bad
+}
+
+// R4024: through a server, `ark add` prints the files that failed to index as
+// baby food (a heading line, one bullet per file) and exits non-zero.
+func TestAddReportsFailuresToCaller(t *testing.T) {
+	out, bad := runFailureChild(t, "/add",
+		func(bad string) any {
+			return map[string]any{"status": "failed", "failed": []ark.AddFailure{{Path: bad, Error: "no space left\non device"}}}
+		},
+		func(dir string) []string { return []string{"add", filepath.Join(dir, "bad.md")} })
+	if bad == "" {
+		return // the child
+	}
 	want := "Failed to index 1 file:\n\n- `" + bad + "`: no space left on device\n"
 	if !strings.Contains(out, want) {
 		t.Fatalf("ark add printed:\n%s\nwant it to contain:\n%s", out, want)
 	}
 	if strings.Contains(out, "{") {
 		t.Fatalf("ark add printed JSON on the default path:\n%s", out)
+	}
+}
+
+// R4027: through a server, `ark scan` prints its counts, then the files that
+// failed to index exactly as an add does, and exits non-zero.
+func TestScanReportsFailuresToCaller(t *testing.T) {
+	out, bad := runFailureChild(t, "/scan",
+		func(bad string) any {
+			return map[string]any{"newFiles": 2, "newUnresolved": 0, "failed": []ark.AddFailure{{Path: bad, Error: "no space left on device"}}}
+		},
+		func(string) []string { return []string{"scan"} })
+	if bad == "" {
+		return // the child
+	}
+	want := "new files: 2, new unresolved: 0\n\nFailed to index 1 file:\n\n- `" + bad + "`: no space left on device\n"
+	if !strings.Contains(out, want) {
+		t.Fatalf("ark scan printed:\n%s\nwant it to contain:\n%s", out, want)
 	}
 }

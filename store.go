@@ -456,6 +456,33 @@ func (s *Store) RemoveUnresolved(path string) error {
 	})
 }
 
+// RemoveUnresolvedPaths removes the unresolved records of every path that has
+// one, in one write transaction, and opens none when no path has a record.
+// CRC: crc-Store.md | R4026
+func (s *Store) RemoveUnresolvedPaths(paths []string) error {
+	var dead [][]byte
+	err := s.bolt.View(func(txn *bbolt.Tx) error {
+		b := arkBucket(txn)
+		for _, p := range paths {
+			if key := unresolvedKey(p); b.Get(key) != nil {
+				dead = append(dead, key)
+			}
+		}
+		return nil
+	})
+	if err != nil || len(dead) == 0 {
+		return err
+	}
+	return s.bolt.Update(func(txn *bbolt.Tx) error {
+		for _, k := range dead {
+			if err := bDel(txn, k); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 // ListUnresolved returns all unresolved file records.
 func (s *Store) ListUnresolved() ([]UnresolvedRecord, error) {
 	var records []UnresolvedRecord

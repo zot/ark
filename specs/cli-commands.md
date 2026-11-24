@@ -396,7 +396,8 @@ Failed to index 1 file:
 
 The reason is the cause alone, since the bullet already names the path:
 leading parts of the error that only name an operation and the path (`read
-PATH: open PATH:`) are dropped, and anything else is kept, such as which
+PATH: open PATH:`) are dropped, so is a trailing `in PATH`, and anything
+else is kept, such as which
 chunker failed or why a file could not be decoded. The server logs the full
 error.
 
@@ -1327,7 +1328,19 @@ ark scan
 
 Walks configured source directories, indexes new files, flags
 unresolved. Does not re-check existing files (`refresh` does that).
-Reports `new files: N, new unresolved: N`.
+Reports `new files: N, new unresolved: N`. New unresolved counts the
+walk's unresolved files plus each new file no chunker could read, which
+is recorded as an `unindexable` candidate.
+
+With a server, the walk and every file's chunking run off the DB actor,
+and the command returns once the new files are indexed. A file that
+fails to index is reported after the counts exactly as `ark add`
+reports one (a `Failed to index N file(s):` heading, one
+`` - `PATH`: cause `` bullet each), and the command exits 1; the other
+new files are still indexed. `POST /scan` answers 200 with
+`{"newFiles":N,"newUnresolved":N}`, plus `"failed":[{path,error}]`
+when any file failed. Without a server, the first file that fails to
+index stops the scan with that error.
 
 ### `schedule` — query and modify scheduled events
 

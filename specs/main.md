@@ -246,6 +246,21 @@ the add's own scan, the add reports how that newer scan ended. Without a
 server, `ark add` indexes directly in the calling process, which holds the index
 alone anyway.
 
+**Scanning through a server does not hold the database either.** `ark scan`
+walks every configured source off the database actor, as the startup reconcile
+does, then records what the walk found on the actor and indexes each new file
+the way `ark add` does: reading, chunking and gram computation off the actor,
+only the store on it. Like an add, the request returns once its files are
+indexed (DECIDED, Bill, 2026-11-24), so `ark scan` followed by `ark search`
+finds the new files, and a file that fails to index is reported back the same
+way, as a short list of paths and causes with a non-zero exit, while the rest of
+the scan is still indexed. A file no chunker can read is recorded as an
+`unindexable` candidate once its chunking has run, and counts among the scan's
+new unresolved files. The scan that runs after a schedule fires does the same
+work on its own goroutine, with no caller to report to, so its failures go to
+the server log. Without a server, `ark scan` indexes directly in the calling
+process.
+
 **No rule means no action.** Files that don't match any include or
 exclude pattern are not indexed and not ignored — they're held in an
 "unresolved" list. The user must provide a rule or explicit decision.
@@ -631,6 +646,8 @@ module path, not `ark`); a plain `go build` leaves it as `dev`.
 - `ark scan [--dir <path>]`
   Walk configured directories. Index new files matching include
   rules, flag new unresolved files. Does not re-check existing files.
+  Returns once the new files are indexed; a file that fails to index
+  is listed with its cause and the command exits non-zero.
 - `ark refresh [--dir <path>] [--force] [<pattern>...]`
   Re-index stale files. If patterns given, only refresh matching
   files. No patterns = all stale files. Report missing files.

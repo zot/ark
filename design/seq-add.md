@@ -1,5 +1,5 @@
 # Sequence: Add Files
-**Requirements:** R4020-4024
+**Requirements:** R4020-4028
 
 Covers `ark add <file-or-dir>` and `ark scan`. When given a directory,
 walks per config and classifies files before indexing.
@@ -107,9 +107,9 @@ CLI ──> DB.Add(path, strategy)
        1.2.1  resolveAddStrategy(path, strategy); outside every source with no strategy → ErrFileOutsideSource → HTTP 400   (R2955)
        1.2.2  startAddScan(path, strategy) → stamp the entry, spawn the off-slot scan with scanOpts{strategy, addOnly}   (R4023)
        1.2.3  fileScanDone(path) → a done channel for the add to wait on   (R4022)
-1.3  dirs: Sync on DBActor → capture Config, Matcher, fts.Copy(), cloned empty-file set   (R4021)
+1.3  dirs: walkOffActor: Sync on DBActor → capture Config, Matcher, fts.Copy(), cloned empty-file set   (R4021)
        1.3.1  off the actor: addHook("walk"); throwaway Scanner{deferLinks}.Scan() on the snapshots   (R3433, R4021)
-       1.3.2  Sync on DBActor → applyAddWalk(results, dir):   (R4021)
+       1.3.2  Sync on DBActor → applyWalk(results, under dir):   (R4021)
               observe deferred links; recordScannedLinks; SyncUnresolved(in-dir unresolved); CleanUnresolved   (R3766)
               enqueueWrite(evictEmpty); ark.toml under dir → Indexer.AddFile on the actor   (R1052)
               each other new file under dir → startAddScan(path, f.Strategy) + fileScanDone   (R4022)
@@ -119,8 +119,32 @@ CLI ──> DB.Add(path, strategy)
        1.5.1  already indexed (fresh or stale) → retire untouched   (R73, R4023)
        1.5.2  else compute with the given strategy, skipping the outside-source check, then store on the write slot   (R4023)
 1.6  DBActor: retireFileScanWith(path, my, outcome) deletes the entry and hands the outcome to its add waiters → AddScan's wait ends   (R4022, R4024)
-       1.6.1  prepare error (not superseded, no chunks or vanished) → the outcome is that error   (R4024)
+       1.6.1  prepare error (not superseded or vanished) → the outcome is that error; no chunks → ErrNoChunks, not a failure   (R4024, R4026)
        1.6.2  store error, add not yet carried → take the addWait off the entry, retire, re-emit with the add's strategy, re-attach to the new entry   (R4024)
        1.6.3  store error after the carried retry → the outcome is the error   (R4024)
 1.7  Server.handleAdd → 200 {status:"ok"} or {status:"failed", failed:[{path, error}]}; the CLI prints a heading and one bullet per failed path, exits non-zero   (R4024)
+```
+
+## Flow: ark scan through a server (POST /scan)
+
+The same pieces as an add of a directory, over every source, followed by the
+R3358 bookkeeping the no-server `DB.Scan` does inline. The scan after a schedule
+fires (`processScheduleItems`, already on its own goroutine) runs steps 2.1 to
+2.5 and logs an error (R4028).
+
+```
+2. Server.handleScan (handler goroutine, NOT on the DB actor) → DB.ScanOffActor()   (R4025)
+2.1  walkOffActor: Sync on DBActor → refuse config errors; capture Config, Matcher, fts.Copy(), cloned empty-file set
+       2.1.1  off the actor: addHook("walk"); throwaway Scanner{deferLinks}.Scan() on the snapshots   (R3433, R4025)
+2.2  Sync on DBActor → applyWalk(results, every path):   (R4025)
+       observe deferred links; recordScannedLinks (R3383); SyncUnresolved(walk unresolved); CleanUnresolved   (R3766)
+       enqueueWrite(evictEmpty) (R1648); new ark.toml → Indexer.AddFile on the actor   (R1052)
+       each other new file → startAddScan(path, f.Strategy) + fileScanDone   (R4023)
+2.3  off the actor: waitScanOutcomes: every path's outcome, or db.closeSignal → error, nothing recorded   (R4026)
+2.4  Sync on DBActor → recordScanOutcomes:   (R3358, R4026)
+       ErrNoChunks → unindexable UnresolvedRecord via SyncUnresolved, appended to results.NewUnresolved
+       nil → RemoveUnresolvedPaths (one transaction)
+2.5  off the actor: addFailures → []AddFailure for the failed paths, full errors logged   (R4027)
+2.6  Server.handleScan → Sync: DrainSchedule → go processScheduleItems; 200 {newFiles, newUnresolved[, failed]}   (R4027)
+2.7  CLI cmdScan → prints the counts line, then writeAddFailures and exit 1 when any failed   (R4027)
 ```
