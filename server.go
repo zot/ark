@@ -1138,13 +1138,8 @@ func (srv *Server) doReconcile(db *DB) {
 	}
 	srv.setIndexing(sourceDirs)
 
-	log.Println("reconcile: sweeping...")
-	start := time.Now()
-	if err := db.SweepAsync(); err != nil {
-		log.Printf("reconcile: sweep error: %v", err)
-	}
-	log.Printf("reconcile: sweep held the actor %v", time.Since(start).Round(time.Millisecond)) // R3765
-
+	// The sweep has no step of its own here: its paths come from the walk's one
+	// classification and are removed in the apply turn (R4046).
 	// The scan enumeration (8k os.Stat + CheckFile) runs OFF the actor. The
 	// stale-file refresh, the indexing-state clear, and the embed pass run when
 	// the walk returns — see startReconcileWalk / finishReconcile. R3433
@@ -1164,6 +1159,9 @@ func (srv *Server) startReconcileWalk(db *DB) {
 	empties := db.scanner.emptyFiles.Clone()
 	var results *ScanResults
 	var walkErr error
+	var statuses []microfts2.FileStatus
+	var classifyErr error
+	var classifyTook time.Duration
 	db.launchReconcileWalk(
 		func() {
 			// Off the actor: a throwaway Scanner bound to private copies. Deferred
@@ -1171,10 +1169,16 @@ func (srv *Server) startReconcileWalk(db *DB) {
 			walker := NewScanner(cfg, matcher, ftsCopy, empties)
 			walker.deferLinks = true
 			results, walkErr = walker.Scan()
+			// Seq: seq-reconcile.md#2.2.2 | R4046: classify once, on the same private
+			// copy; the sweep and the refresh both act on this one result.
+			start := time.Now()
+			statuses, classifyErr = ftsCopy.StaleFiles()
+			classifyTook = time.Since(start)
 		},
 		func() {
-			// On the actor: apply the walk's result, then refresh + tail.
-			log.Println("reconcile: scanning...")
+			// On the actor: apply the walk's result and act on the classification,
+			// in one turn, then the tail.
+			log.Printf("reconcile: classified %d files in %v, off the actor", len(statuses), classifyTook.Round(time.Millisecond)) // R4047
 			start := time.Now()
 			if walkErr != nil {
 				log.Printf("reconcile: scan error: %v", walkErr)
@@ -1183,13 +1187,12 @@ func (srv *Server) startReconcileWalk(db *DB) {
 				db.applyReconcileScan(results)
 				srv.watchWalkedDirs(db, results.Dirs) // R3672: fill in the scanned tree
 			}
-			log.Printf("reconcile: apply held the actor %v", time.Since(start).Round(time.Millisecond)) // R3765
-			log.Println("reconcile: refreshing...")
-			start = time.Now()
-			if err := db.RefreshAsync(); err != nil {
-				log.Printf("reconcile: refresh error: %v", err)
+			if classifyErr != nil {
+				log.Printf("reconcile: classify error: %v", classifyErr)
+			} else {
+				db.applyReconcileStatuses(statuses, cfg) // Seq: seq-reconcile.md#2.3.3 | R4046
 			}
-			log.Printf("reconcile: refresh held the actor %v", time.Since(start).Round(time.Millisecond)) // R3765
+			log.Printf("reconcile: apply held the actor %v", time.Since(start).Round(time.Millisecond)) // R4047
 			srv.finishReconcile(db)
 		},
 		func() { srv.reconcile() }, // re-trigger a reconcile requested during the walk

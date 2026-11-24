@@ -2613,27 +2613,29 @@ func (db *DB) ReindexSaved(path string) (*AddFailure, error) {
 var errRefreshInterrupted = errors.New("refresh interrupted: the database is closing")
 
 // RefreshOffActor is the server's plain `ark refresh`: Refresh's work without
-// holding the DB actor for any file's chunking. One actor turn lists the stale
-// files, removes the vanished ones and dispatches each stale file as a waited
-// scan with the strategy it was indexed with; it then waits off the actor and
-// returns the files that could not be refreshed. A file that now yields no
-// chunks is one of them: its old content stays in the index.
-// CRC: crc-DB.md | Seq: seq-add.md#3 | R4029, R4030, R4031
+// holding the DB actor for any file's chunking or classification. The stale
+// files are classified on the caller's goroutine over a private copy; one actor
+// turn then hands the vanished ones to the write actor (re-checked there) and
+// dispatches each stale file as a waited scan with the strategy it was indexed
+// with; it then waits off the actor and returns the files that could not be
+// refreshed. A file that now yields no chunks is one of them: its old content
+// stays in the index.
+// CRC: crc-DB.md | Seq: seq-add.md#3 | R4048, R4049, R4030, R4031
 func (db *DB) RefreshOffActor(patterns []string) ([]AddFailure, error) {
+	// Seq: seq-add.md#3.1.1 | R4048: classify off the actor, over a private copy.
+	statuses, err := db.fts.Copy().StaleFiles()
+	if err != nil {
+		return nil, fmt.Errorf("stale files: %w", err)
+	}
+	var removed []<-chan struct{}
 	done, err := Sync(db, func(db *DB) ([]addPending, error) { // Seq: seq-add.md#3.1
-		statuses, err := db.fts.StaleFiles() // still on the actor: carve Item 13
-		if err != nil {
-			return nil, fmt.Errorf("stale files: %w", err)
-		}
-		// R3803, R3804: vanished files go in bounded batches; a source whose
-		// files are all gone is held and logged.
+		// R3804, R4049: vanished files go in bounded batches through the write
+		// actor, re-checked there; a source whose files are all gone is held.
 		cfg := db.Config() // R4041: one snapshot for the batches and the scans
 		batches, held := vanishedBatches(cfg, statuses, vanishedRemoveBatch)
 		logHeldSources(held)
 		for _, batch := range batches {
-			if err := db.indexer.RemoveFiles(batch); err != nil {
-				return nil, err
-			}
+			removed = append(removed, db.removeVanished(batch, cfg))
 		}
 		var out []addPending
 		for _, s := range staleMatching(statuses, patterns, db.matcher) {
@@ -2643,6 +2645,14 @@ func (db *DB) RefreshOffActor(patterns []string) ([]AddFailure, error) {
 	})
 	if err != nil {
 		return nil, err
+	}
+	// R4049: answer only once the vanished files are gone, as before they moved
+	// to the write actor; a closing database ends the wait.
+	for _, ch := range removed {
+		select {
+		case <-ch:
+		case <-db.closeSignal:
+		}
 	}
 	outcomes, complete := db.waitScanOutcomes(done)        // Seq: seq-add.md#3.3
 	failed := addFailures("refresh", done, outcomes, true) // Seq: seq-add.md#3.4
@@ -2697,35 +2707,12 @@ type SweepResult struct {
 // through Indexer.RemoveFiles in bounded batches, so chunks/tag values/ext
 // routings drop consistently, one transaction per batch.
 //
-// Sync version — used by tests and cold-start CLI. The async wrapper
-// (SweepAsync) routes through the write queue.
+// Sync version — used by tests and cold-start CLI. With a server the reconcile
+// sweeps from its one classification (applyReconcileStatuses).
 //
 // CRC: crc-DB.md | Seq: seq-reconcile.md | R2138, R2139, R2140, R2141
 func (db *DB) Sweep() (*SweepResult, error) {
 	return sweepWith(db.fts, db.indexer, db.matcher, db.Config())
-}
-
-// CRC: crc-DB.md | Seq: seq-write-actor.md | R2138, R2141
-// SweepAsync queues the sweep through the write goroutine so removals
-// serialize behind any in-flight write, mirroring RefreshAsync.
-func (db *DB) SweepAsync() error {
-	statuses, err := db.fts.StaleFiles()
-	if err != nil {
-		return fmt.Errorf("list files: %w", err)
-	}
-	if len(statuses) == 0 {
-		return nil
-	}
-	// R3806: one write-actor job per bounded batch, not one removal per file.
-	cfg := db.Config() // R4041: one snapshot for every batch
-	for _, batch := range sweepBatches(statuses, db.matcher, cfg) {
-		db.enqueueWrite(func(ftsCopy *microfts2.DB) {
-			if err := db.indexer.withFTSConfig(ftsCopy, fixedConfig(cfg)).RemoveFiles(batch); err != nil {
-				log.Printf("sweep: remove batch: %v", err)
-			}
-		})
-	}
-	return nil
 }
 
 // sweepBatches lists the paths shouldSweep drops, cut into batches of
@@ -2859,50 +2846,108 @@ func (db *DB) ScanAsync() (*ScanResults, error) {
 }
 
 // CRC: crc-DB.md | Seq: seq-write-actor.md | R1051, R1053
-// RefreshAsync finds stale files and queues their re-indexing through the
-// write actor. The stale file check (LMDB read) happens synchronously;
-// the actual re-indexing happens in the write goroutine.
-func (db *DB) RefreshAsync() error {
-	statuses, err := db.fts.StaleFiles()
-	if err != nil {
-		return fmt.Errorf("stale files: %w", err)
-	}
+// applyReconcileStatuses acts, on the DB actor, on the reconcile's one
+// classification, which the walk's goroutine took off the actor (R4046): the
+// swept paths (no source admits them any more) and then the vanished files of
+// the rest go to the write actor in bounded batches, each stale file gets its
+// own scan, and the reconcile's stale count is recorded. A swept path is left
+// out of the vanished partition, so nothing is removed twice and a swept file is
+// never re-scanned.
+// CRC: crc-DB.md | Seq: seq-reconcile.md#2.3.3 | R3804, R3806, R4046, R4049
+func (db *DB) applyReconcileStatuses(statuses []microfts2.FileStatus, cfg *Config) {
+	db.refreshFrom(db.sweepFrom(statuses, cfg), cfg)
+}
 
-	var stale []microfts2.FileStatus
-	for _, s := range statuses {
-		if s.Status == statusStale {
-			stale = append(stale, s)
+// sweepFrom hands the classified paths no source admits any more to the write
+// actor in bounded batches, and returns the statuses it left. On the DB actor.
+// CRC: crc-DB.md | Seq: seq-reconcile.md#2.3.3 | R3806, R4046
+func (db *DB) sweepFrom(statuses []microfts2.FileStatus, cfg *Config) []microfts2.FileStatus {
+	swept := map[string]bool{}
+	for _, batch := range sweepBatches(statuses, db.matcher, cfg) { // R3806
+		for _, p := range batch {
+			swept[p] = true
 		}
-	}
-
-	// R3803, R3804: vanished files go, in bounded batches through the write
-	// actor; a source whose files are all gone is held and logged.
-	cfg := db.Config() // R4041: one snapshot for the batches and the scans
-	batches, held := vanishedBatches(cfg, statuses, vanishedRemoveBatch)
-	logHeldSources(held)
-	for _, batch := range batches {
 		db.enqueueWrite(func(ftsCopy *microfts2.DB) {
 			if err := db.indexer.withFTSConfig(ftsCopy, fixedConfig(cfg)).RemoveFiles(batch); err != nil {
-				log.Printf("reconcile: remove vanished files: %v", err)
+				log.Printf("sweep: remove batch: %v", err)
 			}
 		})
+	}
+	if len(swept) == 0 {
+		return statuses
+	}
+	rest := make([]microfts2.FileStatus, 0, len(statuses)-len(swept))
+	for _, st := range statuses {
+		if !swept[st.Path] {
+			rest = append(rest, st)
+		}
+	}
+	return rest
+}
+
+// refreshFrom acts on classified statuses the sweep left: vanished files to the
+// write actor (re-checked there), the stale count recorded, a scan per stale
+// file. On the DB actor.
+// CRC: crc-DB.md | Seq: seq-reconcile.md#2.3.3 | R3435, R3804, R4046, R4049
+func (db *DB) refreshFrom(rest []microfts2.FileStatus, cfg *Config) {
+	var stale []microfts2.FileStatus
+	for _, st := range rest {
+		if st.Status == statusStale {
+			stale = append(stale, st)
+		}
+	}
+	// R3804, R4049: vanished files go in bounded batches through the write
+	// actor, each re-checked there; a source whose files are all gone is held.
+	batches, held := vanishedBatches(cfg, rest, vanishedRemoveBatch)
+	logHeldSources(held)
+	for _, batch := range batches {
+		db.removeVanished(batch, cfg)
 	}
 
 	// R3435: record what this reconcile computed (the stale partition, plus the
 	// U record count) so `ark status` reports staleness off the actor with an
-	// as-of time and never re-walks the corpus. Runs before the early return so
-	// a reconcile that finds nothing stale still stamps a fresh, zeroed count.
+	// as-of time and never re-walks the corpus. Before the early return, so a
+	// reconcile that finds nothing stale still stamps a fresh, zeroed count.
 	db.captureReconcileStats(len(stale))
 
-	if len(stale) == 0 {
-		return nil
-	}
-
 	// R3419: each stale file is its own scan — compute off-slot, store on-slot.
-	for _, s := range stale {
-		db.startFileScanOpts(db.indexer, DiskSpelling(s.Path), scanOpts{cfg: cfg}) // R3631: stored spelling in, disk spelling out
+	// A stale file that changed again since the classification needs nothing:
+	// its scan checks the file afresh.
+	for _, st := range stale {
+		db.startFileScanOpts(db.indexer, DiskSpelling(st.Path), scanOpts{cfg: cfg}) // R3631: stored spelling in, disk spelling out
 	}
-	return nil
+}
+
+// removeVanished queues one write-actor job that removes the files of batch
+// still missing from disk. Missing was decided by a classification that may be
+// a moment old by now, so each path is stat'ed again (the test StaleFiles uses:
+// any stat error is missing) and a file restored in between stays indexed, for
+// the next scan or pass to see as it now is. The returned channel closes when
+// the job has run, for a caller that answers only after the removal (`ark
+// refresh`); a job dropped because the database is closing never closes it, so
+// a waiter also watches the close signal.
+// CRC: crc-DB.md | Seq: seq-reconcile.md#2.3.3 | R4049
+func (db *DB) removeVanished(batch []string, cfg *Config) <-chan struct{} {
+	done := make(chan struct{})
+	db.enqueueWrite(func(ftsCopy *microfts2.DB) {
+		defer close(done)
+		gone := make([]string, 0, len(batch))
+		for _, p := range batch {
+			if _, err := os.Stat(p); err != nil {
+				gone = append(gone, p)
+			}
+		}
+		if restored := len(batch) - len(gone); restored > 0 {
+			log.Printf("remove vanished: %d file(s) back on disk since classification, kept", restored)
+		}
+		if len(gone) == 0 {
+			return
+		}
+		if err := db.indexer.withFTSConfig(ftsCopy, fixedConfig(cfg)).RemoveFiles(gone); err != nil {
+			log.Printf("remove vanished files: %v", err)
+		}
+	})
+	return done
 }
 
 // captureReconcileStats records, on the DB actor, the counts the just-finished

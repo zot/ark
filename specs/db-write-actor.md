@@ -275,9 +275,26 @@ stamp and the dispatch on it:
   items), `ScanAsync` (rebuild) and adding a directory. One bbolt
   write transaction costs about 0.77 ms on the Deck (measured 2026-11-02),
   so one per record held the actor for 24 to 34 seconds.
-- **Each on-actor phase of a reconcile logs its duration.** The sweep's
-  staleness check, the apply step and the refresh each log how long they held
-  the actor, so a stall is attributed by measurement. Until 2026-11-02 the
+- **A reconcile classifies its files once, off the actor.** After the walk,
+  the walk's goroutine runs the staleness classification (`StaleFiles`: a stat
+  of every indexed file, and a read and hash of each whose modification time
+  moved) on the same private copy, and that one result serves both the sweep
+  (indexed paths no source's patterns admit any more) and the refresh
+  (vanished files to remove, stale files to re-scan). The actor keeps only the
+  acting: one turn applies the walk, hands the swept and vanished paths to the
+  write actor in batches, and dispatches a scan per stale file. A path the
+  sweep removes is not counted again as vanished. Until 2026-11-24 the sweep
+  and the refresh each classified on the actor, before and after the walk:
+  measured live, 3.0 to 4.5 s and 1.7 s of actor time per reconcile, nearly all
+  of it reading and hashing files whose modification time had moved (the walk
+  over 12.6k files alone is about 40 ms). A file can change between the
+  classification and the turn that acts on it; a stale file that changes again
+  needs nothing, since its scan checks the file afresh, and a vanished file
+  that reappears is re-checked before it is removed (see
+  [indexing.md](indexing.md), "A file found missing is removed").
+- **Each phase of a reconcile logs its duration.** The classification logs how
+  long it took off the actor, and the apply turn how long it held the actor,
+  so a stall is attributed by measurement. Until 2026-11-02 the
   only evidence was the gap between the phase log lines, and the line
   `reconcile: scanning...`, printed when the off-actor walk returns, read as
   though the walk itself were the slow part.

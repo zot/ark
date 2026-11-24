@@ -1,5 +1,5 @@
 # FileScanActor
-**Requirements:** R3419-3433, R3438, R3599, R3600, R3612, R4020, R4022-4024, R4026, R4029, R4030
+**Requirements:** R3419-3433, R3438, R3599, R3600, R3612, R4020, R4022-4024, R4026, R4030, R4048
 
 The per-file scan machinery that moves index compute (chunk + trigram + token)
 off the write slot. A registry of in-flight scans lives on the DB actor; each
@@ -64,7 +64,7 @@ orchestration on the actor) and `indexer.go` (the prepare/store split).
   opts marked waited, then fileScanDone(path) for the caller to wait on, and the
   opts kept on the entry's addWait so a carried retry scans the same way. A
   waited scan is the only kind `addHook`'s scan stage reports. An `ark.toml`
-  still goes through scanConfigOnActor. (R4022, R4029, R4030)
+  still goes through scanConfigOnActor. (R4022, R4048, R4030)
 - startAddScan(idx, path, strategy) (on the DB actor): startWaitedScan with the
   add's strategy and addOnly. (R4020, R4022, R4023)
 - fileScanDone(path) (on the DB actor): a channel that receives path's outcome

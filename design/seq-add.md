@@ -156,11 +156,11 @@ files. `--force` is unchanged (R3568). Without a server, `DB.Refresh` runs
 `RefreshStale` (seq-parallel-refresh.md).
 
 ```
-3. Server.handleRefresh (handler goroutine, NOT on the DB actor) → DB.RefreshOffActor(patterns)   (R4029)
-3.1  Sync on DBActor:
-       3.1.1  fts.StaleFiles() (still on the actor: carve Item 13); staleMatching(patterns)   (R3631)
-       3.1.2  vanishedBatches → logHeldSources; indexer.RemoveFiles per batch   (R3803, R3804)
-       3.1.3  each stale file → startWaitedScan(path, {strategy: stored strategy}) + fileScanDone   (R4029)
+3. Server.handleRefresh (handler goroutine, NOT on the DB actor) → DB.RefreshOffActor(patterns)   (R4048)
+3.1  Classify off the actor, then one Sync on DBActor:
+       3.1.1  handler goroutine: fts.Copy().StaleFiles() (a private copy, off the actor); on the actor: staleMatching(patterns)   (R3631, R4048)
+       3.1.2  on the actor: vanishedBatches → logHeldSources; removeVanished per batch through enqueueWrite (re-stat, remove the still-missing)   (R3804, R4049)
+       3.1.3  on the actor: each stale file → startWaitedScan(path, {strategy: stored strategy}) + fileScanDone   (R4048)
 3.2  OffSlotGoroutine per file (seq-file-scan-actor.md#1.3): addHook("scan"); prepareScan as stale, never unchanged-skipped   (R3600)
 3.3  off the actor: waitScanOutcomes, or db.closeSignal → error   (R4030)
 3.4  addFailures, no chunks counted as a failure   (R4031)

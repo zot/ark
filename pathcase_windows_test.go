@@ -306,7 +306,7 @@ func TestCaseRenameRespellsOnReconcile(t *testing.T) {
 	if err := os.WriteFile(newPath, []byte("case token ccc2, edited\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := SyncVoid(db, func(db *DB) error { return db.RefreshAsync() }); err != nil {
+	if err := reconcileRefresh(db); err != nil {
 		t.Fatal(err)
 	}
 	var name string

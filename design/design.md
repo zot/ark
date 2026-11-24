@@ -224,7 +224,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 ## Artifacts
 
 ### CRC Cards
-- [x] crc-DB.md → `db.go`, `locator.go`, `compact.go`, `util.go`, `memory.go`, `indexstate.go`, `tagless.go`
+- [ ] crc-DB.md → `db.go`, `locator.go`, `compact.go`, `util.go`, `memory.go`, `indexstate.go`, `tagless.go`
 - [x] crc-ConfigVendor.md → `config_vendor.go`
 - [x] crc-Config.md → `config.go`, `ptyhost.go`
 - [x] crc-ClaudeLocator.md → `claude_locate.go`
@@ -243,7 +243,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] crc-Patterns.md → `patterns.go`
 - [ ] crc-ExtMap.md → `extmap.go`
 - [x] crc-Searcher.md → `search.go`, `shellterms.go`
-- [x] crc-Server.md → `server.go`, `watcher.go`, `recall.go`, `embed_debounce.go`, `contentlinks.go`, `ui_port.go`, `proc.go`, `proc_windows.go`, `proc_other.go`
+- [ ] crc-Server.md → `server.go`, `watcher.go`, `recall.go`, `embed_debounce.go`, `contentlinks.go`, `ui_port.go`, `proc.go`, `proc_windows.go`, `proc_other.go`
 - [x] crc-ChatVoice.md → `chatvoice.go`, `install/html/ark-content.css`, `theme-patches/base-patch.css`
 - [x] crc-HTTPOperation.md → `httpop.go`
 - [x] crc-CLI.md → `cmd/ark/main.go`, `cmd/ark/configcheck.go`, `cmd/ark/bundlecheck.go`, `dm.go`, `verbose.go`, `cmd/ark/chats.go`, `chats.go`, `cmd/ark/flat_cli.go`, `connections_doc.go`, `cmd/ark/stop_fallback_unix.go`, `cmd/ark/stop_fallback_windows.go`, `cmd/ark/detach_windows.go`, `cmd/ark/detach_other.go`, `cmd/ark/message_cli.go`, `.claude/skills/ark/hermes-messaging.md`, `.claude/agents/ark-messenger.md`, `cmd/ark/check_index_cli.go`, `cmd/ark/emptied_dialog.go`, `cmd/ark/emptied_dialog_windows.go`, `cmd/ark/emptied_dialog_linux.go`, `cmd/ark/emptied_dialog_other.go`, `Makefile`, `markdown-editor/Makefile`, `pdf-chunk/Makefile`, `tag-overview/Makefile`, `luhmann-terminal/Makefile`, `scripts/esbuild-deps.js`
@@ -557,6 +557,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] test-FileListing.md → `file_listing_test.go`, `recall_dispatch_actor_test.go`
 - [x] test-ConfigVendor.md → `config_vendor_test.go`
 - [x] test-MentionScan.md → `mention_scan_test.go`
+- [ ] test-ReconcileClassify.md → `reconcile_classify_test.go`, `reconcile_classify_unix_test.go`
 - [x] test-ContextDiscovery.md → `context_discovery_test.go`
 - [x] test-SessionIdentity.md → `cmd/ark/session_identity_test.go`
 
@@ -1535,3 +1536,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [ ] O296: indexedFiles (R4037) must list through a private fts.Copy(), because Files() runs off the actor (SessionJSONLs from the /connections/clean handler and recentConversation; the librarian's embed pass). Listing through the shared db.fts.FileIDPaths() would read pathCache unguarded against InvalidateCaches, a data race that changes no output, so no test here can see it; only go test -race could, and it cannot run on the dev box (no C compiler). Untested by necessity, not by choice (#285).
 - T401: R3673 retired by R4039 (2026-11-24 #188: installing publishes to the config vendor, the only home; holders no longer re-pointed)
 - [ ] O297: The matcher's Dotfiles flag is still a second home for one Config field: installConfig writes db.matcher.Dotfiles on the DB actor, while walkOffActor hands the same Matcher pointer to an off-actor walk (addWalkSnap) and Matcher.Match reads Dotfiles there, so a reload that flips dotfiles races that walk. Found by #188, which made the vendor the Config's only home (R4039) and left this holder, as specs/db-concurrency.md says. Repair: the walk takes a Matcher built from its Config snapshot (config.go already builds one per walk for its own walks), or Match reads dotfiles from a Config it is handed.
+- [ ] O298: microfts2 re-hashes a touched-but-unchanged file on every staleness pass: `classifyFile` answers "fresh" when the mtime moved but the content hash matches, and never stores the new mtime, so the file is read and hashed again on every `StaleFiles()` call, indefinitely. Found by #286 (2026-11-24): live reconciles spend 3-4.5 s (sweep) plus 1.7 s (refresh) of read-and-hash against a 38 ms walk-and-stat, about 1.7 GB hashed per pass on a 3.2 GB corpus (548 files over 1 MB hold 2.5 GB) (measured 2026-11-24, hermetically and from the live log). Mechanism from code reading; how many live files are in that state is not measured. Fix direction: record the new mtime when the hash matches, which turns a read path into a write, so where that write runs is part of the item.
+- T402: R3765 retired by R4047 (2026-11-24 #286: the sweep's and refresh's on-actor classification are one off-actor classification; the reconcile logs it and the one apply turn)
+- T403: R4029 retired by R4048 (2026-11-24 #286: ark refresh classifies off the actor; the actor turn only filters, hands vanished files to the write actor, and dispatches)
+- T404: R3803 retired by R4049 (2026-11-24 #286: the server's ark refresh removes through the write actor too, and every batch re-stats before removing)

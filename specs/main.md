@@ -262,9 +262,11 @@ the server log. Without a server, `ark scan` indexes directly in the calling
 process.
 
 **Refreshing through a server holds the database only to decide.** Plain `ark
-refresh` finds the stale files and removes the vanished ones on the database
-actor, then re-chunks each stale file the way the watcher does, off the actor,
-with the strategy the file was indexed with. The request returns once every
+refresh` classifies the indexed files off the database actor, on a private copy
+of the index, then holds the actor for one turn to hand the vanished files to
+the write actor for removal and dispatch the stale ones, and re-chunks each
+stale file the way the watcher does, off the actor, with the strategy the file
+was indexed with. The request returns once every
 stale file is stored, and a file that could not be refreshed (its read, its
 chunking, its store, or no chunks at all, which leaves its old content in the
 index) is reported back as `ark add` and `ark scan` report one, with a non-zero

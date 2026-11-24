@@ -226,9 +226,13 @@ is no longer on disk, through the batched removal above, in bounded batches.
 The index tracks the disk; nothing waits for review. This replaced a missing
 list (`M` records, `ark missing`, `ark dismiss`), retired 2026-11-04: entries
 kept from run to run cost a stat and a write per file on every reconcile and
-were never reviewed. Reconcile's batches go through the write actor; `ark
-refresh`'s run in its own call, as its re-indexing does, since a CLI run with
-no server has no write actor to drain.
+were never reviewed. With a server, reconcile's and `ark refresh`'s batches go
+through the write actor; without one, `ark refresh`'s run in its own call, as
+its re-indexing does, since a CLI run with no server has no write actor to
+drain. Missing is decided by a classification that may be a moment old by the
+time the write actor gets the batch, so each batch first checks its files are
+still gone and removes only those: a file restored in between stays indexed,
+and the next scan or pass sees whatever it now holds.
 
 **A source whose files have all gone is held, not emptied.** If every file
 the index holds for a source comes back missing, the source has most likely

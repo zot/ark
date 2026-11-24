@@ -373,7 +373,7 @@ func TestUTF16GrowthReindexesAsync(t *testing.T) {
 	if err := os.Chtimes(fp, later, later); err != nil {
 		t.Fatal(err)
 	}
-	if err := SyncVoid(db, func(db *DB) error { return db.RefreshAsync() }); err != nil {
+	if err := reconcileRefresh(db); err != nil {
 		t.Fatal(err)
 	}
 	all := before

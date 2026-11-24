@@ -1,5 +1,5 @@
 # DB
-**Requirements:** R1-3, R5-7, R28-34, R40, R73, R127-130, R135-138, R161-163, R166-168, R196-200, R236-255, R257, R382, R383, R392, R506, R510, R563-568, R605, R606, R617-619, R621, R622, R624-630, R636-638, R663-668, R682, R692, R714, R716, R719-721, R723, R765, R766, R909, R986-990, R993, R995, R1020-1022, R1051-1068, R1130, R1145-1150, R1507, R1508, R1517-1522, R1539-1542, R1550-1555, R1832, R1871, R1879-1882, R1903, R1909-1912, R1923-1925, R1948, R1952, R1976-1978, R1985-1987, R2028, R2086, R2088, R2138-2142, R2147-2150, R2162, R2271-2275, R2281, R2285-2287, R2366-2378, R2386, R2387, R2389-2401, R2403, R2407, R2473, R2478-2482, R2913, R2914, R2952, R2954, R2955, R2974, R2976-2978, R2981, R2982, R2986, R2989, R2994, R2998, R2999, R3005, R3047, R3051-3055, R3069, R3071, R3073, R3075, R3077, R3078, R3086, R3087, R3089, R3090, R3092, R3100-3103, R3106, R3107, R3163, R3165, R3171, R3179, R3180, R3186, R3214, R3216, R3217, R3220, R3221, R3223, R3244, R3245, R3248, R3255, R3263, R3264, R3266, R3344, R3346, R3351, R3358-3361, R3367, R3370, R3381, R3382, R3390, R3395, R3403, R3433-3436, R3567-3569, R3571, R3574, R3589, R3601, R3602, R3607-3609, R3648, R3651, R3652, R3661-3664, R3673-3675, R3700-3702, R3720, R3722, R3744, R3756, R3762, R3764, R3766-3775, R3779, R3780, R3784, R3785, R3803-3807, R3811, R3815, R3816, R3818-3823, R3834-3839, R3850, R3853, R3855-3859, R3864-3867, R3869-3872, R3876-3878, R3898, R4020-4022, R4024-4034, R4036, R4037, R4041
+**Requirements:** R1-3, R5-7, R28-34, R40, R73, R127-130, R135-138, R161-163, R166-168, R196-200, R236-255, R257, R382, R383, R392, R506, R510, R563-568, R605, R606, R617-619, R621, R622, R624-630, R636-638, R663-668, R682, R692, R714, R716, R719-721, R723, R765, R766, R909, R986-990, R993, R995, R1020-1022, R1051-1068, R1130, R1145-1150, R1507, R1508, R1517-1522, R1539-1542, R1550-1555, R1832, R1871, R1879-1882, R1903, R1909-1912, R1923-1925, R1948, R1952, R1976-1978, R1985-1987, R2028, R2086, R2088, R2138-2142, R2147-2150, R2162, R2271-2275, R2281, R2285-2287, R2366-2378, R2386, R2387, R2389-2401, R2403, R2407, R2473, R2478-2482, R2913, R2914, R2952, R2954, R2955, R2974, R2976-2978, R2981, R2982, R2986, R2989, R2994, R2998, R2999, R3005, R3047, R3051-3055, R3069, R3071, R3073, R3075, R3077, R3078, R3086, R3087, R3089, R3090, R3092, R3100-3103, R3106, R3107, R3163, R3165, R3171, R3179, R3180, R3186, R3214, R3216, R3217, R3220, R3221, R3223, R3244, R3245, R3248, R3255, R3263, R3264, R3266, R3344, R3346, R3351, R3358-3361, R3367, R3370, R3381, R3382, R3390, R3395, R3403, R3433-3436, R3567-3569, R3571, R3574, R3589, R3601, R3602, R3607-3609, R3648, R3651, R3652, R3661-3664, R3673-3675, R3700-3702, R3720, R3722, R3744, R3756, R3762, R3764, R3766-3775, R3779, R3780, R3784, R3785, R3803-3807, R3811, R3815, R3816, R3818-3823, R3834-3839, R3850, R3853, R3855-3859, R3864-3867, R3869-3872, R3876-3878, R3898, R4020-4022, R4024-4034, R4036, R4037, R4041, R4046, R4048, R4049
 
 Main ark facade. Owns the bbolt database lifecycle — the file is microfts2's
 (`fts.DB() *bbolt.DB`); ark opens its own `ark` bucket inside it, and a
@@ -268,13 +268,15 @@ document this on the API. (R986, R993, R995, R3163)
   the same write supersedes or is superseded by it (R3422), and the waiter
   hears the latest. Returns the failure, or nil. (R4032, R4033, R4034)
 - RefreshOffActor(patterns) (failed, err) (off the DB actor; the server's plain
-  `/refresh`): one Sync lists StaleFiles (on the actor; carve Item 6), keeps
+  `/refresh`): classifies with StaleFiles on a private fts.Copy() off the
+  actor (R4048), then one Sync keeps
   the stale files the patterns match (staleMatching), removes the vanished
   files by source in batches (vanishedBatches, logHeldSources, RemoveFiles),
   and dispatches each stale file through startWaitedScan with its stored
   strategy; then waitScanOutcomes off the actor, and addFailures with no
   chunks counted as a failure, since a refreshed file's old content stays
-  indexed. Refresh stays the no-server path. (R4029, R4030, R4031)
+  indexed. The vanished batches go through removeVanished on the write actor
+  (R4049). Refresh stays the no-server path. (R4048, R4030, R4031)
 - MutateConfig(fn): copy-on-write. Clone the config, apply fn to the clone,
   and on success installConfig it; on error install nothing, so the running
   config never holds a half-made change. Every config write goes through it
@@ -350,11 +352,19 @@ document this on the API. (R986, R993, R995, R3163)
   directory is returned for the log. Missing files of other sources, and missing
   files under no directory source, are cut into batches of at most `size` paths.
   Pure, no I/O. (R3803, R3804)
-- Refresh(patterns) and RefreshAsync: both partition one StaleFiles walk (Refresh
-  through Indexer.RefreshStale, which now returns every status) and remove the
-  vanishedBatches result through Indexer.RemoveFiles: Refresh in its own call,
-  RefreshAsync through enqueueWrite with the write actor's ftsCopy. Each held
-  source is logged. (R3803, R3804)
+- Refresh(patterns) (no server): partitions one StaleFiles walk through
+  Indexer.RefreshStale (which returns every status) and removes the
+  vanishedBatches result through Indexer.RemoveFiles in its own call. Each
+  held source is logged. (R4049, R3804)
+- applyReconcileStatuses(statuses, cfg) (on the actor, the reconcile's apply
+  turn): from the walk's one classification (R4046), hands sweepBatches to the
+  write actor, then the vanished files of the rest (vanishedBatches over the
+  statuses the sweep left, so a swept path is not removed twice) through
+  removeVanished, dispatches a scan per stale file, and records the reconcile's
+  stale count (captureReconcileStats). (R4046, R4049, R3804, R3806, R3435)
+- removeVanished(batch, cfg): one write-actor job: re-stat each path and
+  Indexer.RemoveFiles only those still missing, so a file restored after the
+  classification stays indexed; the restored are logged. (R4049)
 - StaleAndMissing(): the stale and missing paths of one StaleFiles walk, for
   `ark files --status`'s S and M marks. (R3805)
 - indexedFiles(): every persistent indexed file as (file id, path), in
@@ -376,7 +386,7 @@ document this on the API. (R986, R993, R995, R3163)
   just computed for `ark status` to report off-actor — `staleCount` (the
   stale-file partition), plus the U-record count and the
   unresolved-by-reason breakdown, stamped with the wall-clock time — into the
-  actor-owned `reconcileStats` field. Called at the end of RefreshAsync, which
+  actor-owned `reconcileStats` field. Called by applyReconcileStatuses, which
   runs on the actor in the reconcile's apply step. (R3435)
 - bindStatusRead(): on the DB actor, capture everything a status read needs to
   run off the actor — a read-only view over fts.Copy(), the actor-owned
@@ -520,7 +530,8 @@ document this on the API. (R986, R993, R995, R3163)
   values/ext routings drop consistently (R2141). Sweep is part of every
   Reconcile cycle (R2138, R2142). The swept paths are removed through
   Indexer.RemoveFiles in vanishedRemoveBatch-sized batches, each its own
-  write-actor job in SweepAsync (R3806). A disabled source is not in
+  write-actor job, from the reconcile's one classification
+  (applyReconcileStatuses; R3806, R4046). A disabled source is not in
   Sources, so its files are unclaimed and swept (R3807).
 - postCoalescedReconcile(scan): post scan so at most one reconcile is active and
   one pending (R346, R3351). The gate is a **separate, earlier closure** than the

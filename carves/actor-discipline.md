@@ -38,9 +38,9 @@ it).
 - [x] ~~**Item 11 — markdown tag extraction is quadratic.**~~ **LANDED (2026-11-24 — `#282`.)**
       Re-scoped 2026-11-24 after measuring (it was "the tmp publish re-parses
       tags"). `/mini-spec`. See Item 11.
-- [ ] **Item 12 — the scheduler rewrites its whole log on every write.** **OPEN (#283.)**
-      **OPEN.** Found by Item 5's measurement (#281). `/mini-spec`. See Item 12.
-- [ ] **Item 13 — the refresh and sweep classify every file on the actor.** **OPEN (#286.)**
+- [x] ~~**Item 12 — the scheduler rewrites its whole log on every write.**~~ **LANDED (2026-11-24 — `#283`.)**
+      Closed with no code change: no live tag uses `lifecycle = "tmp"`. See Item 12.
+- [x] ~~**Item 13 — the refresh and sweep classify every file on the actor.**~~ **LANDED (2026-11-24 — `#286`.)**
       Split from Item 6 (2026-11-24). Measure first. `/mini-spec`. See Item 13.
 
 ## Item 1
@@ -369,7 +369,7 @@ re-scope it").** Two findings:
   Tagless strategies also extract nothing in the callback while the publish
   extracts today. So the original fix would change behaviour.
 - **The cost is extraction, and it is quadratic.** Split hermetically
-  (`.scratch/tmp-timing/results-282-20261124.txt`, probes beside it): extraction
+  (2026-11-24, on a fresh index with no subscribers): extraction
   is about 99% of the publish phase (200 KB: 47-68 ms extract, under 1 ms for
   diff, `Publish` and `Watchdog` together). Markdown extraction grows
   quadratically (100 KB 15.7 ms, 200 KB 46.4 ms; non-markdown 6.6 and 12.9 ms)
@@ -400,6 +400,20 @@ otherwise stop rewriting what has not changed, so its cost stays flat. This is a
 format question for the scheduler (what a reader needs from the log, and whether
 superseded entries may stay), so settle that with Bill before coding.
 
+**Closed with no code change (Bill, 2026-11-24: "Yes, close it").** Re-checked
+after #282: (1) no live tag writes a tmp schedule log: a tmp log exists only for
+`lifecycle = "tmp"`, and the live `ark.toml` has none (the chimes are `"none"`,
+`deadline` and `reminder` default to disk logs, which never touch the actor);
+(2) #281's rig modelled one 300-line doc, but a real tmp log is one doc per
+(tag, source) (R2824) holding one chunk, rewritten by `EnsureUpcoming` only on a
+new chunk or spec change and by a fire to add one `@ark-event-fired:` stamp,
+with growth capped by `log_cap` (default 1000 entries, about 50 KB at an
+estimated 50 bytes each; not measured); (3) after #282 the rig's 20 KB rewrite
+costs 4.3 ms (was 5.4 ms), median 1.1 ms. An append-only format would also need
+a compaction story, since the cap trim and spec-change markers rewrite earlier
+content. If a busy tag ever moves to `lifecycle = "tmp"`, the R4036 slow-write
+log will show it.
+
 ## Item 13
 
 Split from Item 6 (2026-11-24). Some callers need `StaleFiles()`'s
@@ -412,3 +426,13 @@ and keep only the acting on its result on the actor, the walk-off/apply-on shape
 of Items 1 to 3. Measure first, as Item 5 was: time `StaleFiles()` on an index
 the size of the live one (hermetic or with the server stopped, never a copy of
 the live file while it runs), with and without changed mtimes, before moving.
+
+**Landed 2026-11-24 (#286).** Measured first: 38 ms hermetically for 12,600
+fresh files, against 3.0-4.5 s (sweep) plus 1.7 s (refresh) of live actor time
+per reconcile, nearly all of it reading and hashing files whose mtime moved
+(why that much moves is #287). Now in `specs/db-write-actor.md` (one
+classification per reconcile, off the actor), `specs/main.md`,
+`specs/indexing.md` (vanished files re-checked before removal), R4046-R4049
+(R3765, R4029 and R3803 retired) and `design/test-ReconcileClassify.md`. The
+chunker-map race that classifying on a copy exposed was fixed in microfts2
+(the chunker registry is copy-on-write, so the maps a `Copy` shares are never written; microfts2 R800).

@@ -1,5 +1,5 @@
 # Server
-**Requirements:** R4, R61-70, R89-97, R100-102, R132-134, R152-156, R160, R164, R165, R170, R171, R175-177, R202, R204, R210-213, R229, R257, R261-272, R338, R339, R342-359, R387-391, R393-395, R410-412, R414-417, R420, R437-441, R541-546, R563-571, R620, R623, R641, R648, R657-662, R685-691, R735-737, R748-750, R758-764, R767-777, R789, R790, R799, R804, R805, R812, R813, R835-842, R845-848, R893-898, R914, R917, R919-921, R923, R927-932, R961-963, R975, R990-992, R994, R1014, R1015, R1069-1093, R1098, R1111, R1112, R1151-1199, R1216-1221, R1225-1234, R1243, R1292, R1295, R1402-1405, R1423, R1424, R1426-1432, R1469, R1485-1489, R1495, R1496, R1499, R1501, R1504-1506, R1509-1513, R1556-1564, R1703, R1739, R1740, R1761, R1783-1785, R1859, R1860, R1889, R1979-1982, R2065, R2073-2076, R2078-2080, R2085, R2086, R2089, R2091, R2117, R2129, R2258-2270, R2277, R2280, R2282, R2288-2294, R2296-2301, R2305, R2308, R2313, R2322-2325, R2355, R2356, R2358, R2360, R2361, R2363, R2364, R2379, R2386, R2389-2391, R2393, R2395-2402, R2404-2406, R2408, R2410-2415, R2421, R2426, R2432-2456, R2472, R2480, R2628-2630, R2660, R2661, R2687, R2688, R2694, R2695, R2700, R2701, R2713-2715, R2780, R2787, R2788, R2794, R2795, R2805, R2842, R2843, R2955, R2984-2989, R2998-3001, R3049, R3057, R3077, R3094, R3165, R3231, R3246-3250, R3257, R3259-3262, R3291, R3325, R3329, R3332, R3366, R3370, R3371, R3378, R3379, R3390, R3393, R3395, R3397, R3399, R3414, R3416-3418, R3433, R3434, R3436, R3439, R3441, R3515, R3524, R3572, R3574, R3579, R3580, R3587, R3590, R3595, R3605, R3606, R3613, R3614, R3619, R3625, R3654, R3655, R3661-3663, R3665-3668, R3670-3673, R3724, R3765, R3776-3779, R3781, R3789, R3791, R3808, R3811-3813, R3817, R3860, R3863-3868, R3870, R3872, R3873, R3875, R3893, R3894, R3899, R3917, R3918, R3923-3928, R3934-3941, R3949-3953, R3956, R3962, R3963, R3979-3981, R3990, R4001, R4020, R4024-4035, R4044
+**Requirements:** R4, R61-70, R89-97, R100-102, R132-134, R152-156, R160, R164, R165, R170, R171, R175-177, R202, R204, R210-213, R229, R257, R261-272, R338, R339, R342-359, R387-391, R393-395, R410-412, R414-417, R420, R437-441, R541-546, R563-571, R620, R623, R641, R648, R657-662, R685-691, R735-737, R748-750, R758-764, R767-777, R789, R790, R799, R804, R805, R812, R813, R835-842, R845-848, R893-898, R914, R917, R919-921, R923, R927-932, R961-963, R975, R990-992, R994, R1014, R1015, R1069-1093, R1098, R1111, R1112, R1151-1199, R1216-1221, R1225-1234, R1243, R1292, R1295, R1402-1405, R1423, R1424, R1426-1432, R1469, R1485-1489, R1495, R1496, R1499, R1501, R1504-1506, R1509-1513, R1556-1564, R1703, R1739, R1740, R1761, R1783-1785, R1859, R1860, R1889, R1979-1982, R2065, R2073-2076, R2078-2080, R2085, R2086, R2089, R2091, R2117, R2129, R2258-2270, R2277, R2280, R2282, R2288-2294, R2296-2301, R2305, R2308, R2313, R2322-2325, R2355, R2356, R2358, R2360, R2361, R2363, R2364, R2379, R2386, R2389-2391, R2393, R2395-2402, R2404-2406, R2408, R2410-2415, R2421, R2426, R2432-2456, R2472, R2480, R2628-2630, R2660, R2661, R2687, R2688, R2694, R2695, R2700, R2701, R2713-2715, R2780, R2787, R2788, R2794, R2795, R2805, R2842, R2843, R2955, R2984-2989, R2998-3001, R3049, R3057, R3077, R3094, R3165, R3231, R3246-3250, R3257, R3259-3262, R3291, R3325, R3329, R3332, R3366, R3370, R3371, R3378, R3379, R3390, R3393, R3395, R3397, R3399, R3414, R3416-3418, R3433, R3434, R3436, R3439, R3441, R3515, R3524, R3572, R3574, R3579, R3580, R3587, R3590, R3595, R3605, R3606, R3613, R3614, R3619, R3625, R3654, R3655, R3661-3663, R3665-3668, R3670-3673, R3724, R3765, R3776-3779, R3781, R3789, R3791, R3808, R3811-3813, R3817, R3860, R3863-3868, R3870, R3872, R3873, R3875, R3893, R3894, R3899, R3917, R3918, R3923-3928, R3934-3941, R3949-3953, R3956, R3962, R3963, R3979-3981, R3990, R4001, R4020, R4024-4035, R4044, R4046, R4047
 
 HTTP server on Unix domain socket. Highlander (one per database).
 Keeps embedding model warm. Runs reconciliation on startup and
@@ -72,12 +72,11 @@ Optionally starts the embedded ui-engine alongside.
   interactive server does. This is how `ark rebuild` keeps `ark status`
   live despite bbolt's single-process file lock.
   (R2984, R2985, R2986, R2987, R2988, R2989; seq-rebuild-read-serve.md)
-- Reconcile phase timing: doReconcile logs how long the sweep's staleness
-  check held the actor, and startReconcileWalk's apply callback logs the apply
-  step (applyReconcileScan + watchWalkedDirs) and the refresh separately
-  (R3765).
+- Reconcile phase timing: the walk goroutine logs how long the one
+  classification took off the actor, and the apply callback how long its turn
+  held the actor (R4047).
 - doReconcile(db) (on the DB actor): sources-check → unwatch stale →
-  watch new sources → setIndexing → sweep, then kick the off-actor scan walk
+  watch new sources → setIndexing, then kick the off-actor scan walk
   (startReconcileWalk). unwatchStaleDirs removes each WatchList directory
   IsWatchableDir rejects, one entry at a time, sparing the ark.toml watch;
   orphaned glob sources stay watched, being still sources (R3671).
@@ -91,8 +90,9 @@ Optionally starts the embedded ui-engine alongside.
   sources-check/sweep or a second walk. (R3433, R3434)
 - startReconcileWalk(db) (on the DB actor): capture the Config/Matcher snapshot,
   a private fts.Copy, and a cloned empty-file set, then launchReconcileWalk with a
-  throwaway deferLinks Scanner as the off-actor walk. Its apply step (on the actor)
-  swaps the empty-set in, applyReconcileScan, RefreshAsync, and finishReconcile;
+  throwaway deferLinks Scanner as the off-actor walk, which then classifies once
+  (StaleFiles on the same copy, R4046). Its apply step (on the actor) swaps the
+  empty-set in, applyReconcileScan, applyReconcileStatuses, and finishReconcile;
   its relaunch re-triggers a reconcile requested during the walk. (R3433, R3434)
 - finishReconcile(db) (on the DB actor): the reconcile tail after the walk — drain
   schedule items from synchronous config indexing, clear the indexing state once
@@ -213,7 +213,7 @@ Optionally starts the embedded ui-engine alongside.
   processScheduleItems ends with the same `ScanOffActor`, on its own
   goroutine, logging an error (R4028).
   HandleRefresh: `--force` dispatches inside SyncVoid as before (R3568); a
-  plain refresh calls `DB.RefreshOffActor` on the handler goroutine (R4029,
+  plain refresh calls `DB.RefreshOffActor` on the handler goroutine (R4048,
   R4030), then drains the schedule items for processScheduleItems; answers
   200 with `{"status":"ok","queued":0}`, or `"status":"failed"` with
   `failed:[{path,error}]` (R4031).
