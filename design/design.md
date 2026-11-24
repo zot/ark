@@ -556,6 +556,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] test-AmbientRouting.md → `ambient_routing_test.go`
 - [x] test-FileListing.md → `file_listing_test.go`, `recall_dispatch_actor_test.go`
 - [x] test-ConfigVendor.md → `config_vendor_test.go`
+- [x] test-MentionScan.md → `mention_scan_test.go`
 - [x] test-ContextDiscovery.md → `context_discovery_test.go`
 - [x] test-SessionIdentity.md → `cmd/ark/session_identity_test.go`
 

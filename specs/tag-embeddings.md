@@ -224,8 +224,18 @@ it's a mention.
 
 Tags inside fenced code blocks (``` or ~~~) are examples or
 documentation, not annotations. Track fence state across lines
-within the chunk: count fence delimiters above the current line,
-odd = inside fence.
+within the chunk: count the lines that open with a fence delimiter
+(after any leading spaces or tabs) from the top through the tag's own
+line, odd = inside fence. (The tag's own line counts, so a tag written
+after a fence on the same line is a mention.)
+
+The fence state is carried forward, not recounted: a document's tags
+are checked in order in one pass, each check resuming the count where
+the previous one stopped, so extraction and stripping cost time in
+proportion to the document's length. Recounting from the top for every
+tag made both quadratic (200 KB of tag-dense markdown: 46 ms against
+13 ms without the markdown checks, measured 2026-11-24). The answer for
+every tag is the same either way.
 
 ### 4. Indented code block (markdown strategy only)
 

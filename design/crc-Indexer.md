@@ -1,5 +1,5 @@
 # Indexer
-**Requirements:** R36-44, R117, R118, R121, R126, R360-368, R386, R502, R503, R505, R511, R517-522, R751, R752, R757, R795-797, R866, R868-870, R872, R873, R933-935, R953, R954, R956, R1009, R1018, R1019, R1021, R1022, R1037, R1038, R1103, R1106, R1113-1116, R1119-1126, R1128, R1317-1325, R1849-1854, R1869, R1890-1901, R1904-1908, R1923, R1926, R1983, R1984, R1996, R2000-2008, R2012, R2016, R2018, R2022, R2024, R2026, R2110-2112, R2365, R2374, R2427, R2696, R2729, R2864, R2913, R2915, R2977, R3008, R3050, R3061, R3074, R3090-3093, R3095-3100, R3104, R3106, R3107, R3244, R3264-3266, R3274, R3275, R3388, R3568, R3594, R3597, R3598, R3603, R3657-3660, R3719, R3726, R3727, R3732, R3801, R3802, R3850-3852, R3854, R3855, R4029, R4041
+**Requirements:** R36-44, R117, R118, R121, R126, R360-368, R386, R502, R503, R505, R511, R517-522, R751, R752, R757, R795-797, R866, R868-870, R872, R873, R933-935, R953, R954, R956, R1009, R1018, R1019, R1021, R1022, R1037, R1038, R1103, R1106, R1113-1116, R1119-1126, R1128, R1317-1325, R1849-1854, R1869, R1890-1901, R1904-1908, R1923, R1926, R1983, R1984, R1996, R2000-2008, R2012, R2016, R2018, R2022, R2024, R2026, R2110-2112, R2365, R2374, R2427, R2696, R2729, R2864, R2913, R2915, R2977, R3008, R3050, R3061, R3074, R3090-3093, R3095-3100, R3104, R3106, R3107, R3244, R3264-3266, R3274, R3275, R3388, R3568, R3594, R3597, R3598, R3603, R3657-3660, R3719, R3726, R3727, R3732, R3801, R3802, R3850-3852, R3854, R3855, R4029, R4041, R4045
 
 Coordinates adding, removing, and refreshing files. Drives microfts2
 indexing, manages orphan-EC cleanup via callback, extracts tags from
@@ -218,14 +218,18 @@ access. (R2915)
   (ExtractTagValues/ExtractTagDefs, R1317-R1325) is unchanged. Forces a
   one-time re-index + re-embed (operator-run). Within-file duplicate *defs*
   still collapse (deferred — ARK-STATE.md #14).
-- isMention(content []byte, atPos int, markdown bool): check whether a
-  tag match at the given byte offset is a mention (not a real tag).
-  Four heuristics in order: (1) no preceding whitespace and not at line
-  start → mention. (2) Odd quote count (backtick + double-quote) before
-  `@` on the same line → mention. (3) markdown only: inside fenced code
-  block (track ``` / ~~~ fence delimiters above the line) → mention.
-  (4) markdown only: line starts with 4+ spaces or tab → mention.
-  (R1317-R1325)
+- mentionScanner (newMentionScanner(content, markdown)): checks one
+  document's tag matches for mentions (not real tags), asked in ascending
+  offset. isMention(atPos) applies four heuristics in order: (1) no
+  preceding whitespace and not at line start → mention. (2) Odd quote
+  count (backtick + double-quote) before `@` on the same line → mention.
+  (3) markdown only: an odd number of lines opening with a fence
+  delimiter, from the top through the tag's own line → mention. (4)
+  markdown only: line starts with 4+ spaces or tab → mention.
+  (R1317-R1325) The fence count of (3) is carried in the scanner (a line
+  cursor and a count) and resumes where the last check stopped, so a
+  document costs one pass; ExtractTags, ExtractTagValues and stripArkTags
+  each make one scanner per document (R4045).
 - ExtractTagDefs(content []byte): scan content for `@tag: <name> <description>`
   lines. First word after `@tag:` is the tag name, rest is description.
   Returns map[string]string (tagname → description).

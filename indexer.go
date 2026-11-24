@@ -1847,11 +1847,13 @@ func ExtractTags(content []byte) map[string]uint32 {
 	if len(locs) == 0 {
 		return nil
 	}
-	markdown := false // ExtractTags doesn't know strategy; callers use ExtractTagValues
+	// ExtractTags doesn't know strategy (callers use ExtractTagValues), so the
+	// markdown heuristics are off.
+	mentions := newMentionScanner(content, false)
 	tags := make(map[string]uint32)
 	for _, loc := range locs {
 		atPos := loc[0] // byte offset of '@'
-		if isMention(content, atPos, markdown) {
+		if mentions.isMention(atPos) {
 			continue
 		}
 		name := strings.ToLower(string(content[loc[2]:loc[3]]))
@@ -1888,9 +1890,10 @@ func ExtractTagValues(content []byte, strategy string) []TagValue {
 	if len(locs) == 0 {
 		return nil
 	}
+	mentions := newMentionScanner(content, markdown) // R4045: one pass, locs ascend
 	values := make([]TagValue, 0, len(locs))
 	for _, loc := range locs {
-		if isMention(content, loc[0], markdown) {
+		if mentions.isMention(loc[0]) {
 			continue
 		}
 		values = append(values, TagValue{
@@ -1918,11 +1921,12 @@ func stripArkTags(content []byte, strategy string) []byte {
 	if len(locs) == 0 {
 		return content
 	}
+	mentions := newMentionScanner(content, markdown) // R4045: one pass, locs ascend
 	out := make([]byte, 0, len(content))
 	prev := 0
 	for _, loc := range locs {
 		at, end := loc[0], loc[1] // '@' … end of value (no newline)
-		if isMention(content, at, markdown) {
+		if mentions.isMention(at) {
 			continue
 		}
 		lineStart := at
@@ -1950,10 +1954,29 @@ func stripArkTags(content []byte, strategy string) []byte {
 	return out
 }
 
-// isMention checks whether a tag at the given byte offset is a mention
-// (not a real annotation). Four heuristics applied in order.
-// CRC: crc-Indexer.md | R1317-R1325
-func isMention(content []byte, atPos int, markdown bool) bool {
+// mentionScanner checks one document's tag matches for mentions (not real
+// annotations), in a single forward pass. Ask it in ascending offset, as the
+// regex matches arrive: the fence count of heuristic 3 is carried in the
+// scanner and resumes where the last check stopped, instead of recounting from
+// byte 0 for every match, which made a tag-dense document quadratic. Each
+// answer is the one a count from the top would give.
+// CRC: crc-Indexer.md | R1317-R1325, R4045
+type mentionScanner struct {
+	content  []byte
+	markdown bool
+	next     int // start of the first line the fence count has not reached
+	fences   int // fence-opening lines among the lines before next
+}
+
+func newMentionScanner(content []byte, markdown bool) *mentionScanner {
+	return &mentionScanner{content: content, markdown: markdown}
+}
+
+// isMention reports whether the tag at atPos is a mention. Four heuristics,
+// applied in order. atPos must not be less than any earlier call's.
+// CRC: crc-Indexer.md | R1317-R1325, R4045
+func (m *mentionScanner) isMention(atPos int) bool {
+	content := m.content
 	// R1320: no preceding whitespace and not at line start → embedded in token
 	if atPos > 0 {
 		prev := content[atPos-1]
@@ -1973,34 +1996,27 @@ func isMention(content []byte, atPos int, markdown bool) bool {
 		return true
 	}
 
-	if !markdown {
+	if !m.markdown {
 		return false
 	}
 
-	// R1322: inside fenced code block → mention
-	// Count fence delimiters (``` or ~~~) in lines above atPos
-	fences := 0
-	i := 0
-	for i < atPos {
-		// Find start of next line
-		lineStart := i
-		lineEnd := bytes.IndexByte(content[i:], '\n')
+	// R1322: inside fenced code block → mention. Count the lines opening with
+	// ``` or ~~~ among every line that starts before atPos (so through the tag's
+	// own line), continuing from where the last check stopped. R4045
+	for m.next < atPos {
+		lineEnd := bytes.IndexByte(content[m.next:], '\n')
 		if lineEnd < 0 {
 			lineEnd = len(content)
 		} else {
-			lineEnd += i
+			lineEnd += m.next
 		}
-		if lineStart >= atPos {
-			break
-		}
-		line := content[lineStart:lineEnd]
-		trimmed := bytes.TrimLeft(line, " \t")
+		trimmed := bytes.TrimLeft(content[m.next:lineEnd], " \t")
 		if bytes.HasPrefix(trimmed, []byte("```")) || bytes.HasPrefix(trimmed, []byte("~~~")) {
-			fences++
+			m.fences++
 		}
-		i = lineEnd + 1
+		m.next = lineEnd + 1
 	}
-	if fences%2 != 0 {
+	if m.fences%2 != 0 {
 		return true
 	}
 

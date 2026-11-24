@@ -35,8 +35,9 @@ it).
       `/mini-spec`. See Item 9.
 - [x] ~~**Item 10 — the same loop in `Scan`, `ScanAsync` and adding a directory.**~~ **LANDED (2026-11-02 — `#200`.)**
       **OPEN (not queued.)** Found by the 2026-11-02 transaction audit. See Item 10.
-- [ ] **Item 11 — the tmp publish re-parses tags the chunker already extracted.** **OPEN (#282.)**
-      **OPEN.** Found by Item 5's measurement (#281). `/mini-spec`. See Item 11.
+- [x] ~~**Item 11 — markdown tag extraction is quadratic.**~~ **LANDED (2026-11-24 — `#282`.)**
+      Re-scoped 2026-11-24 after measuring (it was "the tmp publish re-parses
+      tags"). `/mini-spec`. See Item 11.
 - [ ] **Item 12 — the scheduler rewrites its whole log on every write.** **OPEN (#283.)**
       **OPEN.** Found by Item 5's measurement (#281). `/mini-spec`. See Item 12.
 - [ ] **Item 13 — the refresh and sweep classify every file on the actor.** **OPEN (#286.)**
@@ -353,15 +354,40 @@ items (`processScheduleItems`), `ScanAsync` (rebuild), and `addDirectory`
 
 ## Item 11
 
-Found by Item 5's measurement (#281, 2026-11-24). Every tmp:// write publishes
-its tag diff on the actor, and `PublishTmpDiff` / `PublishTmpAppend`
-(`pubsub.go`) run `ExtractTagValues` over the content again, although the chunk
-callback has just extracted the same tags while indexing. On a 200 KB rewrite
-that publish is 45 of 103 ms; on a 3 KB recall doc it is about 66 of 390 µs.
-Let the publish take the tags the indexing already found instead of re-parsing.
-Expected to cut a rewrite's actor time by roughly 45% for every caller, with no
-change to when a document becomes searchable or when its event fires, so none of
-Item 5's three orderings is at risk. Re-measure with the R4036 phase timing.
+Found by Item 5's measurement (#281, 2026-11-24) as "the tmp publish re-parses
+tags the chunker already extracted": every tmp:// write publishes its tag diff
+on the actor, and `PublishTmpDiff` runs `ExtractTagValues` over the whole
+content again; on a 200 KB rewrite the publish phase was 45 of 103 ms.
+
+**Re-checked and re-scoped 2026-11-24 (Bill: "Yes, measure first", then "Yes,
+re-scope it").** Two findings:
+
+- **Reusing the callback's tags is not safe.** `indexedCallback` fires only for
+  newly inserted chunk ids (`indexer.go`): a content-deduplicated chunk never
+  fires, so `acc.chunkTags` can miss tags the content holds, and a whole-content
+  diff fed from it would see them as removed and re-fire them later as new.
+  Tagless strategies also extract nothing in the callback while the publish
+  extracts today. So the original fix would change behaviour.
+- **The cost is extraction, and it is quadratic.** Split hermetically
+  (`.scratch/tmp-timing/results-282-20261124.txt`, probes beside it): extraction
+  is about 99% of the publish phase (200 KB: 47-68 ms extract, under 1 ms for
+  diff, `Publish` and `Watchdog` together). Markdown extraction grows
+  quadratically (100 KB 15.7 ms, 200 KB 46.4 ms; non-markdown 6.6 and 12.9 ms)
+  because `isMention`'s fenced-code check (R1322) re-scans the content from byte
+  0 for every tag match.
+
+The fix is to make `ExtractTagValues` linear: carry the fence state forward in
+one pass instead of recounting per match, with identical output. It runs on
+every markdown file indexed (`fileLevelTags`, the per-chunk `indexedCallback`,
+`stripArkTags` through the same check), so the gain reaches persistent indexing
+of large tag-heavy markdown, not just tmp writes, and changes no ordering. The
+remaining linear regex cost (13 ms at 200 KB) is a separate question.
+
+**Landed 2026-11-24 (#282).** Now in `specs/tag-embeddings.md` (heuristic 3:
+the count carried forward, and the tag's own line counted, as the code always
+did), R4045 and `design/test-MentionScan.md`. Markdown extraction at 200 KB went
+from 46 ms to 13 ms, level with non-markdown; the 200 KB publish phase from
+about 48 to 14 ms.
 
 ## Item 12
 
