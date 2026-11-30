@@ -389,7 +389,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 ### CRC Cards (TypeScript — Ark Search Component)
 - [x] crc-SearchAPI.md → `ark-search/src/search-api.ts`
 - [x] crc-ArkLink.md → `ark-search/src/ark-link.ts`, `ark-search/src/link-batch.ts`
-- [x] crc-ArkSearchElement.md → `ark-search/src/ark-search-element.ts`, `ark-search/src/mode-menu.ts`, `pdf-chunk/src/pdf-host.ts`, `ark-search/Makefile`
+- [x] crc-ArkSearchElement.md → `ark-search/src/ark-search-element.ts`, `ark-search/src/mode-menu.ts`, `ark-search/src/filter-polarity.ts`, `pdf-chunk/src/pdf-host.ts`, `ark-search/Makefile`
 - [x] crc-ContentHost.md → `install/html/content-markdown.html`, `install/html/content-plain.html`
 - [x] crc-ArkTagElement.md → `install/html/content-markdown.html`, `install/html/content-plain.html`
 - [ ] crc-CuratePinButton.md → `install/html/content-markdown.html`, `install/html/content-plain.html`
@@ -417,6 +417,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 ### UI Layouts
 - [x] ui-luhmann-terminal-page.md → `install/html/luhmann-terminal.html`
 - [x] ui-luhmann-setup-page.md → `install/html/luhmann-setup.html`
+- [x] ui-ark-search.md → `ark-search/src/ark-search-element.ts`
 
 ### CRC Cards (TypeScript — Markdown Editor)
 - [x] crc-ArkTagParser.md → `markdown-editor/src/ark-tag-parser.ts`
@@ -545,6 +546,7 @@ widgets are active in read mode, standard CM6 editing in edit mode.
 - [x] test-Appearance.md → `markdown-editor/src/appearance.test.ts`
 - [x] test-ArkLink.md → `ark-search/src/link-batch.test.ts`
 - [x] test-ModeMenu.md → `ark-search/src/mode-menu.test.ts`
+- [x] test-FilterPolarity.md → `ark-search/src/filter-polarity.test.ts`
 - [x] test-FileOpen.md → `fileopen_test.go`
 - [x] test-DocsRoute.md → `docsroute_test.go`
 - [x] test-ContentLinks.md → `contentlinks_test.go`

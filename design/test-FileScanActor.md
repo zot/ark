@@ -145,6 +145,7 @@ the index is still correct, the burst just melts the box. Red: peak == M (>> N).
 **Inject:** db.go:runScanBounded
 @alarm-hash: 07cc5fc051415cad
 **Pulled:** 2026-11-11 — re-pulled after runScanBounded gained the close case (#229), delegated in a worktree at fbd9374: the slot acquire and release removed, "more than cap=3 preparations ran concurrently"; restored clean *Earlier —* 2026-09-18 — rang (peak concurrency exceeded cap=3)
+
 ## Test: a scan's slot is held until it is released
 **Purpose:** a prepared scan keeps its dispatch slot after preparing, so prepared scans cannot pile up behind the writer; a double release frees one slot (R3612)
 **Input:** a one-slot DB; a scan that hands its release on; a second scan
@@ -156,6 +157,7 @@ the index is still correct, the burst just melts the box. Red: peak == M (>> N).
 **Inject:** db.go:runScanBounded
 @alarm-hash: 07cc5fc051415cad
 **Pulled:** 2026-11-11 — re-pulled after runScanBounded gained the close case (#229), delegated in a worktree at fbd9374: release() after fn returns, "a second scan ran while the first still held its slot"; restored clean *Earlier —* 2026-10-25 — rang ("a second scan ran while the first still held its slot")
+
 ## Test: a scan's slot is held until it is released, injection 2
 **Purpose:** a further injection against the test above, which it shares
 **Refs:** crc-FileScanActor.md

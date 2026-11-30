@@ -252,6 +252,7 @@ finding was delivered".
 **Inject:** recall_agent_builder.go:closeBloodhound
 @alarm-hash: 9535c69ed89f24ca
 **Pulled:** 2026-10-31 — rang again after the ordering fix moved the keep: "task doc removed although a finding was delivered", with every close removing its doc *Earlier —* 2026-10-31 — rang: "task doc removed although a finding was delivered", and keptBehind came back empty, with the keep branch disabled
+
 ## Test: a no-subscriber close keeps nothing
 **Purpose:** R3733's other branch. A close whose finding has no subscriber writes
 no finding doc, so no delivery will ever retire its task doc; keeping it would
@@ -267,6 +268,7 @@ close keeps it; red is "no-subscriber close left its task doc behind".
 **Inject:** recall_agent_builder.go:closeBloodhound
 @alarm-hash: 9535c69ed89f24ca
 **Pulled:** 2026-10-31 — rang again after the ordering fix: "no-subscriber close left its task doc behind", with removal only on a silent close *Earlier —* 2026-10-31 — rang: "no-subscriber close left its task doc behind" with every non-silent close keeping its doc
+
 ## Test: listen's finding delivery swaps the kept doc
 **Purpose:** R3734, R3735. The kept doc must be the one behind the finding just
 read, at most one delivery's worth per session, and the caller must be told it
@@ -305,6 +307,7 @@ delivered".
 **Inject:** recall_watcher_cli.go:relayRawResult
 @alarm-hash: 0b183d3799ffdbf6
 **Pulled:** 2026-10-31 — rang again after the relay began reading the last findings heading: "watermark request doc dropped although a finding was delivered", and keptBehind came back empty, with keep forced false *Earlier —* 2026-10-31 — rang again after the ordering fix: "watermark request doc dropped although a finding was delivered", and keptBehind came back empty, with keep forced false *Earlier —* 2026-10-31 — rang: "watermark request doc dropped although a finding was delivered", and keptBehind came back empty, with the keep branch disabled
+
 ## Test: the kept doc is recorded before the finding publishes
 **Purpose:** R3733, R3736. Writing the finding doc publishes the event `listen`
 wakes on, so the kept doc must be recorded before that write, or the delivery
@@ -326,6 +329,7 @@ the finding" and "relay recorded the kept doc only after publishing the finding"
 **Inject:** recall_agent_builder.go:closeBloodhound, recall_watcher_cli.go:relayRawResult
 @alarm-hash: 71919f34ccb932b2
 **Pulled:** 2026-10-31 — relay half re-pulled after the heading change, rang: "relay recorded the kept doc only after publishing the finding"; the close half rang earlier the same day ("close recorded the kept doc only after publishing the finding") against closeBloodhound, unchanged since *Earlier —* 2026-10-31 — rang at both sites, one injection at a time: "close recorded the kept doc only after publishing the finding" and "relay recorded the kept doc only after publishing the finding", each after its one-second wait with the actor parked
+
 ## Test: a watermark close keeps its seed, and the relay still sends only findings
 **Purpose:** R3737, R3736. The pool secretary's close rewrites the request doc,
 and it cut the seed for every hunt, so a watermark's kept doc held no seed: the

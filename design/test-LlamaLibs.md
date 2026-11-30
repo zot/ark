@@ -103,6 +103,7 @@ dir. Found live on Windows 2026-10-04: ggml-org's Windows zips are flat
 **Inject:** llamalibs.go:chooseCUDABuild
 @alarm-hash: ac9be447e22803e7
 **Pulled:** 2026-11-23 — rang: `driver 12.5: got [llama-b12347-bin-win-cuda-13.5-x64.zip cudart-llama-bin-win-cuda-13.5-x64.zip] marker "cudart64_13.dll"`, and the same at driver 13.0 *Earlier —* 2026-10-04 — rang: "driver 12.5: got [llama-b9592-bin-win-cuda-13.3-x64.zip cudart-llama-bin-win-cuda-13.3-x64.zip] marker \"cudart64_13.dll\""
+
 ## Test: a driver too old for every CUDA build is a clear error
 **Purpose:** when the driver supports no build, or reports no version, the error names the driver's version (or its absence), the minimum a build needs, and `backend = "vulkan"` (R3491)
 **Input:** driver 11.8 on Windows and Linux; driver 12.2 on Windows; a probe reporting no version
@@ -121,6 +122,7 @@ dir. Found live on Windows 2026-10-04: ggml-org's Windows zips are flat
 **Inject:** llamalibs.go:cudaVersion.atLeast
 @alarm-hash: 142d8d6fb3b59d93
 **Pulled:** 2026-11-23 — rang: `amd64 driver 13.0: got … [llama-b12347-bin-ubuntu-cuda-x64.tar.gz]`, and arm64 12.0 refused *Earlier —* 2026-10-04 — rang: "amd64 driver 13.0: got … [llama-b9592-bin-ubuntu-cuda-x64.tar.gz]", and arm64 12.0 refused
+
 ## Test: a Windows CUDA lib dir without its runtime is not installed
 **Purpose:** on Windows with an explicit cuda backend, the lib dir counts as installed only with the selected build's `cudart64_<major>.dll` beside the llama lib, so a half install is provisioned again; Vulkan needs no runtime (R3493)
 **Input:** installedOn("windows", "amd64", probe) over a temp lib dir stamped with the pin (R4010 is tested on its own below): empty; the llama lib only; plus `cudart64_13.dll` with driver 12.5; plus `cudart64_12.dll`; the same dir with driver 11.8; a Vulkan lib dir with only the llama lib. The llama lib uses the host's name (`libllama.so` on Linux), since the marker logic is what is under test.
@@ -132,6 +134,7 @@ dir. Found live on Windows 2026-10-04: ggml-org's Windows zips are flat
 **Inject:** llamalibs.go:LlamaLibs.installedOn
 @alarm-hash: 5c2fb2530e683301
 **Pulled:** 2026-11-23 — rang: `llama libs without cudart counted as a complete CUDA install` (injected `return true || …`; a bare `return true` does not build, `rel` unused) *Earlier —* 2026-10-04 — rang: "llama libs without cudart counted as a complete CUDA install"
+
 ## Test: every archive of a release lands in the lib dir
 **Purpose:** fetchRelease downloads and extracts each archive of a release, so a Windows CUDA install gets the cudart zip as well as the llama zip, then checks the llama lib and the marker; an archive the server does not publish fails with its URL (R2969, R3489, R3492). Invisible when violated: fetching only the first archive still extracts a working-looking llama.dll.
 **Input:** an httptest file server with `llama.zip` (the host's llama lib name) and `cudart.zip` (`cudart64_12.dll`); a release naming both, marker `cudart64_12.dll`; then a release naming `missing.zip`
@@ -143,6 +146,7 @@ dir. Found live on Windows 2026-10-04: ggml-org's Windows zips are flat
 **Inject:** llamalibs.go:fetchRelease
 @alarm-hash: 2d4f8a178194b1de
 **Pulled:** 2026-11-23 — rang: `provision completed but cudart64_12.dll is missing from …/002` *Earlier —* 2026-10-04 — rang: "provision completed but cudart64_12.dll is missing from …/002"
+
 ## Test: a successful fetch stamps the lib dir with its build, a failed one does not
 **Purpose:** fetchRelease writes `llama-build` naming the build only after every archive landed and the checks passed, so an interrupted or failed run leaves no stamp and is provisioned again (R4009). Invisible when violated: a stamp written first still reads correctly on every run that succeeds.
 **Input:** the httptest server above; fetchRelease into a fresh lib dir with a release naming `llama.zip`, version `b12347`; then into another fresh lib dir with a release naming `llama.zip` and `missing.zip`

@@ -11,6 +11,7 @@ import {
   selectableMode,
   type SearchMode,
 } from "./mode-menu";
+import { setGroupPolarity, type Polarity } from "./filter-polarity";
 import type {
   SearchAPI,
   SearchResultGroup,
@@ -44,7 +45,6 @@ interface PhasedGroup {
 // CRC: crc-ArkSearchElement.md | R1937 — "about" filter mode for
 // semantic chunk-level membership filtering.
 type FilterMode = "contains" | "fuzzy" | "regex" | "tag" | "file-tag" | "files" | "about";
-type Polarity = "with" | "without";
 type TagMatchMode = "exact" | "regex" | "fuzzy";
 type TagNameMatch = "contains" | "exact";
 
@@ -609,7 +609,7 @@ export class ArkSearchElement extends HTMLElement {
         // Single row — render flat with expand button
         this.filtersContainer.appendChild(this.createFilterRowEl(group.rows[0], group));
       } else {
-        // OR group — visual grouping R1442
+        // CRC: crc-ArkSearchElement.md | UI: ui-ark-search.md#1.1 | R1442 -- OR group, visual grouping
         const groupEl = document.createElement("div");
         groupEl.className = "ark-search-or-group";
 
@@ -641,8 +641,11 @@ export class ArkSearchElement extends HTMLElement {
       opt.selected = p === row.polarity;
       polaritySel.appendChild(opt);
     }
+    // R1439, R1446: the select sets the whole group's polarity, which is what the
+    // search sends; an OR group re-renders so its other rows show the change.
     polaritySel.addEventListener("change", () => {
-      row.polarity = polaritySel.value as Polarity;
+      setGroupPolarity(group, polaritySel.value as Polarity);
+      if (group.rows.length > 1) this.renderFilterGroups();
       this.debouncedSearch();
     });
 
@@ -769,7 +772,7 @@ export class ArkSearchElement extends HTMLElement {
       el.appendChild(expandBtn);
     }
 
-    // Remove button R1440-R1441
+    // CRC: crc-ArkSearchElement.md | UI: ui-ark-search.md#1.3 | R1440, R1441 -- remove button; the last row takes its group
     const removeBtn = document.createElement("button");
     removeBtn.className = "ark-search-filter-remove";
     removeBtn.textContent = "\u00d7";
@@ -809,7 +812,7 @@ export class ArkSearchElement extends HTMLElement {
   private renderChipBar(): void {
     this.chipBar.innerHTML = "";
 
-    // [+ save] button R1449
+    // CRC: crc-ArkSearchElement.md | UI: ui-ark-search.md#2.1 | R1449, R1452 -- [+ save] button
     const saveBtn = document.createElement("button");
     saveBtn.className = "ark-search-chip-save";
     saveBtn.textContent = "+ save";
@@ -823,7 +826,7 @@ export class ArkSearchElement extends HTMLElement {
     });
     this.chipBar.appendChild(saveBtn);
 
-    // Saved chips R1450-R1451
+    // Saved chips
     const presets = loadPresets();
     const entries = Object.entries(presets);
     const MAX_VISIBLE = 3;
@@ -838,6 +841,7 @@ export class ArkSearchElement extends HTMLElement {
       label.className = "ark-search-chip-label";
       label.textContent = name;
       label.title = `Load "${name}" filters`;
+      // CRC: crc-ArkSearchElement.md | UI: ui-ark-search.md#2.2 | R1450, R1453 -- the chip's name loads its preset
       label.addEventListener("click", () => {
         this.filterGroups = preset.groups.map(g => ({
           ...g,
@@ -853,6 +857,7 @@ export class ArkSearchElement extends HTMLElement {
         this.debouncedSearch();
       });
 
+      // CRC: crc-ArkSearchElement.md | UI: ui-ark-search.md#2.3 | R1451 -- x removes the preset
       const removeBtn = document.createElement("button");
       removeBtn.className = "ark-search-chip-remove";
       removeBtn.textContent = "\u00d7";
@@ -874,7 +879,7 @@ export class ArkSearchElement extends HTMLElement {
       this.chipBar.appendChild(makeChip(name, preset));
     }
 
-    // Overflow dropdown
+    // CRC: crc-ArkSearchElement.md | UI: ui-ark-search.md#2.4 | R4050 -- overflow dropdown past the first three chips
     if (overflow.length > 0) {
       const moreBtn = document.createElement("button");
       moreBtn.className = "ark-search-chip-more";
@@ -1036,6 +1041,7 @@ export class ArkSearchElement extends HTMLElement {
       // exact name, and a value that matches the term wherever it sits in
       // a list value. R1435, R3914, R3916
       const newRows: FilterRow[] = matches.map(m => {
+        // CRC: crc-ArkSearchElement.md | UI: ui-ark-search.md#1.2 | R1439 -- the new rows take the expanded row's polarity
         const r = newFilterRow(row.mode, group.polarity);
         if (isTagLike) {
           r.tagName = m.tag;

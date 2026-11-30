@@ -19,6 +19,7 @@ The hold seam is #276's `addHook` (`holdAdd`, `probeActor` in `add_scan_test.go`
 **Inject:** db.go:DB.ScanOffActor
 @alarm-hash: 25a90158a6a92b26
 **Pulled:** 2026-11-24 — rang, re-pulled after #278 changed the code around it: `scan finished (err <nil>) without reaching its off-actor walk: it ran on the DB actor` *Earlier —* 2026-11-24 — rang, after the simplification pass: `scan finished (err <nil>) without reaching its off-actor walk: it ran on the DB actor`
+
 ## Test: chunking leaves the actor free, and the scan waits
 **Purpose:** each new file's chunking runs off the DB actor, and the scan returns only once it is stored (R4025, R4026)
 **Input:** one new markdown file; `addHook` blocking the scan stage; `ScanOffActor` on a goroutine
@@ -30,6 +31,7 @@ The hold seam is #276's `addHook` (`holdAdd`, `probeActor` in `add_scan_test.go`
 **Inject:** db.go:DB.applyWalk, db.go:DB.ScanOffActor
 @alarm-hash: 8519b659d71a7c58
 **Pulled:** 2026-11-24 — both rang, re-pulled after #278 changed the code around it: `scan finished (err <nil>) without reaching its off-actor scan` and, for no waiting, `scan returned (err <nil>) while its scan was still running` *Earlier —* 2026-11-24 — both rang, after the simplification pass: AddFile on the actor gave `scan finished (err <nil>) without reaching its off-actor scan: it ran on the DB actor`; no waiting gave `scan returned before its new file was indexed`
+
 ## Test: no chunks is recorded as unindexable
 **Purpose:** R3358 holds on the per-file path: a file with no chunks becomes an `unindexable` candidate counted in the reply, and a file that indexes loses an earlier candidate (R4026)
 **Input:** a source admitting `*.jsonl` as chat-jsonl; `blank.jsonl` holding only a summary record (content, no chunks); `good.md`, with an `unindexable` record stored for it beforehand
@@ -41,6 +43,7 @@ The hold seam is #276's `addHook` (`holdAdd`, `probeActor` in `add_scan_test.go`
 **Inject:** db.go:DB.prepareFileScan, db.go:DB.recordScanOutcomes
 @alarm-hash: f087df78fa512c84
 **Pulled:** 2026-11-24 — both rang, re-pulled after #278 changed the code around it: `a file with no chunks has unresolved reason ""` and `a file that indexed kept its unindexable candidate` *Earlier —* 2026-11-24 — both rang, after the simplification pass: `a file with no chunks has unresolved reason ""; want "unindexable"` and `a file that indexed kept its unindexable candidate`
+
 ## Test: an add still does not fail on no chunks
 **Purpose:** now that `ErrNoChunks` reaches an add's waiter, the add still does not count it as a failure (R4024, R4026)
 **Input:** the chat-jsonl source; `AddScan` of `blank.jsonl`
@@ -52,6 +55,7 @@ The hold seam is #276's `addHook` (`holdAdd`, `probeActor` in `add_scan_test.go`
 **Inject:** db.go:addFailures
 @alarm-hash: ba9216ca7d620395
 **Pulled:** 2026-11-24 — rang, re-pulled after #278 changed the code around it (addFailures gained noChunksFails): `add of a file with no chunks: err <nil>, failed [{… chunker produced no chunks …}]` *Earlier —* 2026-11-24 — rang, after the simplification pass: `add of a file with no chunks: err <nil>, failed [{… Error:chunker produced no chunks: …}]; want neither`
+
 ## Test: a failed store is reported
 **Purpose:** a file whose store fails comes back with its cause, and the scan's other new file is stored (R4027)
 **Input:** `good.md` and `bad.md`; `storeFailHook` failing every store of `bad.md`, wrapped as `storeScan` wraps
@@ -63,6 +67,7 @@ The hold seam is #276's `addHook` (`holdAdd`, `probeActor` in `add_scan_test.go`
 **Inject:** db.go:DB.ScanOffActor
 @alarm-hash: 25a90158a6a92b26
 **Pulled:** 2026-11-24 — rang, re-pulled after #278 changed the code around it: `scan reported []; want exactly …/bad.md failing` *Earlier —* 2026-11-24 — rang, after the simplification pass: `scan reported []; want exactly …/bad.md failing with the cause "injected store failure"`
+
 ## Test: /scan replies with the failures
 **Purpose:** `POST /scan` answers 200 with the counts, and `failed` only when a file failed (R4026, R4027)
 **Input:** `bad.md` whose store fails; `handleScan` twice, the second time with the hook removed

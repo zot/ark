@@ -29,6 +29,7 @@ the 2 s timeout ("the actor stayed blocked while the walk ran").
 **Inject:** db.go:launchReconcileWalk
 @alarm-hash: 54b6b2c9b8a9e696
 **Pulled:** 2026-11-11 — re-pulled after launchReconcileWalk moved onto spawn (#229), locally: walk() called on the actor before the spawn, "the actor stayed blocked while the walk ran — enumeration ran ON the actor"; restored clean. A delegated pull that made the whole walk inline instead hung TestReconcileWalkCoalesces for the 10-minute test timeout, which is the same defect seen from the other test *Earlier —* 2026-09-17 — rang (FAIL: the actor stayed blocked while the walk ran, at the timeout; compiles and runs)
+
 ## Test: a reconcile during a walk coalesces
 **Purpose:** R3434 — a second `launchReconcileWalk` while a walk is in flight does
 NOT start a second walk. It sets `reconcileWalkPending`, and the first walk's

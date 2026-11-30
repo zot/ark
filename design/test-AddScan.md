@@ -17,6 +17,7 @@ seam) and probe the actor while it is held.
 **Inject:** db.go:DB.AddScan
 @alarm-hash: dcc85cf2ba04927d
 **Pulled:** 2026-11-24 — rang, re-pulled after #278 changed the code around it: `add finished (err <nil>) without passing through the off-actor scan: it chunked on the DB actor` *Earlier —* 2026-11-24 — rang, re-pulled after #277 rewrote the site: `add finished (err <nil>) without passing through the off-actor scan: it chunked on the DB actor` *Earlier —* 2026-11-24 — rang (re-pulled after the outcome change): `add finished (err <nil>) without passing through the off-actor scan: it chunked on the DB actor` *Earlier —* 2026-11-24 — 2026-11-24 — rang 3 of 3: `add finished (err <nil>) without passing through the off-actor scan: it chunked on the DB actor` (AddScan restored to `SyncVoid(db.Add)`)
+
 ## Test: the actor answers while an added file is chunked, injection 2
 **Purpose:** as above, against an add that dispatches the scans but does not wait for them (R4022)
 **Input:** as above
@@ -28,6 +29,7 @@ seam) and probe the actor while it is held.
 **Inject:** db.go:DB.waitScanOutcomes
 @alarm-hash: 761add6f6cd183bd
 **Pulled:** 2026-11-24 — rang, re-pulled at waitScanOutcomes after #277: `add returned (err <nil>) while its file's scan was still running` *Earlier —* 2026-11-24 — rang 6 of 6 (re-pulled after the outcome change): five times `add returned (err <nil>) while its file's scan was still running`, once `add returned before its file was indexed`, the same defect caught one check later *Earlier —* 2026-11-24 — 2026-11-24 — rang 3 of 3: `add returned (err <nil>) while its file's scan was still running` (waitAddScans returning nil at once). The first pull named the wrong cause on one run (a select race between the add returning and the hook being reached); the test now waits a second for the hook before deciding which
+
 ## Test: adding a directory walks off the actor and indexes only that directory
 **Purpose:** the directory form's walk of every source runs off the DB actor, and only new files under the added directory are indexed (R4021)
 **Input:** a source with `sub/a.md`, `sub/deeper/b.md` and `elsewhere.md`; `addHook` blocking the walk stage; `AddScan` of `sub`
@@ -39,6 +41,7 @@ seam) and probe the actor while it is held.
 **Inject:** db.go:DB.addDirectoryScan
 @alarm-hash: 1793dca575a6d868
 **Pulled:** 2026-11-24 — rang, re-pulled after #277 moved the walk into walkOffActor: `directory add finished (err <nil>) without its off-actor walk: it walked on the DB actor` *Earlier —* 2026-11-24 — rang (re-pulled): `directory add finished (err <nil>) without its off-actor walk: it walked on the DB actor` *Earlier —* 2026-11-24 — 2026-11-24 — rang: `directory add finished (err <nil>) without its off-actor walk: it walked on the DB actor` (addDirectoryScan restored to `SyncVoid(db.addDirectory)`)
+
 ## Test: the add path keeps Add's contract
 **Purpose:** outside-source with no strategy is a client error and adds nothing (R2955); an explicit strategy is honoured outside every source (R4023); re-adding an indexed file leaves it untouched even when stale (R73, R4023); a missing path is skipped; a relative path resolves against the cwd (R3403)
 **Input:** a stray file outside the source, added with no strategy then with `lines`; an in-source file added, then rewritten and added again; a missing path; a relative path after `t.Chdir`
@@ -50,6 +53,7 @@ seam) and probe the actor while it is held.
 **Inject:** db.go:DB.prepareFileScan
 @alarm-hash: 533fde29699af935
 **Pulled:** 2026-11-24 — rang, re-pulled after #278 changed the code around it: `re-add changed an indexed file` *Earlier —* 2026-11-24 — rang, re-pulled after #277 changed prepareFileScan's outcome mapping: `re-add changed an indexed file` *Earlier —* 2026-11-24 — rang (re-pulled): `re-add changed an indexed file: before {… Status:fresh FileID:2 …}` *Earlier —* 2026-11-24 — 2026-11-24 — rang: `re-add changed an indexed file: before {… Status:fresh FileID:2 …}, after {…}` (the `addOnly && known` retire disabled)
+
 ## Test: a path's waiters release when its latest scan retires
 **Purpose:** an add waits for the path's latest scan, released by whichever scan retires the entry, and never waits on a path with no entry (R4022)
 **Input:** a zero-value `*DB`: fileScanDone with no entry; stamp, wait, stamp again, retire the old stamp, then the new one
@@ -61,6 +65,7 @@ seam) and probe the actor while it is held.
 **Inject:** db.go:DB.retireFileScanWith
 @alarm-hash: ed6992d9df436ea2
 **Pulled:** 2026-11-24 — rang (re-pulled at the new site, the deliver call in retireFileScanWith): `waiter not released when the path's latest scan retired: the add hangs` *Earlier —* 2026-11-24 — 2026-11-24 — rang: `waiter not released when the path's latest scan retired: the add hangs` (the waiter close loop removed)
+
 ## Test: a failing store reaches the add's caller, and is retried once
 **Purpose:** a file whose store keeps failing is reported with its error after its one retry, the other file of the add is stored, and the retry's failure is final (R4024, R3425). Invisible when violated: the old path only logged the failure, and the re-emit loop only burned CPU
 **Input:** two in-source files; `storeFailHook` failing every store of one, counting tries; `AddScan` of both
@@ -127,6 +132,7 @@ seam) and probe the actor while it is held.
 **Inject:** db.go:addFailureCause
 @alarm-hash: c0dc5c1216e832af
 **Pulled:** 2026-11-24 — rang on four cases, re-pulled after #277 added the trailing-path trim: `an encoding explanation is kept`, `a chunker's name is kept`, `a non-path context stops the trim`, `a longer path is not this path` *Earlier —* 2026-11-24 — rang on three cases (innermost unwrap in place of the trim): the encoding explanation reduced to `invalid UTF-8`, the chunker case to `exit status 1`, and the append-resume case to the bare errno
+
 ## Test: an add failure's reason is its cause, injection 2
 **Purpose:** the trim is applied where AddFailure is built, so the server's data carries the cause (R4024)
 **Input:** TestAddScanReportsFailedStore: a store failing with `injected store failure`, wrapped by storeScan as `store P: …`
@@ -138,6 +144,7 @@ seam) and probe the actor while it is held.
 **Inject:** db.go:addFailures
 @alarm-hash: ba9216ca7d620395
 **Pulled:** 2026-11-24 — rang, re-pulled after #278 changed the code around it: `add reported [{… Error:store …/bad.md: injected store failure}]; want … the cause` *Earlier —* 2026-11-24 — rang, re-pulled at addFailures after #277: `add reported [{… Error:store …/bad.md: injected store failure}]; want … the cause` *Earlier —* 2026-11-24 — rang on the second pull: `add reported [{… Error:store …/bad.md: injected store failure}]; want … the cause`. The first pull was silent: the test hook returned the bare error, which has no layer to trim, so the hook now wraps it as storeScan does
+
 ## Test: an add failure's reason is its cause, injection 3
 **Purpose:** microfts2 names the path again at the end of a chunk error (`… contains invalid UTF-8 in P`); the cause drops that trailing ` in P` too (R4024)
 **Input:** TestAddFailureCause's case `microfts2's trailing path is dropped`: `fts add P: chunk "13-13" contains invalid UTF-8 in P`

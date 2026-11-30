@@ -76,6 +76,7 @@ in the index still renders, just without per-chunk structure.
 **Inject:** server.go:newContentRender
 @alarm-hash: 8e2f26cc6bce25f9
 **Pulled:** 2026-11-12 — rang: `unindexed file: "hide=false …", want no pencil, since save refuses it` (re-pulled after #249 changed newContentRender). *Earlier —* 2026-10-27 (local) — rang: `unindexed file: "hide=false …", want no pencil, since save refuses it`
+
 ## Test: a refused save is logged
 **Purpose:** R1087, R3668 — a save of an unindexed file is refused with 403, leaves the file untouched, and logs the refusal with its path
 **Input:** an unindexed markdown file under the source; `POST /file/save` through the real mux, with the log captured

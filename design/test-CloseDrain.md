@@ -31,6 +31,7 @@ function and its use is covered by gap.
 **Inject:** db.go:DB.spawn
 @alarm-hash: 12e94c0ec7a7cd30
 **Pulled:** 2026-11-11 — rang: spawn started a worker, a walk was marked running, and the spawned worker ran, with the Closing refusal removed from spawn *Earlier —* 2026-11-11 — rang: spawn started a worker, a walk was marked running, and the spawned worker ran, with the Closing refusal removed from spawn
+
 ## Test: the drain gives up at its limit and says why
 **Purpose:** a stuck worker cannot hold the close forever, and the log names it
 **Input:** an actor-only DB with drainLimit 100 ms and a worker that never ends during the test

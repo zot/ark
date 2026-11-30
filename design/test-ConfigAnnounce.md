@@ -18,6 +18,7 @@ with zero-value holders for the scanner, searcher, indexer and matcher, which
 **Inject:** db.go:DB.installConfig
 @alarm-hash: c08364067e069985
 **Pulled:** 2026-11-11 — re-pulled after installConfig gained the watch-loop offer (#228), delegated in a worktree at fbd9374: the announceConfig post removed, "want announcements [1 2], got []" and the off-actor test "want [1], got []"; restored clean *Earlier —* 2026-10-29 (local) — rang: `want announcements [1 2], got []`, and the off-actor test the same
+
 ## Test: each install announces a new count, injection 2
 **Purpose:** a further injection against the test above, which it shares
 **Refs:** crc-DB.md, R3700, R3701

@@ -131,6 +131,7 @@ guard the call panicked at `microfts2.(*DB).readFRecord` on a nil receiver.
 **Inject:** search.go:chunkText
 @alarm-hash: 97e73fc09ec8834f
 **Pulled:** 2026-11-04 — rang — first-file-only read: all three assertions red (nil text, absent-word row kept the chunk, unresolved case nil); return-nil-on-unresolved: red on the unresolved case only *Earlier —* 2026-11-04 — rang — chunkText returned nil for the shared chunk and the absent-word row kept it
+
 ## Test: rows apply to a grouped search with no session
 **Purpose:** the search panel sends no session; its rows must still narrow the results (R3800)
 **Input:** `TestSearchGroupedReadsFieldLikeAShell`'s cases, with no `session` in any body (as the panel sends them), plus a row for a word found nowhere

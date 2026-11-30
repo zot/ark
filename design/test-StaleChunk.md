@@ -48,6 +48,7 @@ HTML sets it in `<code>`
 **Inject:** search.go:FillChunksUsing
 @alarm-hash: a1943dfa8cedc153
 **Pulled:** 2026-11-11 — re-pulled after FillChunksUsing gained the Chunker field (#226), delegated in a worktree at fbd9374: returning results instead of kept, "FillChunks kept 2 results ... want only the live chunk"; restored clean *Earlier —* 2026-10-24 — rang (FillChunks kept 2 results)
+
 ## Test: recall drops unavailable
 **Purpose:** a recall hit whose content was asked for and cannot be read is dropped (R3573)
 **Input:** a query vector and the stale chunk's vector beside it

@@ -235,14 +235,9 @@ API. Otherwise hidden.
 
 ### OR Group Model
 
-A filter group replaces a single filter row:
-
-```
-┌─ OR ─────────────────────────────────────────────┐
-│ [with ▾] [tag ▾] @[decision]: [LMDB________] [x] │
-│ [with ▾] [tag ▾] @[direction]: [LMDB________] [x] │
-└──────────────────────────────────────────────────┘
-```
+A filter group replaces a single filter row. Its layout, with each
+element numbered, is in
+[design/ui-ark-search.md](../design/ui-ark-search.md) (layout 1).
 
 - The group inherits the original row's polarity
 - Individual rows can be removed; removing all collapses the group
@@ -263,9 +258,8 @@ Named filter stacks can be saved and loaded via a chip bar.
 
 ### Chip Bar
 
-```
-[+ save] | [ark project x] [no jsonl x] [...]
-```
+The chip bar's layout, with each element numbered, is in
+[design/ui-ark-search.md](../design/ui-ark-search.md) (layout 2).
 
 - `[+ save]` prompts for a name and saves the current filter
   groups to localStorage under key `ark-search-filters`

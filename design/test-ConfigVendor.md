@@ -56,6 +56,7 @@ test reports "get after close did not return".
 **Inject:** config_vendor.go:configVendor.get
 @alarm-hash: e5f3295af18d914a
 **Pulled:** 2026-11-24 — 2026-11-24 — rang. get without its closed check: "get after close did not return within 5s". Restore cmp-identical. *Earlier —* 2026-11-24 — 2026-11-24 — rang. get without its closed check: "get after close did not return within 5s". Restore cmp-identical.
+
 ## Test: a scan batch vends once
 **Purpose:** R4041. A batch of per-file scans reads its dispatcher's snapshot.
 **Input:** a real opened DB; an `AddScan` of 5 new files, then one of 25,

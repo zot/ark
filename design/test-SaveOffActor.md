@@ -17,6 +17,7 @@ write, and answers 200 with an `indexWarning` carrying the cause when the re-ind
 **Inject:** server.go:Server.handleSave, db.go:DB.ReindexSaved
 @alarm-hash: 81d151bba2b4136a
 **Pulled:** 2026-11-24 — both rang, re-pulled after #279's follow-up changed handleSave's failure branch: the old tail gave `save answered 200 "" without reaching its off-actor re-index: it chunked on the DB actor`; no waiting gave `save answered 200 while its file was still being re-indexed` *Earlier —* 2026-11-24 — both rang, after the #279 simplification pass (it changed nothing): the old tail (RefreshFile with the stored strategy in SyncVoid, result discarded) gave `save answered 200 "" without reaching its off-actor re-index: it chunked on the DB actor`; no waiting gave `save answered 200 while its file was still being re-indexed`
+
 ## Test: a failed re-index reaches the caller
 **Purpose:** a re-index that fails reaches the caller: 200 with `{"indexWarning": "the file was saved, but the index still has its old content: CAUSE"}`, not a bare 200; a clean save stays a bare 200 (R4034)
 **Input:** one indexed file; `storeFailHook` failing every store, wrapped as `storeScan` wraps; a save
@@ -28,6 +29,7 @@ write, and answers 200 with an `indexWarning` carrying the cause when the re-ind
 **Inject:** server.go:Server.handleSave
 @alarm-hash: 062907f75cb71171
 **Pulled:** 2026-11-24 — both rang, after #279's follow-up moved the failure to 200 with indexWarning: a bare 200 gave `save with a failing re-index answered 200 ""; want 200 with indexWarning …`; the 500 first shipped gave `… answered 500 "the file was saved, but …"; want 200 with indexWarning …` *Earlier —* 2026-11-24 — rang, after the #279 simplification pass (it changed nothing): `save with a failing re-index answered 200 ""; want 500 "the file was written, but the index still has its old content: injected store failure"`
+
 ## Test: a save and the watcher store the file once
 **Purpose:** the watcher's scan of the save's write supersedes the save's scan, so the file is stored once and the save hears the latest outcome (R4033)
 **Input:** one indexed file; `storeFailHook` counting stores; the save held at its off-actor scan; a `startFileScan` of the path, as the watcher's event makes, while it is held
@@ -39,6 +41,7 @@ write, and answers 200 with an `indexWarning` carrying the cause when the re-ind
 **Inject:** server.go:Server.handleSave
 @alarm-hash: 062907f75cb71171
 **Pulled:** 2026-11-24 — rang, re-pulled after #279's follow-up, with the old tail: `save answered 200 without reaching its off-actor re-index` *Earlier —* 2026-11-24 — rang, after the #279 simplification pass (it changed nothing), with the old tail: `save answered 200 without reaching its off-actor re-index`
+
 ## Test: content with no chunks is a failure
 **Purpose:** a save whose new content yields no chunks answers with an `indexWarning`, since the old content stays indexed (R4034)
 **Input:** a chat-jsonl source; `chat.jsonl` indexed with a message record, then saved as only a summary record

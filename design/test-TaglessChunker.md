@@ -20,6 +20,7 @@ control that tags still work elsewhere.
 **Inject:** indexer.go:Indexer.newChunkAccumulator, indexer.go:Indexer.fileLevelTags
 @alarm-hash: 40a17c89ee5c9f9e
 **Pulled:** 2026-11-11 — re-pulled after newChunkAccumulator became a free function (#225), delegated in a worktree at fbd9374: Indexer.newChunkAccumulator returning a bare accumulator and fileLevelTags testing only pdf, "chat chunks carry 2 F records, want 0" and the append test red too; restored clean *Earlier —* 2026-11-09 — rang, both injections: newChunkAccumulator with tagless forced false left 2 F records on the chat chunks and fixture-x on 2 chunks; fileLevelTags without the tagless return yielded fixture-q from the raw JSONL line. Restores byte-identical.
+
 ## Test: a chat yields no tags on append
 **Purpose:** R3850, R3851 — the append path honors the declaration too.
 **Input:** add the chat fixture with no tags, then append a turn holding `@decision: fixture-y` and refresh.
@@ -31,6 +32,7 @@ control that tags still work elsewhere.
 **Inject:** indexer.go:Indexer.executeRefresh
 @alarm-hash: fbd3ac3b058e512b
 **Pulled:** 2026-11-11 — re-pulled, delegated in a worktree at fbd9374: the isAppend branch of executeRefresh building `chunkAccumulator{strategy: ...}` literally, "fixture-y on 1 chunks after an append, want 0"; restored clean. The Inject field named newChunkAccumulator, which the injection only calls; corrected to executeRefresh, the site it edits *Earlier —* 2026-11-09 — rang: the three append accumulators built as literals left fixture-y on 1 chunk and 1 F record after the append. Restore byte-identical.
+
 ## Test: an @ext into a chat still routes
 **Purpose:** R3854 — a routing written in an ordinary file onto a chat chunk is unaffected.
 **Input:** add the chat fixture, then a markdown file with an `@ext:` routing whose target is a line of the chat, routing `@topic: fixture-z`.

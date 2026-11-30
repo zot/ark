@@ -22,6 +22,7 @@ records no authoring date, silently. Red: `@created` = "" (ok=false), want
 **Inject:** cmd/ark/message_cli.go:newRequestTags, cmd/ark/message_cli.go:newResponseTags
 @alarm-hash: 9e96bc2100573409
 **Pulled:** 2026-10-31 — rang again: @created = "" (ok=false), want 2026-09-18, with the stamp dropped from newRequestTags *Earlier —* 2026-09-18 — rang (request: @created = "" when the stamp is dropped)
+
 ## Test: a tag update never rewrites @created (write-once)
 **Purpose:** `applyTagUpdates` (the set-tags core) restamps `@status-date` on a
 status change but leaves `@created` untouched, so a message's creation date
@@ -39,6 +40,7 @@ silently overwrites the creation date. Red: `@created` = 2026-10-01, want
 **Inject:** server.go:applyTagUpdates
 @alarm-hash: 7a8789682c29fdce
 **Pulled:** 2026-10-31 — rang again: "@created rewritten by a later update: got 2026-10-01, want 2026-09-18", with applyTagUpdates re-stamping it *Earlier —* 2026-09-18 — rang (@created = 2026-10-01 when applyTagUpdates re-stamps it)
+
 ## Test: append adds to the body and never replaces it
 **Purpose:** R3738. A message is a half-thread that grows; the verb that grows
 it must keep every byte already there, tag block included.

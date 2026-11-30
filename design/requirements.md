@@ -2605,6 +2605,7 @@ Bigrams removed from microfts2 (2026-03-22). Typo tolerance now via SearchFuzzy.
 - **R1452:** Saved presets stored in localStorage under key `ark-search-filters` as JSON
 - **R1453:** Chips serialize FilterGroup arrays — restore recreates the group/row state
 - **R3916:** The play-button path (`set tag()` from a tag click) forces the name match mode to `exact`, the user exploring "that one tag"; concrete rows produced by `expandRow` (related-tags entries) also default to `exact`
+- **R4050:** The chip bar shows its first three chips and puts the rest in an overflow dropdown behind a `…` button
 
 ### Tag Name Matching (Base Query + Filter Rows)
 - **R1454:** Tag mode has a name match toggle cycling between `contains` (`~`) and `exact` (`=`). The toggle renders between `@` and the name input on both the base query bar and tag filter rows.

@@ -26,6 +26,7 @@ registered as production registers them, decoding wrapper included.
 **Inject:** db.go:OpenWithTimeout
 @alarm-hash: 44eea3531966cb97
 **Pulled:** 2026-11-11 — re-pulled after OpenWithTimeout gained closeSignal (#229), delegated in a worktree at fbd9374: markdown registered without wrapDecoding, TestUTF16FileIndexed "chunk 1-6 contains invalid UTF-8" and seven more UTF-16 tests red; restored clean *Earlier —* 2026-11-03 (local) — rang: `TestUTF16FileIndexed: AddFile: … bubba.md: chunk "1-6" contains invalid UTF-8`; restore clean. Re-pulled after #205 changed OpenWithTimeout (first pull 2026-10-27, every UTF-16 test)
+
 ## Test: a UTF-16 file is indexed as text, injection 2
 **Purpose:** a further injection against the test above, which it shares
 **Refs:** crc-FileEncoding.md, crc-Indexer.md, R3657, R3660
@@ -104,6 +105,7 @@ registered as production registers them, decoding wrapper included.
 **Inject:** server.go:handleSave
 @alarm-hash: c1d2b62119de59a3
 **Pulled:** 2026-11-24 — rang, re-pulled after #279 rewrote handleSave's tail: `after save: enc=utf-8 text="# Save\\r\\n\\r\\nedited body\\r\\n"` *Earlier —* 2026-10-27 (local) — rang: `after save: enc=utf-8`
+
 ## Test: edits keep the file's encoding, injection 3
 **Purpose:** a further injection against the test above, which it shares
 **Refs:** crc-FileEncoding.md, crc-DB.md, crc-Server.md, R3662
@@ -166,6 +168,7 @@ registered as production registers them, decoding wrapper included.
 **Inject:** db.go:OpenWithTimeout
 @alarm-hash: 44eea3531966cb97
 **Pulled:** 2026-11-11 — re-pulled after OpenWithTimeout gained closeSignal (#229), delegated in a worktree at fbd9374: lines registered without decodingFunc, "notes.txt (lines): ... chunk 1-1 contains invalid UTF-8"; restored clean *Earlier —* 2026-11-03 (local) — rang: `notes.txt (lines): … chunk "1-1" contains invalid UTF-8`; restore clean. Re-pulled after #205 changed OpenWithTimeout (first pull 2026-10-27) Not separately tested: the write sites `writeInternalTag`, `RemoveInternalTag`, `rescheduleTag`, the Lua `setTags`, and the CLI's `ark tag set`, and the readers `readInboxFields`, `cmdTagGet`, `cmdTagCheck` and the Lua `readMessage`. Each makes the same ReadEditableText/ReadText and EncodeText calls the tested sites make.
+
 ## Test: every text chunker reads UTF-16, injection 2
 **Purpose:** a further injection against the test above, which it shares
 **Refs:** crc-FileEncoding.md, crc-DB.md, crc-BibleChunker.md, R3664
