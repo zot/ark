@@ -22,6 +22,7 @@ tail; with a glob last component; with a lowercase drive letter; a tmp:// path.
 kept as written; `C:`; tmp:// unchanged.
 **Refs:** crc-FilenameCase.md
 **Code:** pathcase_windows_test.go
+**Alarm:** 1
 **Fire alarm:** drop the glob guard; FindFirstFile expands the wildcard and the
 glob case comes back as the first file it matched
 **Inject:** pathcase_windows.go:DiskSpelling
@@ -34,6 +35,7 @@ glob case comes back as the first file it matched
 record under the old spelling is not live, under the new one it is.
 **Refs:** crc-FilenameCase.md, crc-Store.md
 **Code:** pathcase_windows_test.go
+**Alarm:** 2
 **Fire alarm:** drop the respelled clause from unresolvedIsLive; the old
 record stays live
 **Inject:** store.go:unresolvedIsLive
@@ -45,6 +47,7 @@ record stays live
 **Expected:** the file's on-disk spelling.
 **Refs:** crc-FilenameCase.md, crc-LinkTable.md
 **Code:** pathcase_windows_test.go
+**Alarm:** 3
 **Fire alarm:** resolve without DiskSpelling; red shows the uppercased path back
 **Inject:** links.go:LinkTable.ResolveVia
 **Pulled:** 2026-10-26 (windows-gpu) — rang: ResolveVia returned the input uppercased
@@ -56,6 +59,7 @@ windows-support carve, 8.3)
 **Expected:** `LoadConfig` yields the dir in on-disk spelling.
 **Refs:** crc-FilenameCase.md, crc-Config.md
 **Code:** pathcase_windows_test.go
+**Alarm:** 4
 **Fire alarm:** load the dir with tilde expansion only; red shows the uppercased dir
 **Inject:** config.go:LoadConfig
 **Pulled:** 2026-10-26 (windows-gpu) — rang: the source dir stayed uppercased
@@ -68,6 +72,7 @@ DiskSpelling, as the watcher would.
 name is the new spelling.
 **Refs:** crc-FilenameCase.md, crc-DB.md
 **Code:** pathcase_windows_test.go
+**Alarm:** 5
 **Fire alarm:** create the database without folding (foldFilenames false); the
 rename indexes a second file
 **Inject:** pathcase_windows.go:foldFilenames
@@ -84,6 +89,7 @@ the old file id is not left indexed beside the new one (a full reindex takes a
 new file id, as any edit does).
 **Refs:** crc-FilenameCase.md, crc-FileScanActor.md
 **Code:** pathcase_windows_test.go
+**Alarm:** 6
 **Fire alarm:** drop spelledAsStored from storeContentUnchanged; the skip keeps
 the old name until the deadline
 **Inject:** indexer.go:Indexer.storeContentUnchanged
@@ -97,6 +103,7 @@ Matcher cannot yet match an absolute path, 8.4).
 **Expected:** fresh, stored as `CASEY.md`.
 **Refs:** crc-FilenameCase.md, crc-Indexer.md
 **Code:** pathcase_windows_test.go
+**Alarm:** 7
 **Fire alarm:** take the stale path as stored; the refresh reindexes and keeps
 the old name. Since #278 the spelling line lives in staleMatching, which both
 RefreshStale and the server's RefreshOffActor use; not re-pulled there yet,
@@ -105,14 +112,16 @@ because the test runs only on Windows.
 **Pulled:** 2026-10-26 (windows-gpu) — rang: stored spelling stayed `Casey.md`
 
 ## Test: a reconcile scans under the current spelling
-**Purpose:** R3631, RefreshAsync.
-**Input:** add, rename, edit, then `RefreshAsync` through the actor, polled.
+**Purpose:** R3631, refreshFrom (RefreshAsync until #286).
+**Input:** add, rename, edit, then `refreshFrom` through the actor (`reconcileRefresh`), polled.
 **Expected:** fresh, stored as `CASEY.md`.
 **Refs:** crc-FilenameCase.md, crc-DB.md
 **Code:** pathcase_windows_test.go
+**Alarm:** 8
 **Fire alarm:** scan the stale path as stored; the old name is kept
-**Inject:** db.go:DB.RefreshAsync
-**Pulled:** 2026-10-26 (windows-gpu) — rang: "stored spelling after the reconcile [...Casey.md]"
+**Inject:** db.go:DB.refreshFrom
+@alarm-hash: 8666aa2e8e765096
+**Pulled:** 2026-11-30 — (windows-gpu) — rang at the new site, refreshFrom (#286 removed RefreshAsync): with the stale path scanned as stored, `stored spelling after the reconcile "…\002\Casey.md", want "…\002\CASEY.md"`; baseline passed, restored clean *Earlier —* 2026-10-26 (windows-gpu) — rang: "stored spelling after the reconcile [...Casey.md]"
 
 ## Test: a case-renamed link is unresolvable
 **Purpose:** R3629, the link half.
@@ -121,6 +130,7 @@ because the test runs only on Windows.
 Skips without the symlink privilege.
 **Refs:** crc-FilenameCase.md, crc-LinkTable.md
 **Code:** pathcase_windows_test.go
+**Alarm:** 9
 **Fire alarm:** drop the respelled clause from Observe; the old spelling still
 resolves
 **Inject:** links.go:LinkTable.Observe
@@ -143,6 +153,7 @@ anchorSkip of a drive target with a quoted anchor holding an `@tag:` shape.
 anchor is skipped whole.
 **Refs:** crc-FilenameCase.md
 **Code:** drive_windows_test.go
+**Alarm:** 10
 **Fire alarm:** search for the narrower colon from offset 0
 **Inject:** ext.go:indexNarrowerColon
 **Pulled:** 2026-10-26 (windows-gpu) — rang: `ParseExtTargetParts("C:\\notes\\a.md")` gave base `C` and range anchor `\notes\a.md`
@@ -153,6 +164,7 @@ anchor is skipped whole.
 **Expected:** the whole path with no range; path and `3-5`.
 **Refs:** crc-FilenameCase.md
 **Code:** drive_windows_test.go
+**Alarm:** 11
 **Fire alarm:** accept any colon as the range separator
 **Inject:** recall_agent_builder.go:splitLoc
 **Pulled:** 2026-10-26 (windows-gpu) — rang: `splitLoc(no range) = ("C", "\\x.md")`
@@ -163,22 +175,40 @@ anchor is skipped whole.
 **Expected:** a locator for the first; not a locator for the second.
 **Refs:** crc-FilenameCase.md
 **Code:** cmd/ark/locator_windows_test.go
+**Alarm:** 12
 **Fire alarm:** drop the drive guard from splitPathLocator
 **Inject:** cmd/ark/main.go:splitPathLocator
 **Pulled:** 2026-10-26 (windows-gpu) — rang: `splitPathLocator(no range) = ("C", "\\x.md", true)`
 
 ## Test: a content URL keeps the drive behind a slash
 **Purpose:** R3654, R3655. `ContentURLPath` writes `C:\Users\me\x.md` as `/C:/Users/me/x.md` and leaves a Unix path alone; `filePathFromURL` reads the drive path back on Windows and is the identity elsewhere. The content-view tests build their URLs with the same helper and go through a mux registered as production registers `GET /content/`, so a URL no route delivers fails them. Replaces R3638's test, whose requests appended the path to the prefix and called the handler directly, so they passed on an address no browser can reach.
-**Input:** `TestContentURLPath`; the `TestContentView_*` suite and `TestWrapTagElementsLinkResolved` on Windows.
+**Input:** `TestContentURLPath`; the `TestContentView_*` suite on Windows.
 **Expected:** pass.
 **Refs:** crc-FilenameCase.md, crc-Server.md
-**Code:** contenturl_test.go, contentview_test.go, server_link_test.go
-**Fire alarm:** the route keeps the `/` before the drive
-**Inject:** server.go:Server.contentPath
-**Pulled:** 2026-10-27 (windows-gpu) — rang: `TestContentView_MarkdownFullFile` and the rest, `→ 403: forbidden`
+**Code:** contenturl_test.go, contentview_test.go
+**Alarm:** 13
 **Fire alarm:** ContentURLPath returns the native path unchanged
 **Inject:** server.go:ContentURLPath
 **Pulled:** 2026-10-27 (windows-gpu) — rang: `ContentURLPath(C:\Users\me\x.md) = "C:\\Users\\me\\x.md"`, and the content-view tests got the mux's `404 page not found`, the production symptom
+
+## Test: the content route strips the slash before the drive
+**Purpose:** R3654, R3655. The content routes (`/content`, `/fetch`, `/raw`) read their path through `filePathFromURL`, which turns `/C:/Users/me/x.md` back into `C:\Users\me\x.md`; with the leading `/` kept, the path lies outside every source and each content view on Windows is refused as forbidden.
+**Input:** the `TestContentView_*` suite on Windows, through the production mux.
+**Expected:** pass.
+**Refs:** crc-FilenameCase.md, crc-Server.md
+**Code:** contentview_test.go
+**Alarm:** 14
+**Fire alarm:** the route keeps the `/` before the drive
+**Inject:** server.go:Server.contentPath
+**Pulled:** 2026-10-27 (windows-gpu) — rang: `TestContentView_MarkdownFullFile` and the rest, `→ 403: forbidden`
+
+## Test: a resolved link points at the content route
+**Purpose:** R3654, R3655. A resolved `@link` renders its href with `ContentURLPath`, so a Windows target reads `/content/C:/…` rather than the prefix glued to a native path.
+**Input:** `TestWrapTagElementsLinkResolved` on Windows.
+**Expected:** pass.
+**Refs:** crc-FilenameCase.md, crc-Server.md
+**Code:** server_link_test.go
+**Alarm:** 15
 **Fire alarm:** `@link` rendering appends the path to the prefix
 **Inject:** server.go:renderLinkElement
 **Pulled:** 2026-10-27 (windows-gpu) — rang: `resolved link missing /content href: "…href=\"/contentC:\\Users…"`
@@ -191,6 +221,7 @@ anchor is skipped whole.
 before `/usr/bin`.
 **Refs:** crc-FilenameCase.md
 **Code:** drive_windows_test.go, pathcase_test.go
+**Alarm:** 16
 **Fire alarm:** split the list at `:`
 **Inject:** db.go:injectPath
 **Pulled:** 2026-10-26 (windows-gpu) — rang: `PATH = "C;\\Windows\\system32;C;\\Program Files\\Git\\cmd;C:\\Users\\me\\.ark"`
@@ -201,6 +232,7 @@ before `/usr/bin`.
 **Expected:** `external\C-Users-me-notes\a.md.md`, no colon past the drive.
 **Refs:** crc-FilenameCase.md, crc-DB.md
 **Code:** drive_windows_test.go
+**Alarm:** 17
 **Fire alarm:** keep the colon in the slug
 **Inject:** db.go:extMirrorPath
 **Pulled:** 2026-10-26 (windows-gpu) — rang: `external\C:-Users-me-notes\a.md.md`
@@ -214,6 +246,7 @@ against `/p`.
 Windows the drive shape is joined.
 **Refs:** crc-Searcher.md
 **Code:** drive_windows_test.go, pathcase_test.go
+**Alarm:** 18
 **Fire alarm:** drop the drive passthrough
 **Inject:** search.go:AnchorGlobToDir
 **Pulled:** 2026-10-27 (windows-gpu) — rang: `AnchorGlobToDir("C:\\notes\\**") = "C:\\proj\\C:\\notes\\**"`
@@ -225,6 +258,7 @@ followed by `/**/*.md`.
 **Expected:** `s1/**/*.md`: the link resolved, the remainder unchanged.
 **Refs:** crc-LinkTable.md
 **Code:** drive_windows_test.go
+**Alarm:** 19
 **Fire alarm:** cut at the platform separator only
 **Inject:** links.go:ResolvePattern
 **Pulled:** 2026-10-27 (windows-gpu) — rang: `ResolvePattern = "…\\s2\\link/**/*.md", want "…\\s1/**/*.md"`
@@ -236,6 +270,7 @@ followed by `/**/*.md`.
 **Expected:** source `C:\bibles\esv`, book `1 Samuel`; the nested book refused.
 **Refs:** crc-BibleChunker.md
 **Code:** drive_windows_test.go
+**Alarm:** 20
 **Fire alarm:** search for a literal `/BIBLE/`
 **Inject:** biblechunker.go:bibleVirtualTarget
 **Pulled:** 2026-10-27 (windows-gpu) — rang: `native address → ("", "", false)`

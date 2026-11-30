@@ -66,13 +66,13 @@ definitions, page contents) are the ones that used to be committed apart.
 **Pulled:** 2026-11-04 — rang: missing came back empty for the deleted file
 
 ## Test: the server's reconcile removes a vanished file through the write actor
-**Purpose:** RefreshAsync, the path every startup and periodic reconcile takes, removes a file deleted from disk by enqueueing the batch on the write actor (R3803)
-**Input:** two indexed files under one source; delete one; RefreshAsync on the actor; poll until the write lands (5 s deadline)
+**Purpose:** refreshFrom, the apply turn every startup and periodic reconcile takes (RefreshAsync until #286), removes a file deleted from disk by enqueueing the batch on the write actor (R3803)
+**Input:** two indexed files under one source; delete one; refreshFrom on the actor (reconcileRefresh); poll until the write lands (5 s deadline)
 **Expected:** the deleted file is no longer indexed; the other still is
 **Refs:** crc-DB.md, seq-reconcile.md#2.3.3, R3803
 **Code:** file_removal_test.go
 **Alarm:** 6
-**Fire alarm:** compute the batches in RefreshAsync but enqueue nothing; red is the deleted file still indexed at the deadline
-**Inject:** db.go:DB.RefreshAsync
-@alarm-hash: 5b5df4bcbb3b57e9
-**Pulled:** 2026-11-04 — rang: the deleted file was still indexed at the 5 s deadline
+**Fire alarm:** compute the batches in refreshFrom but enqueue nothing; red is the deleted file still indexed at the deadline
+**Inject:** db.go:DB.refreshFrom
+@alarm-hash: 8666aa2e8e765096
+**Pulled:** 2026-11-30 — rang at the new site, refreshFrom (#286 removed RefreshAsync): with the removeVanished loop enqueueing nothing, `deleted file still indexed after the async refresh` at the 5 s deadline; restored clean *Earlier —* 2026-11-04 — rang: the deleted file was still indexed at the 5 s deadline
