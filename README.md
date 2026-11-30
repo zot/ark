@@ -104,32 +104,41 @@ blocks or indented code blocks are also skipped.
 
 ## Install
 
+Download the ark binary for your platform from the
+[releases page](https://github.com/zot/ark/releases) and run its `setup`
+once. On Linux or macOS, for example:
+
+```
+chmod +x ark-0.5.0-linux-amd64
+./ark-0.5.0-linux-amd64 setup
+```
+
+On Windows, run the downloaded `.exe` with `setup` the same way.
+
+`setup` is the install path. It copies the binary into `~/.ark/` (so the
+downloaded file can be deleted afterwards), extracts the bundled assets,
+creates the database, links ark's skills and agents into `~/.claude/` at
+user scope so every project sees them, and fetches the local embedding
+model. On Windows it also puts `~\.ark` on your `Path`. From then on, run
+ark as `~/.ark/ark` (or `ark.exe` on Windows).
+
+To add the bootstrap line to a specific project's CLAUDE.md, run
+`~/.ark/ark setup --local` in that project -- it prints a crank-handle
+prompt (see below) the model follows. Later, `~/.ark/ark update`
+refreshes an install to the latest release, and `~/.ark/ark uninstall`
+removes the program while keeping your data.
+
+### Building from source
+
+If the latest release has no binary for your platform, build one:
+
 ```
 make install
 ```
 
-Or without make:
-
-```
-go build -buildvcs=false -o ~/.ark/ark ./cmd/ark
-```
-
-The `-buildvcs=false` flag is needed because the repo carries both git
-and fossil history.
-
-Then run setup once:
-
-```
-~/.ark/ark setup
-```
-
-`setup` is the install path. It extracts the bundle, creates the
-database, and links ark's skills and agents into `~/.claude/` at user
-scope, so every project sees them. To add the bootstrap line to a
-specific project's CLAUDE.md, run `~/.ark/ark setup --local` in that
-project -- it prints a crank-handle prompt (see below) the model
-follows. Later, `~/.ark/ark update` refreshes an install to the latest
-release.
+`make` builds the bundled binary into `~/.ark/ark`; then run
+`~/.ark/ark setup` as above. The repo carries both git and fossil
+history, so a plain `go build` needs `-buildvcs=false`.
 
 ## Usage
 
@@ -395,9 +404,10 @@ MCP restrictions.
 
 ## Status
 
-V2 complete, V2.5 in progress. FTS works, source monitoring done,
-multi-agent system operational. See PLAN.md for current work and
-future direction.
+Version 0.5.0 is the current release. Ark is in daily use and under
+active development, and a beta for Linux, Windows and macOS is in
+preparation. [specs/features.md](specs/features.md) lists each capability
+and whether it has shipped.
 
 ## Author
 

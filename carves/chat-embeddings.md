@@ -34,8 +34,8 @@ Opened 2026-10-24.
       See Item 2.
 - [ ] **Item 3 — measure the gain.** **OPEN (not queued.)** Does a meaning leg
       over the chats find what the trigram legs miss? See Item 3.
-- [ ] **Item 4 — decide.** **OPEN (not queued.)** Bill's call, from Items 2
-      and 3. See Item 4.
+- [x] ~~**Item 4 — decide.**~~ **ASSESSED (Bill, 2026-11-28.)** Chats are
+      not embedded, for space. See Item 4.
 
 ## What is known (2026-10-24)
 
@@ -103,6 +103,11 @@ To settle while designing it:
   the index, and `--filter-files` still finds what `search_exclude` hides. Wherever
   the default is documented, say so, because "excluded" reads like "unsearchable".
 
+**DECIDED (Bill, 2026-11-28): "whether to embed" and "whether to include in
+searches by default" are separate settings.** Confirms this item; with Item 4
+deciding that chats are never embedded, the knob is what keeps that true when
+a user changes `search_exclude`.
+
 ## Item 2
 
 With Item 1, embed the chats on an isolated copy of the index, never the live
@@ -136,6 +141,17 @@ natural instrument if it exists by then.
 
 Bill's call: embed the chats, embed some of them, or leave them to trigram. The
 answer becomes Item 1's default.
+
+**DECIDED (Bill, 2026-11-28): chat transcripts are not embedded,** because of
+the space they take (chats were 42% of chunks, about 364 MB of raw vectors, in
+the 2026-10-24 measurement above). Decided without Items 2 and 3's
+measurements; they are no longer needed for this call. Already the behaviour
+by default (the embed pass skips `search_exclude`, R3588, whose built-in
+default is `~/.claude/projects/**`, R3581), so nothing changes for an install
+that never set the key. Item 1 stays worth doing for a different reason: as
+long as embedding rides on `search_exclude`, a user who clears it to see chats
+in ordinary search starts embedding them, and Item 1's knob (with chats
+excluded by default) is what keeps this decision true.
 
 ## Overlaps
 
