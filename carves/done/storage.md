@@ -18,47 +18,47 @@ time, as `db-split`; renamed `storage` the same day when the profiling pass
 
 ## Status
 
-- [x] ~~**Item 1 — the vector store in its own file.**~~ **DROPPED (Bill, 2026-11-05.)**
+- [x] <a id="1"></a> ~~**Item 1 — the vector store in its own file.**~~ **DROPPED (Bill, 2026-11-05.)**
       Unnecessary. See Item 1.
-- [x] ~~**Item 2 — incremental compaction.**~~ **LANDED (2026-11-04 — `#216`.)** Startup
+- [x] <a id="2"></a> ~~**Item 2 — incremental compaction.**~~ **LANDED (2026-11-04 — `#216`.)** Startup
       compaction packs and truncates in place; the full copy is the fallback.
       Behavior in `specs/serve-compact.md`. Regrowth after a copy stays open.
       See Item 2.
-- [x] ~~**Item 3 — the storage profile.**~~ **LANDED (2026-11-04 — `#215`.)** Measure where the
+- [x] <a id="3"></a> ~~**Item 3 — the storage profile.**~~ **LANDED (2026-11-04 — `#215`.)** Measure where the
       bytes go per bucket and what each lever would save and cost, before
       choosing any. See Item 3.
-- [x] ~~**Item 4 — the storage engine.**~~ **DROPPED (Bill, 2026-11-05.)** bbolt
+- [x] <a id="4"></a> ~~**Item 4 — the storage engine.**~~ **DROPPED (Bill, 2026-11-05.)** bbolt
       stays; the index is in good shape after this carve's work. See Item 4.
-- [x] ~~**Item 5 — a lossless ark.toml writer.**~~ **LANDED (2026-11-04 — `#217`.)** Config saves
+- [x] <a id="5"></a> ~~**Item 5 — a lossless ark.toml writer.**~~ **LANDED (2026-11-04 — `#217`.)** Config saves
       keep every comment and every byte they do not change; the prerequisite
       for Item 17. See Item 5.
-- [x] ~~**Item 6 — the compaction savings check.**~~ **LANDED (2026-11-02 — `#194`.)** Copy
+- [x] <a id="6"></a> ~~**Item 6 — the compaction savings check.**~~ **LANDED (2026-11-02 — `#194`.)** Copy
       only when the freelist promises 15%. See Item 6.
-- [x] ~~**Item 7 — int8 vectors.**~~ **LANDED (2026-11-02 — `#195`.)** Store chunk vectors as
+- [x] <a id="7"></a> ~~**Item 7 — int8 vectors.**~~ **LANDED (2026-11-02 — `#195`.)** Store chunk vectors as
       int8, a quarter of today's size, with ranking effectively unchanged. See
       Item 7.
-- [x] ~~**Item 8 — embedding-model bake-off.**~~ **LANDED (2026-11-02 — `#196`.)** Can a
+- [x] <a id="8"></a> ~~**Item 8 — embedding-model bake-off.**~~ **LANDED (2026-11-02 — `#196`.)** Can a
       ternary BitNet embedder replace nomic on the Deck? See Item 8.
-- [x] ~~**Item 9 — vector scan speed.**~~ **LANDED (2026-11-02 — `#197`.)** A query's vector
+- [x] <a id="9"></a> ~~**Item 9 — vector scan speed.**~~ **LANDED (2026-11-02 — `#197`.)** A query's vector
       scan looked like ~160 ms of single-core arithmetic; measure ark's own,
       then parallelize and two-pass. See Item 9.
-- [x] ~~**Item 10 — index durability: no per-commit syncs.**~~ **LANDED (2026-11-02 — `#201`.)**
+- [x] <a id="10"></a> ~~**Item 10 — index durability: no per-commit syncs.**~~ **LANDED (2026-11-02 — `#201`.)**
       `NoSync`, a synced shutdown, and automatic rebuild after a crash. See Item 10.
-- [x] ~~**Item 11 — an index in another format says what to do.**~~ **LANDED (2026-11-03 — `#205`.)** `/mini-spec`, with microfts2. See Item 11.
-- [x] ~~**Item 12 — each search argument is a required phrase.**~~ **LANDED (2026-11-03 — `#206`.)** `/mini-spec`. See Item 12.
-- [x] ~~**Item 13 — stacked rows from `/search/grouped` narrow the results.**~~ **LANDED (2026-11-04 — `#209`.)**
+- [x] <a id="11"></a> ~~**Item 11 — an index in another format says what to do.**~~ **LANDED (2026-11-03 — `#205`.)** `/mini-spec`, with microfts2. See Item 11.
+- [x] <a id="12"></a> ~~**Item 12 — each search argument is a required phrase.**~~ **LANDED (2026-11-03 — `#206`.)** `/mini-spec`. See Item 12.
+- [x] <a id="13"></a> ~~**Item 13 — stacked rows from `/search/grouped` narrow the results.**~~ **LANDED (2026-11-04 — `#209`.)**
       `/mini-spec`. See Item 13.
-- [x] ~~**Item 14 — a file record has one name.**~~ **LANDED (2026-11-04 — `#213`.)**
+- [x] <a id="14"></a> ~~**Item 14 — a file record has one name.**~~ **LANDED (2026-11-04 — `#213`.)**
       `/mini-spec`, in microfts2 then ark. See Item 14.
-- [x] ~~**Item 15 — drop the F record's token bag.**~~ **LANDED (2026-11-04 — `#218`.)**
+- [x] <a id="15"></a> ~~**Item 15 — drop the F record's token bag.**~~ **LANDED (2026-11-04 — `#218`.)**
       `/mini-spec`, in microfts2 then ark. Never read; 94.7% of F. See Item 15.
-- [x] ~~**Item 16 — postings carry the counts; chunks carry no lists.**~~ **LANDED (2026-11-05 — `#219`.)** `/mini-spec`, a microfts2 redesign. See Item 16.
-- [x] ~~**Item 17 — minified and generated files.**~~ **DROPPED (Bill, 2026-11-05.)**
+- [x] <a id="16"></a> ~~**Item 16 — postings carry the counts; chunks carry no lists.**~~ **LANDED (2026-11-05 — `#219`.)** `/mini-spec`, a microfts2 redesign. See Item 16.
+- [x] <a id="17"></a> ~~**Item 17 — minified and generated files.**~~ **DROPPED (Bill, 2026-11-05.)**
       Re-measured after Item 16: they cost under 0.5% of the index. See
       Item 17.
-- [x] ~~**Item 18 — page fill.**~~ **LANDED (2026-11-05 — `#220`.)** microfts2's bucket is
+- [x] <a id="18"></a> ~~**Item 18 — page fill.**~~ **LANDED (2026-11-05 — `#220`.)** microfts2's bucket is
       27% full: about 344 MB of empty page space, 43% of the file. See Item 18.
-- [x] ~~**Item 19 — ordered id keys.**~~ **LANDED (2026-11-05 — `#221`.)** Keys holding a
+- [x] <a id="19"></a> ~~**Item 19 — ordered id keys.**~~ **LANDED (2026-11-05 — `#221`.)** Keys holding a
       chunkid or fileid use an order-preserving varint, so new records append
       instead of splitting pages. Split from Item 18. See Item 18's "ongoing
       cause" and "encoding" paragraphs.

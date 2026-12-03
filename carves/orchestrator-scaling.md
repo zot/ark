@@ -102,6 +102,8 @@ tiers in the same component. That is mostly good — one place reasons about
 occupancy — but it makes the Fixer the only thing that understands the whole
 topology, and that should be a choice rather than a side effect.
 
+<a id="2"></a>
+
 ## Item 2: a second seat currently adds no capacity
 
 `pool_max` is checked against `len(pool.secretaries)` on the watcher's per-class
@@ -114,6 +116,8 @@ answers are both defensible: global means the cap is a total worker budget,
 per-seat means each orchestrator gets its own pool the way Blend gave each
 process its own sessions. What is not defensible is arriving at one of them by
 accident, which is the current state.
+
+<a id="3"></a>
 
 ## Item 3: top-level Haiku workers for bursty load
 

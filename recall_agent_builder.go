@@ -1011,18 +1011,34 @@ Your ONLY tools on this hunt are ~/.ark/ark commands — nothing else. Search wi
 func buildSearchTask(session, cookie, seed string, req bloodhoundReq) string {
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "@ark-secretary-work: %s\n\n", session)
-	fmt.Fprintf(&sb, "## Search task %s\n\n%s\n\n", cookie, escapeClueTags(req.payload)) // R3879
+	searchTaskBody(&sb, "## Search task "+cookie, seed, req)
+	sb.WriteString(strings.ReplaceAll(searchCrankHandle, "COOKIE", cookie))
+	return sb.String()
+}
+
+// buildPrepDoc renders the `--prep` doc: the hunt as a pool secretary would get
+// it, minus the parts that only make sense inside the pool. No head tag routes
+// it and no crank handle tells anyone to post findings, since no hunt is
+// listening, so the heading carries no cookie either.
+// CRC: crc-RecallAgentBuilder.md | Seq: seq-bloodhound-cli.md#3.2.2 | R4052
+func buildPrepDoc(seed string, req bloodhoundReq) string {
+	var sb strings.Builder
+	searchTaskBody(&sb, "## Search task", seed, req)
+	return sb.String()
+}
+
+// searchTaskBody writes the part of a hunt doc both builders share — the
+// heading with the escaped payload, the directives, and the seed — so the pooled
+// task doc and the `--prep` doc cannot drift apart. R3879, R3110, R3189, R4052
+func searchTaskBody(sb *strings.Builder, heading, seed string, req bloodhoundReq) {
+	fmt.Fprintf(sb, "%s\n\n%s\n\n", heading, escapeClueTags(req.payload))
 	if req.notags {
 		sb.WriteString("**no-tags: this hunt returns findings only — SKIP step 8 (propose connecting tags).**\n\n")
 	}
-	if directive := scopeDirective(req); directive != "" {
-		sb.WriteString(directive)
-	}
+	sb.WriteString(scopeDirective(req))
 	if seed != "" {
-		fmt.Fprintf(&sb, "%s\n", seed)
+		fmt.Fprintf(sb, "%s\n", seed)
 	}
-	sb.WriteString(strings.ReplaceAll(searchCrankHandle, "COOKIE", cookie))
-	return sb.String()
 }
 
 // scopeDirective renders a hunt's file scope as a ready-made filter string the

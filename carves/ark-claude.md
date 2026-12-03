@@ -25,7 +25,7 @@ Claude on its own.
 
 ## Status
 
-- [ ] **Item 1 — decide what it is, off Windows.** **OPEN (not queued.)** The
+- [ ] <a id="1"></a> **Item 1 — decide what it is, off Windows.** **OPEN (not queued.)** The
       open questions below; nothing is built. See Item 1.
 
 ## Parts

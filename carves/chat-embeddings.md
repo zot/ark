@@ -77,6 +77,8 @@ memory-mapped, so every megabyte added to it adds to the server's process size.
 `ark serve` already peaks around 4.4 GB at startup and has been killed by earlyoom
 when a browser held a lot of memory, so this is not hypothetical.
 
+<a id="1"></a>
+
 ## Item 1
 
 A setting that decides which files are embedded, separate from what interactive
@@ -108,6 +110,8 @@ searches by default" are separate settings.** Confirms this item; with Item 4
 deciding that chats are never embedded, the knob is what keeps that true when
 a user changes `search_exclude`.
 
+<a id="2"></a>
+
 ## Item 2
 
 With Item 1, embed the chats on an isolated copy of the index, never the live
@@ -130,12 +134,16 @@ Options that change the cost, recorded so Item 4 can weigh them and not decided:
 - **Keep chat vectors elsewhere,** outside the mapped index, so they cost process
   size only while in use.
 
+<a id="3"></a>
+
 ## Item 3
 
 The cost only matters if the gain is real. Run hunts and ambient-recall fires
 with and without chat vectors on the same isolated copy, and compare what each
 surfaces from the chats. embedding-review's Item 1 (a retrieval yardstick) is the
 natural instrument if it exists by then.
+
+<a id="4"></a>
 
 ## Item 4
 

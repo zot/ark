@@ -13,7 +13,7 @@ landed and it became the record two queue items point at.
 Keyed `Item N`; the queue ID rides in the marker. The checkbox is authoritative
 where the markings on a line disagree.
 
-- [x] ~~**Item 1 — the Go substrate: listing, pairing, the Lua surface.**~~ **LANDED (2026-07-28 — `#73`.)**
+- [x] <a id="1"></a> ~~**Item 1 — the Go substrate: listing, pairing, the Lua surface.**~~ **LANDED (2026-07-28 — `#73`.)**
       Behavior is canonical in `specs/chat-transcript.md` as R3284–R3292.
 - [ ] **Item 2 — the Frictionless chat panel (`/ui-thorough`).** **OPEN (#71.)**
       The substrate is ready and the panel must use it, through
@@ -131,6 +131,8 @@ routing. So the option parsing was extracted into `chatSessionOptionsFromLua` an
 UI runtime — the lua-VM-to-binding hop — is gap **O177** rather than a fake.
 
 ## Open part
+
+<a id="2"></a>
 
 ### Item 2 — the Frictionless chat panel (`/ui-thorough`)
 

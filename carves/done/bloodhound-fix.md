@@ -27,12 +27,12 @@ Opened by Bill, 2026-10-22.
 - [x] ~~**Item 5 — nothing shows whether a watermark was recognized.**~~ **LANDED (2026-10-26 — `#169`.)** Overlaps the observability carve. See Item 5.
 - [x] ~~**Item 6 — delegation through the Luhmann pool.**~~ Split into the defects
       reported so far. See Item 6.
-  - [x] ~~**6.1 — pool-served hunts do not reach the emitting session.**~~ **LANDED (2026-10-22 — `#153`.)** Probably one defect with #106. See Item 6.
-  - [x] ~~**6.2 — a stopped Luhmann session leaves its seat process running.**~~ **LANDED (2026-10-24 — `#163`.)**
+  - [x] <a id="6.1"></a> ~~**6.1 — pool-served hunts do not reach the emitting session.**~~ **LANDED (2026-10-22 — `#153`.)** Probably one defect with #106. See Item 6.
+  - [x] <a id="6.2"></a> ~~**6.2 — a stopped Luhmann session leaves its seat process running.**~~ **LANDED (2026-10-24 — `#163`.)**
         See Item 6.
-  - [x] ~~**6.3 — a scoped hunt's seed is cut before its scope.**~~ **LANDED (2026-10-24 — `#159`.)**
+  - [x] <a id="6.3"></a> ~~**6.3 — a scoped hunt's seed is cut before its scope.**~~ **LANDED (2026-10-24 — `#159`.)**
         Measured 2026-10-24; not pool-specific, and not #107. All three legs cut inside the scope (the trigram leg through microfts2 70dbbcd). See Item 6.
-  - [x] ~~**6.4 — the secretary loop quits while idle, and keepalives suggest
+  - [x] <a id="6.4"></a> ~~**6.4 — the secretary loop quits while idle, and keepalives suggest
         `--tube`.**~~ **LANDED (2026-10-22 — `#155`.)** Seen 2026-10-20 and 2026-10-22. See
         Item 6.
 - [x] ~~**Item 7 — sweep the trajectory for bloodhound stragglers.**~~ **LANDED (2026-10-22 — `#154`.)** No skill. See Item 7.
@@ -40,10 +40,10 @@ Opened by Bill, 2026-10-22.
       `/mini-spec`. The vehicle for Item 2. See Item 8.
 - [x] ~~**Item 9 — seeds.**~~ What reaches the secretary before it searches. Both parts
       closed 2026-10-24. See Item 9.
-  - [x] ~~**9.1 — three seed defects.**~~ **LANDED (2026-10-24 — `#107`.)** The first was not a
+  - [x] <a id="9.1"></a> ~~**9.1 — three seed defects.**~~ **LANDED (2026-10-24 — `#107`.)** The first was not a
         defect (seeds must reach the chats); the other two are fixed (R3576,
         R3577). See Item 9.
-  - [x] ~~**9.2 — a hunt's seeds include its own session.**~~ **LANDED (2026-10-24 — `#27`.)**
+  - [x] <a id="9.2"></a> ~~**9.2 — a hunt's seeds include its own session.**~~ **LANDED (2026-10-24 — `#27`.)**
         Closed without a change: it did not reproduce, and a directed hunt may
         cite its own session by design. See Item 9.
 - [x] ~~**Item 10 — re-index the chat sources.**~~ **LANDED (2026-10-23 — `#160`.)** So the
@@ -66,6 +66,8 @@ Opened by Bill, 2026-10-22.
       2026-10-30): keep the hunt's task doc until the caller's next finding, so
       the caller can read the seed itself. `/mini-spec` plus a skill edit. See
       Item 15.
+
+<a id="1"></a>
 
 ## Item 1
 
@@ -107,6 +109,8 @@ user, at the end of the turn, never between tool calls, and says why. The same
 rule goes wherever the watermark craft is taught (the `/ark` and `/luhmann`
 skills point at it). The 9 exceptions mean the rule narrows the failure rather
 than closing it, which is part of why Item 5 matters.
+
+<a id="2"></a>
 
 ## Item 2
 
@@ -161,6 +165,8 @@ chunker goes to version 2, so every chat re-chunks (Item 11). Accepted cost: a
 block whose text contains a closing tag ends its span early, which is cosmetic,
 and a search for `thinking` or `narration` matches every marked chunk.
 
+<a id="2.1"></a>
+
 **2.1** is that change: the chunker, its version, the specs, and `ark chats` and
 `/content` showing the tags as they stand.
 
@@ -178,6 +184,8 @@ each record once. Measured on this corpus afterwards, the re-chunk ran at about
 200 files a minute against 3 to 30 before, the last 816 files draining in five
 minutes at a 30 to 50 MB live heap; `removeFromInvertedRecord` is gone from the
 profile.
+
+<a id="2.2"></a>
 
 **2.2** is the UI's rendering of them. Bill, 2026-10-25: each voice gets an
 icon, a brain for thinking, a speaking icon for the agent's ordinary text, and
@@ -216,6 +224,8 @@ by ark's theme patch, which every page's theme links load). R3183 holds, since
 stored text still never reaches the page as markup. The CLI's placeholder `≈`
 for narration can change to match.
 
+<a id="3"></a>
+
 ## Item 3
 
 The three-paragraph watermark came back as a single `## Finding:` whose heading
@@ -226,12 +236,16 @@ paragraphs really were served as one clue (which would blend their vectors,
 the failure the skill warns against). Bill had flagged the same doubt in the queue
 ("verify paragraphs in bloodhound blocks") before this run confirmed it.
 
+<a id="4"></a>
+
 ## Item 4
 
 The finding document `listen` printed ends with a footer that calls itself
 ambient recall and talks about `## Surface:` and `## Recommend:` items. It was
 a directed hunt with neither. A reader following the footer would be told the
 wrong thing about what it is holding.
+
+<a id="5"></a>
 
 ## Item 5
 
@@ -256,6 +270,8 @@ recognized. What the log cannot show is a watermark the scan never matched,
 since there the evidence is an absence. That case stays with the observability
 testbed, which already carries HollowRpg's two watermarks that never got a hunt
 id.
+
+<a id="6"></a>
 
 ## Item 6
 
@@ -329,6 +345,8 @@ off. Either the loop stops quitting, or the exit check learns that a clean early
 return is not a crash, or both. The first is the real fix; the second keeps the
 pool alive meanwhile.
 
+<a id="7"></a>
+
 ## Item 7
 
 Bloodhound problems have accumulated in the queue: #106, #107, #27 (the
@@ -339,6 +357,8 @@ rendering), and their planning notes. Same rule as the messaging carve
 it is removed from the trajectory file it came from, leaving a one-line note
 that points here. Done when every hit has been folded in or closed and its
 source replaced by the note.
+
+<a id="8"></a>
 
 ## Item 8
 
@@ -378,6 +398,8 @@ same struct, with a parity test against the full decode over the real corpus.
 It is never a second reader of the format somewhere else. The census
 noted one read it could not verify: `isError` and `error` taken from the top
 level of a record.
+
+<a id="9"></a>
 
 ## Item 9
 
@@ -458,6 +480,8 @@ recent turns, as ambient recall treats its own input), and keep the compacted
 past findable. It needs a definition of "still in context", and the watcher
 already tracks a recent-turn window.
 
+<a id="10"></a>
+
 ## Item 10
 
 #158 stopped indexing attachments and API request copies (R3567), but an index
@@ -527,6 +551,8 @@ file's chunks through `ark chunks` reflects the running chunker, not the index
 were still indexed, probably because search also reads chunk text through the
 positional re-chunk (not verified).
 
+<a id="11"></a>
+
 ## Item 11
 
 A chunker's rules are the canonical form: change them and every file they
@@ -572,6 +598,8 @@ and its recall, cooldown and pin records. These can still affect ranking. This
 item removes them at the source, by re-chunking the file, instead of filtering
 them at every reader.
 
+<a id="12"></a>
+
 ## Item 12
 
 microfts2's `GetChunks` (R530, R655), which serves `ark chunks` and the text
@@ -606,6 +634,8 @@ chunk cache used to skip stale entries silently, so after the first stale chunk
 every later one was embedded with a neighbor's text. Today a Missing entry would
 instead be marked as an all-tag chunk with no vector.
 
+<a id="13"></a>
+
 ## Item 13
 
 Chunk embeddings are computed only after a reconcile (specs/chunk-embeddings.md,
@@ -632,6 +662,8 @@ indefinitely. #164 (R3579, R3580): a file joins the set when its scan's writes
 land, so its chunks exist; `search_exclude` keeps the chat logs out; the limited
 pass shares the one embed-pass guard, and a full pass that finds a pass running
 now waits for it instead of being skipped.
+
+<a id="14"></a>
 
 ## Item 14
 
@@ -730,6 +762,8 @@ through the trigram legs only. That question, and the knob that separates it fro
 the other two, moved to [chat-embeddings.md](../chat-embeddings.md) (2026-10-24).
 The settings split here must leave that knob's behaviour to it: changing what
 interactive search hides must not silently change what is embedded.
+
+<a id="15"></a>
 
 ## Item 15
 

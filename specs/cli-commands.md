@@ -62,7 +62,7 @@ server derives the address from the identity and nonce the call already carries,
 so no agent types a routing address either. Canonical:
 [session-identity.md](session-identity.md).
 
-| `bloodhound`       | `bloodhound SUBCOMMAND ...`                                                                                          | required                 | `search`/`add` need a Luhmann; `listen [--recall]` is the consumer loop and needs only the server |
+| `bloodhound`       | `bloodhound SUBCOMMAND ...`                                                                                          | required                 | `search`/`add` need a Luhmann (`search --prep` does not); `listen [--recall]` is the consumer loop and needs only the server |
 | `bundle`           | `bundle -o OUT [-src SRC] DIR`                                                                                       | n/a                      | build-time                                           |
 | `cat`              | `cat FILE`                                                                                                           | n/a                      | bundled binary only; alias of `bundle cat`           |
 | `chats`            | `chats PATH-OR-GLOB... [--with-tools] [--thinking] [--all] [--sidechain] [--wrap N] [--line-length N]`               | none                     | existing files direct; globs walk `~/.claude/projects/` |
@@ -411,10 +411,10 @@ file outside every source with no `--strategy` is still a 400.
 
 External-app access to the warm bloodhound ([bloodhound-cli.md](bloodhound-cli.md)).
 `search` and `add` require `ark serve` **and** a running Luhmann orchestrator;
-`listen` needs only `ark serve`.
+`search --prep` and `listen` need only `ark serve`.
 
 ```
-ark bloodhound search [CLUE...] [--file PATH|-] [--scope S] [--depth D] [--want W] [--filter-files G] [--exclude-files G] [--wait] [--timeout SECONDS] [--raw] [--markdown]
+ark bloodhound search [CLUE...] [--file PATH|-] [--scope S] [--depth D] [--want W] [--filter-files G] [--exclude-files G] [--wait] [--timeout SECONDS] [--raw | --prep] [--markdown]
 ark bloodhound add --result tmp://BLOODHOUND-CLI/<id> --loc PATH:RANGE --note NOTE [--chunk TEXT]
 ark bloodhound add --result tmp://BLOODHOUND-CLI/<id> --done
 ark bloodhound listen [--session SID] [--recall]
@@ -436,7 +436,8 @@ behind the one command (Batteries Included).
 | `--wait`       | `false`      | block stubbornly on a busy pool / server bounce instead of failing fast |
 | `--timeout N`  | `300`        | seconds to wait for the result                                          |
 | `--raw`        | `false`      | skip Luhmann curation: return the secretary's own findings (markdown, Baby Food for agents) — you curate in your own context |
-| `--markdown`   | `false`      | render the curated findings as a markdown locator list instead of JSONL (client-side; redundant with `--raw`) |
+| `--markdown`   | `false`      | render the curated findings as a markdown locator list instead of JSONL (client-side; redundant with `--raw` and `--prep`) |
+| `--prep`       | `false`      | stop before the secretary: print the prepared hunt doc (search task, scope directive, `## Recall seed`) as markdown and run no hunt. Needs no Luhmann; `--wait`/`--timeout` are ignored; exclusive with `--raw` |
 
 **`add`** — Luhmann's result stencil (one curated item per call), plus the
 terminal `--done` that writes the result doc and wakes the waiting CLI. Not for

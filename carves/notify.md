@@ -39,6 +39,8 @@ DECIDED (Bill, 2026-10-22), the shape:
 - **Each alert reaches a given session once.**
 - **The UI mirrors the alerts.**
 
+<a id="1"></a>
+
 ## Item 1
 
 `~/.ark/alerts.md`, one tagged block per alert, written through ark's tag verbs
@@ -55,6 +57,8 @@ question for the design: stay silent, or reopen. Not settled.
 Why one per condition: a channel that repeats itself is a channel people learn
 to skip, and then it reports nothing (the cry-wolf pattern).
 
+<a id="2"></a>
+
 ## Item 2
 
 `ark notify`, baby food by default:
@@ -65,6 +69,8 @@ to skip, and then it reports nothing (the cry-wolf pattern).
 - `silence KEY`, `defer KEY --until ...`, `address KEY`.
 
 `ark notify` belongs in `specs/cli-commands.md` like every other verb.
+
+<a id="3"></a>
 
 ## Item 3
 
@@ -102,16 +108,22 @@ too. This is the Marginalia pattern: a note set beside a page's own text,
 from something other than what the page is about, short, delivered once, and
 meant for the principal reader.
 
+<a id="4"></a>
+
 ## Item 4
 
 When Luhmann is seated, it hears a new alert (pubsub on the alert tag) and tells
 the person in its own session, with the same options. It only relays: the check
 and the alert are ark's. When Luhmann is not seated, Item 3 still delivers.
 
+<a id="5"></a>
+
 ## Item 5
 
 The Frictionless app shows open alerts and their options, and acting on one
 there does what `ark notify` does.
+
+<a id="6"></a>
 
 ## Item 6
 

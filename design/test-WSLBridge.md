@@ -34,7 +34,7 @@ from setup's. Each reads as working until a WSL user hits it.
 **Fire alarm:** drop the native-path check so `/home/zot/p` passes through untouched; the error case goes red
 **Inject:** cmd/ark/wsl.go:translateWSLArg
 @alarm-hash: e97fc9be5fe2d2a4
-**Pulled:** 2026-11-23 — 2026-11-23 — rang: TestTranslateWSLArgs `/home/zot/p: no error` (and `--dir=/tmp/x`, `/mnt/wsl/x`, the custom-map case); re-pulled after #269 changed translateWSLArg *Earlier —* 2026-10-05 — rang: TestTranslateWSLArgs `/home/zot/p: no error` (and `--dir=/tmp/x`, `/mnt/wsl/x`, the custom-map case)
+**Pulled:** 2026-11-23 — rang: TestTranslateWSLArgs `/home/zot/p: no error` (and `--dir=/tmp/x`, `/mnt/wsl/x`, the custom-map case); re-pulled after #269 changed translateWSLArg *Earlier —* 2026-10-05 — rang: TestTranslateWSLArgs `/home/zot/p: no error` (and `--dir=/tmp/x`, `/mnt/wsl/x`, the custom-map case)
 
 ## Test: output filter rewrites
 **Purpose:** plain and JSON-escaped drive paths are rewritten; spaces follow the continuation rule; non-paths and URLs are untouched (R3501, R3502, R3503)
@@ -79,7 +79,7 @@ from setup's. Each reads as working until a WSL user hits it.
 **Fire alarm:** drop `serve` from the exempt list; `serve --no-scan` reports not exempt and the test goes red
 **Inject:** cmd/ark/wsl.go:wslExemptPaths
 @alarm-hash: e867297d5ed208ba
-**Pulled:** 2026-11-23 — 2026-11-23 — rang: TestWSLExempt `"serve --no-scan": got false, want true`; re-pulled after #269 rewrote wslExemptPaths *Earlier —* 2026-10-05 — rang: TestWSLExempt `"serve --no-scan": got false, want true`
+**Pulled:** 2026-11-23 — rang: TestWSLExempt `"serve --no-scan": got false, want true`; re-pulled after #269 rewrote wslExemptPaths *Earlier —* 2026-10-05 — rang: TestWSLExempt `"serve --no-scan": got false, want true`
 
 ## Test: wsl-init script content and link set
 **Purpose:** the script carries the shim, skips ark.exe and `ark`, and its .claude links equal the links installLinks really makes (R3509, R3511, R3512, R3514)
@@ -146,7 +146,7 @@ from setup's. Each reads as working until a WSL user hits it.
 **Fire alarm:** restore the shipped defect: wslShimText writes `"/u"` where it uses wslEnvFlagW (the constant itself sits in a const block, which the alarm census cannot fingerprint); the test goes red naming the shim text
 **Inject:** cmd/ark/wsl.go:wslShimText
 @alarm-hash: 72b82e49829c71da
-**Pulled:** 2026-11-23 — 2026-11-23 — rang: TestShimWSLENVDirection `shim does not list ARK_WSL and ARK_WSL_MOUNTS in WSLENV with /w` and `shim uses the /u WSLENV flag, which never reaches ark.exe`
+**Pulled:** 2026-11-23 — rang: TestShimWSLENVDirection `shim does not list ARK_WSL and ARK_WSL_MOUNTS in WSLENV with /w` and `shim uses the /u WSLENV flag, which never reaches ark.exe`
 
 ## Test: refusals name the map's mount points
 **Purpose:** the WSL-native refusal names where projects belong from the mount map, not a hardcoded `/mnt/c` (R3500, R4004)
@@ -158,7 +158,7 @@ from setup's. Each reads as working until a WSL user hits it.
 **Fire alarm:** restore the old hardcode: translateWSLArg formats the refusal with wslDefaultHint instead of wslMountHint(m); the `C:=/c` case goes red
 **Inject:** cmd/ark/wsl.go:translateWSLArg
 @alarm-hash: e97fc9be5fe2d2a4
-**Pulled:** 2026-11-23 — 2026-11-23 — rang: TestWSLMountHint `native-path refusal under map C:=/c: want it to name /c, got ... (under /mnt/c) ...`
+**Pulled:** 2026-11-23 — rang: TestWSLMountHint `native-path refusal under map C:=/c: want it to name /c, got ... (under /mnt/c) ...`
 
 ## Test: working-directory refusal
 **Purpose:** a cwd on the WSL Linux filesystem (`\\wsl.localhost\` or `\\wsl$\`, any case) is refused with a message naming it and the mount points; drive paths, other UNC shares and near-miss prefixes pass (R4004)
@@ -170,7 +170,7 @@ from setup's. Each reads as working until a WSL user hits it.
 **Fire alarm:** compare the prefix case-sensitively (strings.HasPrefix); the upper-cased cwds, which Windows treats as the same path, pass and the test goes red
 **Inject:** cmd/ark/wsl.go:wslCwdError
 @alarm-hash: 964c997d9e22857b
-**Pulled:** 2026-11-23 — 2026-11-23 — rang: TestWSLCwdError `\\WSL.LOCALHOST\Ubuntu\tmp: no error` and `\\WSL$\Ubuntu\root: no error`
+**Pulled:** 2026-11-23 — rang: TestWSLCwdError `\\WSL.LOCALHOST\Ubuntu\tmp: no error` and `\\WSL$\Ubuntu\root: no error`
 
 ## Test: wsl-init runs from a Linux-filesystem cwd
 **Purpose:** the setup step, usually typed in the Linux home, is not refused, and is found past global flags; other commands are (R4004)
@@ -182,4 +182,4 @@ from setup's. Each reads as working until a WSL user hits it.
 **Fire alarm:** drop the wsl-init exemption from wslCwdError; the three wsl-init forms go red
 **Inject:** cmd/ark/wsl.go:wslCwdError
 @alarm-hash: 964c997d9e22857b
-**Pulled:** 2026-11-23 — 2026-11-23 — rang: TestWSLCwdErrorWSLInitExempt, all three wsl-init forms `want no error, got the working directory ... is on the WSL Linux filesystem`
+**Pulled:** 2026-11-23 — rang: TestWSLCwdErrorWSLInitExempt, all three wsl-init forms `want no error, got the working directory ... is on the WSL Linux filesystem`

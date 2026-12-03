@@ -12,7 +12,7 @@
 **Fire alarm:** put luhmann_setup.go's `auth status` back on `exec.CommandContext`; red names `luhmann_setup.go` and its line
 **Inject:** luhmann_setup.go:runAuthStatus
 @alarm-hash: 4cabca9510d5aa3f
-**Pulled:** 2026-11-16 — 2026-11-16 — rang: TestOneDoorForSubprocesses named luhmann_setup.go:118
+**Pulled:** 2026-11-16 — rang: TestOneDoorForSubprocesses named luhmann_setup.go:118
 
 ## Test: unchanged off Windows
 **Purpose:** on other platforms the helper builds what `exec.Command` would (R3981)
@@ -31,4 +31,4 @@
 **Fire alarm:** make hideConsole leave CreationFlags alone; red on Windows: `no CREATE_NO_WINDOW` (pulled on `windows-gpu` from a scheduled task via `winrun.sh`, the test binary cross-compiled)
 **Inject:** proc_windows.go:hideConsole
 @alarm-hash: 2f542b5c9a521834
-**Pulled:** 2026-11-16 — 2026-11-16 — rang on windows-gpu: TestHiddenCommandNoWindow found CreationFlags 0
+**Pulled:** 2026-11-16 — rang on windows-gpu: TestHiddenCommandNoWindow found CreationFlags 0

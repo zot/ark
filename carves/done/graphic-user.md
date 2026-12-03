@@ -10,87 +10,87 @@ Opened by Bill, 2026-11-03.
 
 ## Status
 
-- [x] ~~**Item 1 — a browser opener that works on Windows.**~~ **LANDED (2026-11-03 — `#202`.)**
+- [x] <a id="1"></a> ~~**Item 1 — a browser opener that works on Windows.**~~ **LANDED (2026-11-03 — `#202`.)**
       `/mini-spec`. See Item 1.
-- [x] ~~**Item 2 — UI first light, driven from Linux.**~~ **LANDED (2026-11-03 — `#204`.)**
+- [x] <a id="2"></a> ~~**Item 2 — UI first light, driven from Linux.**~~ **LANDED (2026-11-03 — `#204`.)**
       Needs Item 1 only for `ark ui` itself. See Item 2.
-- [x] ~~**Item 3 — the desktop check.**~~ **LANDED (2026-11-03 — `#207`.)** Bill, as a
+- [x] <a id="3"></a> ~~**Item 3 — the desktop check.**~~ **LANDED (2026-11-03 — `#207`.)** Bill, as a
       standard user at the VM's viewer. Needs Item 1. See Item 3.
-- [x] ~~**Item 4 — land in the UI after install.**~~ **LANDED (2026-11-03 — `#208`.)**
+- [x] <a id="4"></a> ~~**Item 4 — land in the UI after install.**~~ **LANDED (2026-11-03 — `#208`.)**
       `/mini-spec`. See Item 4.
-- [x] ~~**Item 5 — a Start Menu entry.**~~ **LANDED (2026-11-16 — `#257`.)** `/mini-spec`.
+- [x] <a id="5"></a> ~~**Item 5 — a Start Menu entry.**~~ **LANDED (2026-11-16 — `#257`.)** `/mini-spec`.
       See Item 5.
-- [x] ~~**Item 6 — an `initial_ui` setting, or not.**~~ **DROPPED (Bill, 2026-11-16.)**
+- [x] <a id="6"></a> ~~**Item 6 — an `initial_ui` setting, or not.**~~ **DROPPED (Bill, 2026-11-16.)**
       Not needed: Item 5's Start Menu entry opens the UI. See Item 6.
-- [x] ~~**Item 7 — Luhmann on the main page.**~~ **LANDED (2026-11-12 — `#238`.)**
+- [x] <a id="7"></a> ~~**Item 7 — Luhmann on the main page.**~~ **LANDED (2026-11-12 — `#238`.)**
       `/ui-fast`. See Item 7.
-- [x] ~~**Item 8 — the Luhmann view updates on launch and stop, and gets a stop
+- [x] <a id="8"></a> ~~**Item 8 — the Luhmann view updates on launch and stop, and gets a stop
       control.**~~ **LANDED (2026-11-12 — `#237`.)** `/ui-fast`. A bug. See Item 8.
 - **Item 9 — a `bloodhound` search choice while Luhmann runs.** #233 added the
       mode; what is left splits in two (Bill, 2026-11-12). See Item 9.
-  - [x] ~~**9.1 — the element: a live bloodhound mode.**~~ **LANDED (2026-11-12 — `#243`.)**
+  - [x] <a id="9.1"></a> ~~**9.1 — the element: a live bloodhound mode.**~~ **LANDED (2026-11-12 — `#243`.)**
         `/mini-spec`.
-  - [x] ~~**9.2 — the app drives it from Luhmann's state.**~~ **LANDED (2026-11-16 — `#246`.)**
+  - [x] <a id="9.2"></a> ~~**9.2 — the app drives it from Luhmann's state.**~~ **LANDED (2026-11-16 — `#246`.)**
         `/ui-thorough`. Needs 9.1 and Item 7.
-- [x] ~~**Item 10 — ship ark's defaults, not a home directory.**~~ **LANDED (2026-11-03 — `#203`.)** `/mini-spec`. See Item 10.
-- [x] ~~**Item 11 — bring the first-run tutorial up to date.**~~ **LANDED (2026-11-17 — `#263`.)** `/ui-thorough`. See Item 11.
+- [x] <a id="10"></a> ~~**Item 10 — ship ark's defaults, not a home directory.**~~ **LANDED (2026-11-03 — `#203`.)** `/mini-spec`. See Item 10.
+- [x] <a id="11"></a> ~~**Item 11 — bring the first-run tutorial up to date.**~~ **LANDED (2026-11-17 — `#263`.)** `/ui-thorough`. See Item 11.
 - **Item 12 — remove the claude-panel app.** See Item 12.
-  - [x] ~~**12.1 — remove it from Bill's install.**~~ **LANDED (2026-11-12.)** Bill, by hand.
-  - [x] ~~**12.2 — drop it from the bundle.**~~ **LANDED (2026-11-12.)** A Makefile
+  - [x] <a id="12.1"></a> ~~**12.1 — remove it from Bill's install.**~~ **LANDED (2026-11-12.)** Bill, by hand.
+  - [x] <a id="12.2"></a> ~~**12.2 — drop it from the bundle.**~~ **LANDED (2026-11-12.)** A Makefile
         line after the extract and a step in `specs/bundle-assets.md`; no full
         mini-spec pass needed (Bill).
-- [x] ~~**Item 13 — documentation links use the UI port.**~~ **LANDED (2026-11-16 — `#248`.)** See Item 13.
-- [x] ~~**Item 14 — `compressPath` handles Windows paths.**~~ **LANDED (2026-11-12 — `#240`.)** `/ui-fast`. Traced; the repair is left. See Item 14.
+- [x] <a id="13"></a> ~~**Item 13 — documentation links use the UI port.**~~ **LANDED (2026-11-16 — `#248`.)** See Item 13.
+- [x] <a id="14"></a> ~~**Item 14 — `compressPath` handles Windows paths.**~~ **LANDED (2026-11-12 — `#240`.)** `/ui-fast`. Traced; the repair is left. See Item 14.
 - **Item 15 — Luhmann's setup page: find the CLI, then sign in.** See Item 15.
-  - [x] ~~**15.1 — the page, the checks, sign-in and launch routing.**~~ **LANDED (2026-11-16 — `#254`.)**
+  - [x] <a id="15.1"></a> ~~**15.1 — the page, the checks, sign-in and launch routing.**~~ **LANDED (2026-11-16 — `#254`.)**
         `/mini-spec`; testable on Linux.
-  - [x] ~~**15.2 — the app's Luhmann start button goes to the page.**~~ **LANDED (2026-11-16 — `#255`.)**
+  - [x] <a id="15.2"></a> ~~**15.2 — the app's Luhmann start button goes to the page.**~~ **LANDED (2026-11-16 — `#255`.)**
         `/ui-fast`; waits on 15.1.
-  - [x] ~~**15.3 — Item 2's closing test on `windows-gpu`.**~~ **LANDED (2026-11-16, live check by Bill.)**
+  - [x] <a id="15.3"></a> ~~**15.3 — Item 2's closing test on `windows-gpu`.**~~ **LANDED (2026-11-16, live check by Bill.)**
         All of Item 2's remaining scope passed; it found 15.5 and 15.6. See Item 15.
-  - [x] ~~**15.4 — a repeated launch outcome is announced again.**~~ **LANDED (2026-11-16 — `#258`.)**
+  - [x] <a id="15.4"></a> ~~**15.4 — a repeated launch outcome is announced again.**~~ **LANDED (2026-11-16 — `#258`.)**
         `/mini-spec`; a bug found testing 15.2.
-  - [x] ~~**15.5 — pubsub callbacks push their changes to the browser.**~~ **LANDED (2026-11-16 — `#259`.)**
+  - [x] <a id="15.5"></a> ~~**15.5 — pubsub callbacks push their changes to the browser.**~~ **LANDED (2026-11-16 — `#259`.)**
         `/mini-spec` in ark plus a flib method in frictionless; found by 15.3.
-  - [x] ~~**15.6 — the setup page says what to do after sign-in.**~~ **LANDED (2026-11-17 — `#260`.)**
+  - [x] <a id="15.6"></a> ~~**15.6 — the setup page says what to do after sign-in.**~~ **LANDED (2026-11-17 — `#260`.)**
         Found by 15.3; needs one fact checked first (see Item 15).
-- [x] ~~**Item 16 — reuse the Claude desktop app's copy of the CLI.**~~ **LANDED
+- [x] <a id="16"></a> ~~**Item 16 — reuse the Claude desktop app's copy of the CLI.**~~ **LANDED
       (2026-11-08.)** ark finds the CLI at every launch, desktop copy first; the
       librarian uses the same search. macOS desktop layout open (O257). See Item 16.
-- [x] ~~**Item 17 — send Frictionless its Windows fixes.**~~ **SENT (Daneel, 2026-11-17.)**
+- [x] <a id="17"></a> ~~**Item 17 — send Frictionless its Windows fixes.**~~ **SENT (Daneel, 2026-11-17.)**
       `requests/windows-defects-frictionless.md`, both defects in one message. See Item 17.
-- [x] ~~**Item 18 — trace the view-list error on every page load.**~~ **LANDED (2026-11-12 — `#247`.)** `/mini-spec` (Bill, 2026-11-12). See Item 18.
-- [x] ~~**Item 19 — clicking a file in the source view opens it.**~~ **LANDED (2026-11-12 — `#239`.)** `/ui-fast`. See Item 19.
-- [x] ~~**Item 20 — one Go rule for `/content` links: Lua facade, HTTP endpoint,
+- [x] <a id="18"></a> ~~**Item 18 — trace the view-list error on every page load.**~~ **LANDED (2026-11-12 — `#247`.)** `/mini-spec` (Bill, 2026-11-12). See Item 18.
+- [x] <a id="19"></a> ~~**Item 19 — clicking a file in the source view opens it.**~~ **LANDED (2026-11-12 — `#239`.)** `/ui-fast`. See Item 19.
+- [x] <a id="20"></a> ~~**Item 20 — one Go rule for `/content` links: Lua facade, HTTP endpoint,
       and `file://` rewriting.**~~ **LANDED (2026-11-12 — `#242`.)** `/mini-spec`. See Item 20.
-- [x] ~~**Item 21 — the `<ark-link>` component.**~~ **LANDED (2026-11-13 — `#250`.)**
+- [x] <a id="21"></a> ~~**Item 21 — the `<ark-link>` component.**~~ **LANDED (2026-11-13 — `#250`.)**
       `/mini-spec`. Needs Item 20. See Item 21.
-- [x] ~~**Item 22 — Lua uses the facade; `contentURLPath` goes.**~~ **LANDED (2026-11-16 — `#245`.)** `/ui-thorough`. Needs Item 20. See Item 22.
-- [x] ~~**Item 23 — `/content` shows a run of chunks: `range=` … `&end=`.**~~ **LANDED (2026-11-12 — `#249`.)**
+- [x] <a id="22"></a> ~~**Item 22 — Lua uses the facade; `contentURLPath` goes.**~~ **LANDED (2026-11-16 — `#245`.)** `/ui-thorough`. Needs Item 20. See Item 22.
+- [x] <a id="23"></a> ~~**Item 23 — `/content` shows a run of chunks: `range=` … `&end=`.**~~ **LANDED (2026-11-12 — `#249`.)**
       `/mini-spec`. See Item 23.
-- [x] ~~**Item 24 — a regression test for ui-engine's Shutdown double-cancel.**~~ **LANDED (2026-11-04 — `#210`.)**
+- [x] <a id="24"></a> ~~**Item 24 — a regression test for ui-engine's Shutdown double-cancel.**~~ **LANDED (2026-11-04 — `#210`.)**
       In ui-engine. See Item 24.
 - **Item 25 — console windows flicker when a console-less ark starts subprocesses.** See Item 25.
-  - [x] ~~**25.1 — the library's subprocesses get `CREATE_NO_WINDOW`.**~~ **LANDED (2026-11-16 — `#256`.)**
+  - [x] <a id="25.1"></a> ~~**25.1 — the library's subprocesses get `CREATE_NO_WINDOW`.**~~ **LANDED (2026-11-16 — `#256`.)**
         `/mini-spec`. Defensive: the measured desktop start does not flash.
-  - [x] ~~**25.2 — what flickered on 2026-11-04.**~~ **ASSESSED (Bill, 2026-11-17.)**
+  - [x] <a id="25.2"></a> ~~**25.2 — what flickered on 2026-11-04.**~~ **ASSESSED (Bill, 2026-11-17.)**
         Not reproduced; no change. See Item 25.
-- [x] ~~**Item 26 — a standard UI port, set in ark.toml.**~~ **LANDED (2026-11-16 — `#253`.)**
+- [x] <a id="26"></a> ~~**Item 26 — a standard UI port, set in ark.toml.**~~ **LANDED (2026-11-16 — `#253`.)**
       `/mini-spec`. DECIDED 2026-11-16 (`[ui] port = 4214`, `port_fallback = true`). See Item 26.
-- [x] ~~**Item 27 — the search view catches up with `<ark-search>`.**~~ **LANDED (2026-11-12 — `#233`.)**
+- [x] <a id="27"></a> ~~**Item 27 — the search view catches up with `<ark-search>`.**~~ **LANDED (2026-11-12 — `#233`.)**
       `/ui-fast`. Gap O273. See Item 27.
-- [x] ~~**Item 28 — ink-mde editors are light-on-light in dark themes.**~~ **LANDED (2026-11-12 — `#236`.)**
+- [x] <a id="28"></a> ~~**Item 28 — ink-mde editors are light-on-light in dark themes.**~~ **LANDED (2026-11-12 — `#236`.)**
       `/mini-spec`. Gap O277. See Item 28.
 - **Item 29 — `sys.luhmannStatus()` and `sys.luhmannStop()` in Go.** The app's
       Luhmann controls (Items 7, 8) run on Lua stand-ins until it lands. See Item 29.
-  - [x] ~~**29.1 — the Go methods.**~~ **LANDED (2026-11-12 — `#241`.)** `/mini-spec`.
-  - [x] ~~**29.2 — the app drops its stand-ins.**~~ **LANDED (2026-11-16 — `#244`.)** `/ui-thorough`.
+  - [x] <a id="29.1"></a> ~~**29.1 — the Go methods.**~~ **LANDED (2026-11-12 — `#241`.)** `/mini-spec`.
+  - [x] <a id="29.2"></a> ~~**29.2 — the app drops its stand-ins.**~~ **LANDED (2026-11-16 — `#244`.)** `/ui-thorough`.
         Needs 29.1.
-- [x] ~~**Item 30 — an open button on `/content` pages.**~~ **LANDED (2026-11-13 — `#251`.)**
+- [x] <a id="30"></a> ~~**Item 30 — an open button on `/content` pages.**~~ **LANDED (2026-11-13 — `#251`.)**
       `/mini-spec`. See Item 30.
-- [x] ~~**Item 31 — the shell opens at full width.**~~ **LANDED (2026-11-17 — `#261`.)** `/ui-thorough`.
+- [x] <a id="31"></a> ~~**Item 31 — the shell opens at full width.**~~ **LANDED (2026-11-17 — `#261`.)** `/ui-thorough`.
       See Item 31.
-- [x] ~~**Item 32 — the ark search panel shows first.**~~ **LANDED (2026-11-17 — `#262`.)** `/ui-thorough`.
+- [x] <a id="32"></a> ~~**Item 32 — the ark search panel shows first.**~~ **LANDED (2026-11-17 — `#262`.)** `/ui-thorough`.
       See Item 32.
 
 ## What prompted it

@@ -9,7 +9,7 @@ behind a flag.
 
 ## Status
 
-- [x] ~~**Item 1 — `inbox` in baby food, `--compact` keeps the TSV.**~~ **LANDED (`77c93ff`, 2026-09-17.)** R3404-R3409; `printInboxNode`/`printInboxCompact` in `cmd/ark/message_cli.go`, tests + 3 alarms in `test-InboxTree.md` (pulled, rang).
+- [x] <a id="1"></a> ~~**Item 1 — `inbox` in baby food, `--compact` keeps the TSV.**~~ **LANDED (`77c93ff`, 2026-09-17.)** R3404-R3409; `printInboxNode`/`printInboxCompact` in `cmd/ark/message_cli.go`, tests + 3 alarms in `test-InboxTree.md` (pulled, rang).
 - [x] ~~**Item 2 — say when a filter matched nothing and what it could have matched.**~~ **LANDED (`77c93ff`, 2026-09-17.)** R3410; `printInboxEmptyHint`. Was cheap (one pass over the unfiltered entries), so folded in.
 - [x] ~~**Item 3 — the other message verbs (`get-tags`, `check`, `--counts`).**~~ **LANDED (`9ec5288`, 2026-09-17.)** R3411-R3413. `get-tags`/`tag get` default to `- tag: value` bullets (`--compact` for TSV); `check`/`tag check` print a well-formed line on success (exit codes unchanged); `inbox --counts` defaults to `- status (N)` bullets (`--compact` for TSV). No repo consumer parses these TSVs, so nothing needed a compact fallback for compatibility — the flags are for scripts written later.
 - [x] ~~**Item 4 — the readers follow: `hermes-messaging.md`, `ark-usage`, `cli-commands.md`.**~~ **LANDED (`77c93ff`, 2026-09-17; the two skill files are fossil-side.)** All three plus `specs/messaging.md` describe the tree default, `--compact`, and the reading rule (a reply's status is on the nested line; `no response` is stated).
@@ -75,6 +75,8 @@ Things the shape has to get right:
 - **`--compact` is the current TSV, byte for byte.** Scripts and the dashboard
   keep working; the ark UI reads the HTTP JSON and is not touched either way.
 
+<a id="2"></a>
+
 ## Item 2: an empty result should say what it did not match
 
 `--from minispec` printed nothing. A near-miss hint costs one pass over the
@@ -83,12 +85,16 @@ present: ark, mini-spec, microfts2, ...". Cheap, and it converts a silent
 miss into a correctable one. Belongs to the same change because it is the
 same reader.
 
+<a id="3"></a>
+
 ## Item 3: the smaller verbs
 
 `get-tags` prints `tag<TAB>value`, which is fine for a Haiku reading two
 columns. `--counts` prints `status<TAB>count`. `check` prints nothing on
 success. Worth a look for consistency once Item 1 sets the style, but none
 of them has caused a miss. Lowest priority; may end up as "compact is fine".
+
+<a id="4"></a>
 
 ## Item 4: the readers
 

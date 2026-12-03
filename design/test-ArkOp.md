@@ -23,7 +23,7 @@ ui-engine's `GoToLua` turns anything else into a string.
 decoded value. The test fails: the result is a string, not a map.
 **Inject:** arkop.go:serveInProcess
 @alarm-hash: dd63879aec56caa0
-**Pulled:** 2026-11-20 — 2026-11-20 — rang: `result is string, want map[string]any`; the echo test failed too, its body arriving as a JSON string.
+**Pulled:** 2026-11-20 — rang: `result is string, want map[string]any`; the echo test failed too, its body arriving as a JSON string.
 
 ## Test: an empty 2xx reply is nil
 **Purpose:** R3994. The config-edit routes answer 200 with no body.
@@ -46,7 +46,7 @@ The test fails: no error comes back for the 400, or the decoder's error
 replaces the route's text.
 **Inject:** arkop.go:serveInProcess
 @alarm-hash: dd63879aec56caa0
-**Pulled:** 2026-11-20 — 2026-11-20 — rang: the error became "reply is not JSON: invalid character ..." and lacked "400" and the route text.
+**Pulled:** 2026-11-20 — rang: the error became "reply is not JSON: invalid character ..." and lacked "400" and the route text.
 
 ## Test: arkOp reads method, path and body on the executor
 **Purpose:** R3993. The body table travels as the route's JSON body, and
@@ -63,4 +63,4 @@ error and no work.
 then decodes nothing and the echo lacks `dir`.
 **Inject:** arkop.go:Server.arkOp
 @alarm-hash: ad9c3a2d1fbb7a0e
-**Pulled:** 2026-11-20 — 2026-11-20 — rang: "echoed body = null, want dir /x". The injection needs `_ = body` beside the nil body, or Go refuses the unused variable and the test never runs.
+**Pulled:** 2026-11-20 — rang: "echoed body = null, want dir /x". The injection needs `_ = body` beside the nil body, or Go refuses the unused variable and the test never runs.

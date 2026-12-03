@@ -1,5 +1,5 @@
 # Sequence: Bloodhound CLI hunt (tag baton)
-**Requirements:** R3010, R3011, R3020-3025, R3027, R3028, R3030, R3031, R3038-3042, R3736, R3737
+**Requirements:** R3010, R3011, R3020-3025, R3027, R3028, R3030, R3031, R3038-3042, R3736, R3737, R4051, R4054
 
 The external-CLI directed hunt. The request doc's tag is a routing baton
 rewritten at each hop (the Fixer pattern): CLI → watcher → pool secretary →
@@ -77,3 +77,20 @@ Notes:
   the result doc itself (no Luhmann), still a tag flip that wakes the CLI.
 - Occupancy frees at 1.4.1, *before* the 1.4.2/1.4.3 branch, so neither a slow
   refine nor a raw relay holds a pool slot (R3024, R3026).
+
+## 3. Prep (no hunt)
+
+`--prep` stops after the enhance step (R4051-R4054). One synchronous round
+trip; no request doc, no tag baton, no agent.
+
+```
+3.1. ark bloodhound search --prep [CLUE...] [--file PATH|-] [--filter-files G]...  (R4051)
+     3.1.1. --raw with --prep → usage error, exit 2                                (R4054)
+     3.1.2. build the payload as for a hunt (globs anchored to the client cwd)    (R3193)
+     3.1.3. POST /bloodhound/prep {payload}                                         (R4051)
+3.2. Server.handleBloodhoundPrep: no Luhmann gate, no busy gate                     (R4051)
+     3.2.1. RecallWatcher.PrepHunt: scopeOf → renderSeed (per-paragraph, scoped)    (R4052)
+     3.2.2. buildPrepDoc: ## Search task + scope directive + ## Recall seed         (R4052)
+     3.2.3. return it as text/markdown; nothing written                            (R4053)
+3.3. CLI prints the body verbatim                                                   (R4054)
+```

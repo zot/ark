@@ -18,10 +18,10 @@ Opened by Bill, 2026-10-30.
 
 ## Status
 
-- [ ] **Item 1 — the instance.** **MEASURED (2026-10-30), see Item 1.**
-- [ ] **Item 2 — where ark sits in the process today.** **OPEN (not queued.)**
+- [ ] <a id="1"></a> **Item 1 — the instance.** **MEASURED (2026-10-30), see Item 1.**
+- [ ] <a id="2"></a> **Item 2 — where ark sits in the process today.** **OPEN (not queued.)**
       See Item 2.
-- [ ] **Item 3 — gaps as stencilled nodes in mini-spec.** **OPEN (not queued.)**
+- [ ] <a id="3"></a> **Item 3 — gaps as stencilled nodes in mini-spec.** **OPEN (not queued.)**
       Sent to mini-spec as a request 2026-10-30; the work is theirs. See Item 3.
 
 ## Parts

@@ -536,7 +536,7 @@ removed from scheduler.go — replaced by the log-based startup scan.
 Subscriptions retain: `--tag` (sigil-form, see
 [file-tag-filter.md](file-tag-filter.md)), `--file-tag`, path scoping
 through the `-files` filter stack (see
-[cli-commands.md](cli-commands.md#path-filters)), `--cancel`, `--list`,
+[cli-commands.md](cli-commands.md#path-filters--files)), `--cancel`, `--list`,
 `--stats`. `--value` is retired (T61–T63); the value-match piece
 is encoded in the `--tag` sigil.
 

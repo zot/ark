@@ -45,6 +45,8 @@ it).
 - [x] ~~**Item 13 — the refresh and sweep classify every file on the actor.**~~ **LANDED (2026-11-24 — `#286`.)**
       Split from Item 6 (2026-11-24). Measure first. `/mini-spec`. See Item 13.
 
+<a id="1"></a>
+
 ## Item 1
 
 `ark add` (`POST /add`) wraps `db.Add` in `SyncVoid`; `Add` calls
@@ -73,6 +75,8 @@ DECIDED (Bill, 2026-11-24): a file that fails to index is reported to the `ark a
 caller as baby food with a non-zero exit (R4024), not only logged. The same pass
 bounded a failed store's re-emit to once (R3425), which had been unbounded.
 
+<a id="2"></a>
+
 ## Item 2
 
 `ark scan` (`POST /scan`) and the post-schedule scan (`processScheduleItems`)
@@ -98,6 +102,8 @@ R3766 and `specs/db-write-actor.md`, which all name `ScanAsync`, and how long th
 rebuild walk holds the actor has not been measured. Worth its own part if a
 rebuild's `ark status` stall is ever seen. Nothing here touched Item 6's hashing.
 
+<a id="3"></a>
+
 ## Item 3
 
 `ark refresh` wraps `RefreshStale` in `SyncVoid`. `RefreshStale` prepares files
@@ -116,6 +122,8 @@ indexed with; the request waits off the actor and reports failures as `add` and
 its old content stays indexed. `DB.Refresh`, `RefreshStale`'s parallel path and
 `releaseAfterRefresh` (R3603) stay as the no-server path, which the CLI and five
 test files call. `StaleFiles()` still runs on the actor at the top: Item 6.
+
+<a id="4"></a>
 
 ## Item 4
 
@@ -146,6 +154,8 @@ and waiting off the actor, as `add` and `scan` now do, fixes both: the per-file
 path coalesces the save's scan with the watcher's. How the editor shows a
 failure is a Frictionless question for a separate `/ui-*` pass.
 
+<a id="5"></a>
+
 ## Item 5
 
 `tmp://` writes (`AddTmpFile`, `UpdateTmpFile`, `AppendTmpFile`) chunk on the DB
@@ -165,6 +175,8 @@ path, a path handed on at once) for little gain, so the recommendation is to
 reuse the extracted tags in the publish first, and to move only the callers the
 live slow-write log (R4036) shows costing something. One write runs on no actor
 at all: `pruneWatchdogDoc`, from the watcher goroutine (Item 8's direction).
+
+<a id="6"></a>
 
 ## Item 6
 
@@ -200,6 +212,8 @@ actor, so the listing goes through a private `fts.Copy()`; and `ChunkStats`
 does not qualify after all, since it groups by `Strategy` (as `ChatSessions`
 does), so both stay on `StaleFiles()`.
 
+<a id="7"></a>
+
 ## Item 7
 
 On 2026-10-23 the socket-to-reconcile-complete time was 27 s and 35 s on two
@@ -219,6 +233,8 @@ prevent. An `ark status` taking 5.4 s at that restart was most likely waiting
 for the socket (process start 17:03:55, socket 17:04:01). The same day `ark
 status` itself went from about 0.7 s idle to 57 ms, by summing its totals from
 microfts2's `FileSummaries` instead of decoding every file record.
+
+<a id="8"></a>
 
 ## Item 8
 
@@ -317,6 +333,8 @@ actor"), R4039-R4044 (R3673 retired by R4039), `design/crc-ConfigVendor.md` and
 `design/test-ConfigVendor.md`. One holder remains: the matcher's dotfiles flag,
 read off the actor by the add walk (gap O297).
 
+<a id="9"></a>
+
 ## Item 9
 
 Found 2026-11-02 while asking why `ark status` hangs while the log says
@@ -346,6 +364,8 @@ seconds to 1 second, and process start to reconcile complete took 13 seconds
 `ark status` during startup still waited 5.4 s, through the 5-second
 `sweeping` phase, which also runs on the actor: the next thing to measure.
 
+<a id="10"></a>
+
 ## Item 10
 
 The transaction audit run after Item 9 (2026-11-02) found the same
@@ -353,6 +373,8 @@ one-transaction-per-record loop on the other paths that store a walk's
 unresolved files: `DB.Scan`, which runs after any write that yields schedule
 items (`processScheduleItems`), `ScanAsync` (rebuild), and `addDirectory`
 (`ark add` of a directory). All three now go through `SyncUnresolved` (R3766).
+
+<a id="11"></a>
 
 ## Item 11
 
@@ -391,6 +413,8 @@ did), R4045 and `design/test-MentionScan.md`. Markdown extraction at 200 KB went
 from 46 ms to 13 ms, level with non-markdown; the 200 KB publish phase from
 about 48 to 14 ms.
 
+<a id="12"></a>
+
 ## Item 12
 
 Found by Item 5's measurement (#281, 2026-11-24). The scheduler's tmp log is
@@ -415,6 +439,8 @@ costs 4.3 ms (was 5.4 ms), median 1.1 ms. An append-only format would also need
 a compaction story, since the cap trim and spec-change markers rewrite earlier
 content. If a busy tag ever moves to `lifecycle = "tmp"`, the R4036 slow-write
 log will show it.
+
+<a id="13"></a>
 
 ## Item 13
 

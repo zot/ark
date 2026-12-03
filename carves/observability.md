@@ -17,23 +17,23 @@ A skeleton (Bill, 2026-10-07), restructured around generated paths (Bill,
 
 ## Status
 
-- [ ] **Item 1 — generated tmp:// paths.** **OPEN (not queued.)** The mechanism
+- [ ] <a id="1"></a> **Item 1 — generated tmp:// paths.** **OPEN (not queued.)** The mechanism
       the rest is built on. See Item 1.
-- [ ] **Item 2 — the state document.** **OPEN (not queued.)** A generator that
+- [ ] <a id="2"></a> **Item 2 — the state document.** **OPEN (not queued.)** A generator that
       people subscribe to, plus the identity header and its publishers.
-- [ ] **Item 3 — the CLI view.** **OPEN (not queued.)**
-- [ ] **Item 4 — the UI view.** **OPEN (not queued.)**
-- [ ] **Item 5 — the hunt path, as the testbed.** **OPEN (not queued.)** Filed
+- [ ] <a id="3"></a> **Item 3 — the CLI view.** **OPEN (not queued.)**
+- [ ] <a id="4"></a> **Item 4 — the UI view.** **OPEN (not queued.)**
+- [ ] <a id="5"></a> **Item 5 — the hunt path, as the testbed.** **OPEN (not queued.)** Filed
       by Bill, 2026-10-21. The first inspector: make bloodhound delegation
       visible (seats, hunts, queues, listeners) and fix what that shows. See
       Item 5.
-- [ ] **Item 6 — the PDF inspector.** **OPEN (not queued.)** Filed by Bill,
+- [ ] <a id="6"></a> **Item 6 — the PDF inspector.** **OPEN (not queued.)** Filed by Bill,
       2026-10-21. The second inspector: one path per indexed PDF, showing its
       anatomy. See Item 6.
-- [ ] **Item 7 — embedding and routing counts per file.** **OPEN (not queued.)**
+- [ ] <a id="7"></a> **Item 7 — embedding and routing counts per file.** **OPEN (not queued.)**
       Filed by Bill, 2026-10-25. `ark files --status --detail` also shows each
       file's `EC` and `X` record counts. `/mini-spec`. See Item 7.
-- [ ] **Item 8 — the watch tree inspector.** **OPEN (not queued.)** Filed by
+- [ ] <a id="8"></a> **Item 8 — the watch tree inspector.** **OPEN (not queued.)** Filed by
       Bill, 2026-10-28, while fixing windows-support 8.5 (#181). A generated
       path showing what the watcher watches against what it should, and the
       difference. See Item 8.

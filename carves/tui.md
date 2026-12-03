@@ -66,6 +66,8 @@ naming, because the runner is mostly assembly:
 What the runner lacks is an emulator *it* can read: its Lua lives in Go, and Go
 cannot run xterm.js.
 
+<a id="1"></a>
+
 ## Item 1
 
 A screen model: feed it the child's output, ask it for the grid of characters
@@ -105,6 +107,8 @@ nothing of it ships in the binary and the single-binary rule holds. A
 disagreement is a finding about one emulator or the other, and the recorded
 session is its reproduction.
 
+<a id="2"></a>
+
 ## Item 2
 
 The runner core in Go, over `pty_backend`: launch a command at a size, answer the
@@ -118,6 +122,8 @@ inside `ark serve`. In-process is the default reading, since a test runner shoul
 not need a server to exist; the server only matters if a script wants ark itself
 running, which is a separate process the script can start.
 
+<a id="3"></a>
+
 ## Item 3
 
 The script vocabulary, in Lua: something like `spawn`, `type`, `press`,
@@ -130,6 +136,8 @@ Open: which Lua state runs it (a fresh gopher-lua state per script is the
 simplest), and how much of `lua-api.md`'s vocabulary is shared rather than
 parallel.
 
+<a id="4"></a>
+
 ## Item 4
 
 A verb (shape to settle: `ark tui run SCRIPT.lua`) whose output is baby food: per
@@ -137,6 +145,8 @@ step, what was sent, what was waited for, and the screen when it mattered, as
 fenced text grids, with a failing step showing the last screen and what it was
 waiting for. That makes the runner usable by an agent exactly as Playwright's
 snapshots are, which is half its point.
+
+<a id="5"></a>
 
 ## Item 5
 

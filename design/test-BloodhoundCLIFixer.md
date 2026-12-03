@@ -248,3 +248,15 @@ empty pool; `sweepRequests()`. (b) same but pool at `pool_max` (3 busy). (c) a r
 **Expected:** (a) exactly one `stand-up`/`bloodhound` directive queued; (b) none (no
 room); (c) none (under threshold).
 **Refs:** crc-RecallWatcher.md, seq-bloodhound-cli.md#2.1.3
+
+## Test: prep returns the hunt doc and writes nothing (DB integration)
+**Purpose:** `--prep` stops after enhance: the doc carries the search task, the scope directive and the Recall seed, but no routing tag and no crank handle, and nothing is stored (R4051-R4053).
+**Input:** a real DB and librarian (`setupConnections`); `PrepHunt` on a payload with a clue and one `filter-files:` glob.
+**Expected:** the doc starts with `## Search task`, holds the clue, the `-with -files` scope directive and `## Recall seed`; it holds no `@ark-secretary-work` and none of the crank handle; `db.TmpFiles()` is unchanged.
+**Refs:** crc-RecallWatcher.md, crc-RecallAgentBuilder.md, seq-bloodhound-cli.md#3.2.1, seq-bloodhound-cli.md#3.2.2
+**Code:** bloodhound_cli_test.go
+**Alarm:** 2
+**Fire alarm:** two injections, run separately. (a) make `buildPrepDoc` append `searchCrankHandle` as `buildSearchTask` does; red is the leak assertion naming the crank-handle text. (b) make `PrepHunt` drop the scope (build the request without its globs); red is the missing `-with -files` scope directive.
+**Inject:** recall_agent_builder.go:buildPrepDoc, recall_watcher_cli.go:PrepHunt
+@alarm-hash: e68c2410568d8d73
+**Pulled:** 2026-12-01 — 2026-12-01 — rang, both injections: (a) leak assertion named "You are the bloodhound" and "recall close"; (b) "prep doc missing -with -files". Restores byte-identical.

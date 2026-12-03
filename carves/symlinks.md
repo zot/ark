@@ -17,30 +17,30 @@ does not.
 - [ ] **Item 3 — say what happened.** **NOT VERIFIED.** The `U`-record half is
       in; whether the error text distinguishes absent from unindexed from
       aliased, and whether links log at `-v`, has never been checked.
-- [ ] **Item 4 — fail fast when onboarding does not take.** **NOT VERIFIED**, and
+- [ ] <a id="4"></a> **Item 4 — fail fast when onboarding does not take.** **NOT VERIFIED**, and
       the most misreadable line here: the broken bootstrap *path* was repaired,
       which is the symptom — a failed bootstrap *stopping* the agent is a
       different requirement and is not built.
-- [x] ~~**Item 5 — the verification tiers (R3382, R3384–R3388).**~~ **LANDED (`4c6e974`, 2026-08-04.)**
+- [x] <a id="5"></a> ~~**Item 5 — the verification tiers (R3382, R3384–R3388).**~~ **LANDED (`4c6e974`, 2026-08-04.)**
       Postdates the split below, which is why it appears in no item description
       there.
-- [x] ~~**Item 6 — the CLI `--links` / `--nolinks` selector.**~~ **LANDED (`cd70fce`, 2026-08-05.)**
+- [x] <a id="6"></a> ~~**Item 6 — the CLI `--links` / `--nolinks` selector.**~~ **LANDED (`cd70fce`, 2026-08-05.)**
       R3375–R3380 all carry code references now, and the two designed cases
       riding on it are written. Left behind: **O213**, the two `--status` doors
       matching with different semantics — found because R3376 had to be written
       once per door.
-- [ ] **Item 7 — search results and `/content` can disagree about a moved routing.** **OPEN (#120.)**
+- [ ] <a id="7"></a> **Item 7 — search results and `/content` can disagree about a moved routing.** **OPEN (#120.)**
       Behavioural, not merely unproven.
-- [ ] **Item 8 — a test harness that builds a whole `*DB`.** **OPEN (#121.)**
+- [ ] <a id="8"></a> **Item 8 — a test harness that builds a whole `*DB`.** **OPEN (#121.)**
       Three gaps now want it — O199, O203, O210 — where two did before.
-- [x] ~~**Item 9 — a file deleted or moved while the server watches stays indexed.**~~ **LANDED (2026-11-04 — `#211`.)**
+- [x] <a id="9"></a> ~~**Item 9 — a file deleted or moved while the server watches stays indexed.**~~ **LANDED (2026-11-04 — `#211`.)**
       Closed as **not reproduced**: no live case, and the rig's shapes are all
       removed on current code. See Item 9.
-- [x] ~~**Item 10 — reconcile removes vanished files; an emptied source refuses startup.**~~ **LANDED (2026-11-04 — `#212`.)**
+- [x] <a id="10"></a> ~~**Item 10 — reconcile removes vanished files; an emptied source refuses startup.**~~ **LANDED (2026-11-04 — `#212`.)**
       `/mini-spec`. Retires R45. See Item 10.
-- [ ] **Item 11 — the embedder re-queues an unreadable chunk on every start.**
+- [ ] <a id="11"></a> **Item 11 — the embedder re-queues an unreadable chunk on every start.**
       **OPEN (not queued.)** See Item 11.
-- [x] ~~**Item 12 — the app drops its missing-file UI.**~~ **LANDED (2026-11-23 — `#214`.)**
+- [x] <a id="12"></a> ~~**Item 12 — the app drops its missing-file UI.**~~ **LANDED (2026-11-23 — `#214`.)**
       `/ui-fast`. See Item 12.
 
 Accepted residue, not a part: **O196**, the watch-loop filter's two escaping
@@ -730,12 +730,16 @@ that closed it asserts the two paths **agree** rather than testing either alone.
 The split as originally written. Items 5–8 are absent by construction: they
 postdate it, and their scope is stated in the `## Status` block instead.
 
+<a id="1"></a>
+
 **Item 1** (`/mini-spec`). The link record class, scan
 recording of both file and directory symlinks, and component-wise prefix
 resolution. Promotes `checkpoint.go`'s `resolvePath` to a shared helper.
 Requires `specs/record-formats.md` and the `arkLabels` allowlist in
 `status -db`; a record class added without its label makes the diagnostic
 report a silent zero, which is precisely the failure mode this carve is about.
+
+<a id="2"></a>
 
 **Item 2** (`/mini-spec`). `DB.Fetch`, `IsIndexed`,
 `ReadSourceFile`, `config.go:791` for `dir=`, `@ext` target resolution,
@@ -757,6 +761,8 @@ Silent in the worst available way: an `@ext` route that never fires is
 indistinguishable from one nobody wrote, which is the same shape as the
 three-month `@ext` routing outage. This is why the scope is every door rather
 than `fetch`.
+
+<a id="3"></a>
 
 **Item 3** (`/mini-spec`, foldable into 1 or 2).
 Distinguish absent from unindexed from aliased in the error text, and log

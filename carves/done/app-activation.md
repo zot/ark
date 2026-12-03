@@ -9,12 +9,12 @@ directory link per app and have the runtime read apps where they sit.
 
 ## Status
 
-- [x] ~~**Item 1 — runtime discovers apps per directory.**~~ **LANDED (2026-10-07 — `#138`.)**
-- [x] ~~**Item 2 — per-app static serving.**~~ **LANDED (2026-10-07 — `#138`.)**
-- [x] ~~**Item 3 — the bundle ships no symlinks.**~~ **LANDED (2026-10-07 — `#138`.)**
-- [x] ~~**Item 4 — one-link `linkapp` and startup repair.**~~ **LANDED (2026-10-07 — `#138`.)**
-- [x] ~~**Item 5 — conflict surfaces.**~~ **LANDED (2026-10-13 — `#140`.)**
-- [x] ~~**Item 6 — the mcp app tail.**~~ **LANDED (2026-10-12 — `#138`.)**
+- [x] <a id="1"></a> ~~**Item 1 — runtime discovers apps per directory.**~~ **LANDED (2026-10-07 — `#138`.)**
+- [x] <a id="2"></a> ~~**Item 2 — per-app static serving.**~~ **LANDED (2026-10-07 — `#138`.)**
+- [x] <a id="3"></a> ~~**Item 3 — the bundle ships no symlinks.**~~ **LANDED (2026-10-07 — `#138`.)**
+- [x] <a id="4"></a> ~~**Item 4 — one-link `linkapp` and startup repair.**~~ **LANDED (2026-10-07 — `#138`.)**
+- [x] <a id="5"></a> ~~**Item 5 — conflict surfaces.**~~ **LANDED (2026-10-13 — `#140`.)**
+- [x] <a id="6"></a> ~~**Item 6 — the mcp app tail.**~~ **LANDED (2026-10-12 — `#138`.)**
 
 <a id="problems"></a>
 ## The three problems

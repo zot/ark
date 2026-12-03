@@ -93,3 +93,14 @@ func TestBuildSearchPayload(t *testing.T) {
 		t.Errorf("--raw should add curate:false:\n%q", pr)
 	}
 }
+
+// Test: test-BloodhoundCLI.md | R4054
+func TestSearchModeErrorRawAndPrepExclusive(t *testing.T) {
+	for _, c := range []struct{ raw, prep, wantErr bool }{
+		{false, false, false}, {true, false, false}, {false, true, false}, {true, true, true},
+	} {
+		if got := searchModeError(c.raw, c.prep) != nil; got != c.wantErr {
+			t.Errorf("searchModeError(raw=%v, prep=%v) error=%v, want %v", c.raw, c.prep, got, c.wantErr)
+		}
+	}
+}

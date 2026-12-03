@@ -127,7 +127,7 @@ No alarm of its own: swapping truncation before the commit did not turn it red (
 **Fire alarm:** trust the record whatever its transaction id (drop the txid comparison in lowFillBucket); red is the stale record's fts 0.10 still returned
 **Inject:** compact.go:lowFillBucket
 @alarm-hash: e483782de275a857
-**Pulled:** 2026-11-05 — 2026-11-05 — rang — re-pulled after #221 moved lowFillBucket: the TxID check dropped, TestFillCheckTrustsOnlyACurrentRecord red, `stale record: got "fts" 0.10 <nil>, want the walked fills`; restored clean *Earlier —* 2026-11-05 — rang — txid comparison dropped in lowFillBucket: TestFillCheckTrustsOnlyACurrentRecord red, the stale record's fts 0.10 still returned; restored clean
+**Pulled:** 2026-11-05 — rang — re-pulled after #221 moved lowFillBucket: the TxID check dropped, TestFillCheckTrustsOnlyACurrentRecord red, `stale record: got "fts" 0.10 <nil>, want the walked fills`; restored clean *Earlier —* 2026-11-05 — rang — txid comparison dropped in lowFillBucket: TestFillCheckTrustsOnlyACurrentRecord red, the stale record's fts 0.10 still returned; restored clean
 
 ## Test: closing the DB writes the fill record
 **Purpose:** DB.Close records each counted bucket's fill with the id of the transaction that wrote it (R3838)

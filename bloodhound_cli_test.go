@@ -730,3 +730,29 @@ func TestSeedInputs(t *testing.T) {
 		t.Errorf("seedK(100) = %d, want cap %d", got, bloodhoundSeedKCap)
 	}
 }
+
+// Prep stops after enhance: the doc is the hunt minus the pool-only parts, and
+// building it stores nothing.
+// Test: test-BloodhoundCLIFixer.md | R4051, R4052, R4053
+func TestPrepHuntReturnsDocAndWritesNothing(t *testing.T) {
+	l, db, _ := setupConnections(t)
+	w := NewRecallWatcher(db, l, db.store, NewRecallAgentBuilder(db))
+	before := len(db.TmpFiles())
+	doc := w.PrepHunt("scope: all\ndepth: lookup\nwant: passages\nfilter-files: /proj/**\n\nfrench indian fusion\n")
+	if !strings.HasPrefix(doc, "## Search task\n") {
+		t.Errorf("prep doc must open with an uncookied ## Search task, got %q", firstLine(doc))
+	}
+	for _, want := range []string{"french indian fusion", "-with -files '/proj/**'", "## Recall seed"} {
+		if !strings.Contains(doc, want) {
+			t.Errorf("prep doc missing %q", want)
+		}
+	}
+	for _, leak := range []string{"@ark-secretary-work", "You are the bloodhound", "recall close"} {
+		if strings.Contains(doc, leak) {
+			t.Errorf("prep doc leaked pool-only text %q", leak)
+		}
+	}
+	if after := len(db.TmpFiles()); after != before {
+		t.Errorf("prep must store nothing: tmp files %d → %d", before, after)
+	}
+}

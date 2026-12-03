@@ -18,29 +18,29 @@ surface was worth redrawing on every platform, not just Windows.
 
 ## Status
 
-- [x] ~~**Item 1 — `ark setup` is the only install verb.**~~ **LANDED (2026-10-04, #136.)** Idempotent on
+- [x] <a id="1"></a> ~~**Item 1 — `ark setup` is the only install verb.**~~ **LANDED (2026-10-04, #136.)** Idempotent on
       a marker, self-copies into `~/.ark`, creates the database, links into
       `~/.claude/`.
-- [x] ~~**Item 2 — `ark setup --local`.**~~ **LANDED (2026-10-04, #136.)** Project-scoped links on an
+- [x] <a id="2"></a> ~~**Item 2 — `ark setup --local`.**~~ **LANDED (2026-10-04, #136.)** Project-scoped links on an
       existing install.
-- [x] ~~**Item 3 — retire the old copies and report duplicate names.**~~ **LANDED (2026-10-04, #136.)**
-- [ ] **Item 4 — retire `ark init`, `ark install`, `ark ui install`.** **OPEN (not queued.)**
+- [x] <a id="3"></a> ~~**Item 3 — retire the old copies and report duplicate names.**~~ **LANDED (2026-10-04, #136.)**
+- [ ] <a id="4"></a> **Item 4 — retire `ark init`, `ark install`, `ark ui install`.** **OPEN (not queued.)**
       Includes the docs sweep.
-- [x] ~~**Item 5 — `ark update`, manifest-aware.**~~ **LANDED (2026-10-04, #136.)** Needs Item 1's
+- [x] <a id="5"></a> ~~**Item 5 — `ark update`, manifest-aware.**~~ **LANDED (2026-10-04, #136.)** Needs Item 1's
       manifest and the Windows exe-replacement dance.
-- [ ] **Item 6 — audit `init`'s flags against `ark.toml`.** **OPEN (not queued.)** Not verified:
+- [ ] <a id="6"></a> **Item 6 — audit `init`'s flags against `ark.toml`.** **OPEN (not queued.)** Not verified:
       Measure before Item 4 drops the verb.
-- [ ] **Item 7 — bundle whole skill directories.** **OPEN (not queued.)** The Makefile ships
+- [ ] <a id="7"></a> **Item 7 — bundle whole skill directories.** **OPEN (not queued.)** The Makefile ships
       `SKILL.md` alone, and the `ui-*` skills are built from a hand-kept duplicate
       (refreshed 2026-09-24, but still a second copy that can drift).
-- [ ] **Item 8 — message to Frictionless.** **OPEN (not queued.)** Drafted, not sent (three
+- [ ] <a id="8"></a> **Item 8 — message to Frictionless.** **OPEN (not queued.)** Drafted, not sent (three
       unknowns listed under "Before sending"). Its skill
       install is hardcoded, per-file, copying, and project-scoped, and it
       creates symlinks; the Frictionless-side halves of Items 3, 7, and
       Windows Item 3.
-- [x] ~~**Item 9 — the theme block makes bundled html read as user-modified.**~~ **LANDED (2026-10-28 — `#187`.)** Filed by Bill, 2026-10-21, from the windows-support 9.2 run.
+- [x] <a id="9"></a> ~~**Item 9 — the theme block makes bundled html read as user-modified.**~~ **LANDED (2026-10-28 — `#187`.)** Filed by Bill, 2026-10-21, from the windows-support 9.2 run.
       Not Windows-specific; re-measured on Linux 2026-10-28. See Item 9.
-- [ ] **Item 10 — a file link under a refreshable root is written through.**
+- [ ] <a id="10"></a> **Item 10 — a file link under a refreshable root is written through.**
       **OPEN (not queued.)** Found 2026-10-28 beside Item 9. See Item 10.
 
 Preconditions, no checkbox: the portable directory-link helper (symlink on Unix,

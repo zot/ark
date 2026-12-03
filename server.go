@@ -677,6 +677,7 @@ func Serve(dbPath string, opts ServeOpts) error {
 	// External CLI directed hunt (bloodhound-CLI S3): submit + blocking result.
 	mux.HandleFunc("POST /bloodhound/search", srv.handleBloodhoundSearch)
 	mux.HandleFunc("GET /bloodhound/result", srv.handleBloodhoundResult)
+	mux.HandleFunc("POST /bloodhound/prep", srv.handleBloodhoundPrep)
 	// Luhmann's result stencil (bloodhound-CLI S4): append one curated finding /
 	// flip the result tag. R3027, R3028
 	mux.HandleFunc("POST /bloodhound/add", srv.handleBloodhoundAdd)
@@ -3783,6 +3784,31 @@ func (srv *Server) handleBloodhoundSearch(w http.ResponseWriter, r *http.Request
 		return
 	}
 	writeJSON(w, map[string]string{"id": id})
+}
+
+// handleBloodhoundPrep answers `ark bloodhound search --prep`: the prepared
+// hunt doc, built and returned in one round trip. It skips the Luhmann gate
+// (R3020) and the busy gate (R3022) because it borrows neither Luhmann nor a
+// pool slot, and it opens no request doc, so nothing is left to reap.
+// CRC: crc-Server.md | Seq: seq-bloodhound-cli.md#3.2 | R4051, R4053
+func (srv *Server) handleBloodhoundPrep(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Payload string `json:"payload"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if strings.TrimSpace(req.Payload) == "" {
+		http.Error(w, "payload required", http.StatusBadRequest)
+		return
+	}
+	if srv.recallWatcher == nil {
+		http.Error(w, "recall watcher not running", http.StatusServiceUnavailable)
+		return
+	}
+	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
+	w.Write([]byte(srv.recallWatcher.PrepHunt(req.Payload)))
 }
 
 // handleBloodhoundResult blocks until the hunt's result tag fires or the timeout

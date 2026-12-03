@@ -16,7 +16,8 @@ it, which needs a DOM the package's `node --test` suite does not have.
 **Alarm:** 1
 **Fire alarm:** leave `group.polarity` unset in setGroupPolarity, the original defect's effect; both tests go red, `expected: 'without' actual: 'with'`
 **Inject:** ark-search/src/filter-polarity.ts:setGroupPolarity
-**Pulled:** 2026-11-30 — rang: with `group.polarity` left unset both tests failed, `expected: 'without' actual: 'with'`; restored clean
+@alarm-hash: 59997e2846d28192
+**Pulled:** 2026-12-01 — re-pulled to fingerprint under minispec #145: with `group.polarity` left unset, both tests red, `expected: 'without' actual: 'with'`; restored clean *Earlier —* 2026-11-30 — rang: with `group.polarity` left unset both tests failed, `expected: 'without' actual: 'with'`; restored clean
 
 ## Test: every row of an OR group follows the group
 **Purpose:** an OR group has one polarity, so its rows all show it

@@ -737,6 +737,18 @@ func (w *RecallWatcher) enhanceRequestDoc(path, composite string) error {
 	})
 }
 
+// PrepHunt is the enhance step with nothing around it, for `ark bloodhound
+// search --prep`: seed the clue within its file scope exactly as a pooled hunt
+// is seeded, and return the doc. No pool, no Luhmann, no request doc, no write —
+// the doc exists only in the return value. The payload arrives straight from
+// the client, so it carries no escaped clue tags to undo.
+// CRC: crc-RecallWatcher.md | Seq: seq-bloodhound-cli.md#3.2.1 | R4051, R4052, R4053
+func (w *RecallWatcher) PrepHunt(payload string) string {
+	filter, exclude := scopeOf(payload)
+	req := bloodhoundReq{payload: payload, filterFiles: filter, excludeFiles: exclude}
+	return buildPrepDoc(w.renderSeed(req), req)
+}
+
 // RegisterPoolSecretary records a nonce as a pending pool secretary of `class`
 // (R3033, R3299) and pumps any waiting work to it. Called by the reserve-nonce
 // --luhmann handler: the reservation doubles as pool registration, so the Fixer

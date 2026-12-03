@@ -74,6 +74,8 @@ and the structural denial of `serve`/`stop`/`restart` (2026-06-10); baby-food
 output from the messaging tools (#128, 2026-09-17). None of them touched the
 denial text, the missing verb, or the shape of the messenger's report.
 
+<a id="1"></a>
+
 ## Item 1
 
 The guard's denial names the reason and the alternative, one line per case:
@@ -106,6 +108,8 @@ allow rules held in every incident above.
 `hermes-messaging.md` should say the same things in the same words, so the
 denial and the skill file agree.
 
+<a id="2"></a>
+
 ## Item 2
 
 Two changes to `ark message`, one pass:
@@ -123,6 +127,8 @@ Two changes to `ark message`, one pass:
   claim a status it never set.
 
 `specs/cli-commands.md` and `specs/messaging.md` follow.
+
+<a id="3"></a>
 
 ## Item 3
 
@@ -165,6 +171,8 @@ code:
 
 The early messaging design notes were triaged by name and date, not read.
 Every hit is now folded in or closed, so the sweep is done.
+
+<a id="4"></a>
 
 ## Item 4
 

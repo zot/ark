@@ -18,6 +18,8 @@ the measurements stay in that carve; this one carries what is left.
 - [x] ~~**Item 2 — the WSL2 bridge's unmeasured edges.**~~ **LANDED (2026-11-23 — `#268`.)**
       Gaps O221, O222, O246. See Item 2.
 
+<a id="1"></a>
+
 ## Item 1
 
 The package exists and works through a local manifest: an `exe` installer that
@@ -44,6 +46,8 @@ Already settled, so not to be reopened when this is picked up:
 
 Not examined: the review process itself, and whether reviewers accept an `exe`
 installer whose work is done by an internal verb of the program it installs.
+
+<a id="2"></a>
 
 ## Item 2
 

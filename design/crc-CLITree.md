@@ -1,5 +1,5 @@
 # CLITree
-**Requirements:** R2916-2929, R2931, R2932, R2953, R2956, R2957, R2960, R3010, R3021, R3022, R3027, R3029, R3033, R3037, R3038, R3040, R3046, R3048, R3056, R3077, R3084-3089, R3094, R3105, R3129, R3133, R3191, R3204-3206, R3246, R3256, R3258, R3270, R3312-3320, R3322, R3439, R3895, R3896, R3921
+**Requirements:** R2916-2929, R2931, R2932, R2953, R2956, R2957, R2960, R3010, R3021, R3022, R3027, R3029, R3033, R3037, R3038, R3040, R3046, R3048, R3056, R3077, R3084-3089, R3094, R3105, R3129, R3133, R3191, R3204-3206, R3246, R3256, R3258, R3270, R3312-3320, R3322, R3439, R3895, R3896, R3921, R4051, R4054
 
 The `urfave/cli` v3 command-tree builder and router. Assembles ark's
 commands as a `*cli.Command` tree whose `--help` is generated from the
@@ -228,8 +228,10 @@ CLITree owns how those bodies are *reached* and how their help is
   post-migration growth added as tree nodes like any other. A new `ark
   bloodhound` group in `cmd/ark/bloodhound_cli.go` carries `search
   [CLUE...] [--file PATH|-] [--filter-files G]... [--exclude-files G]...
-  [--wait] [--timeout S] [--raw] [--markdown]` (create the
-  request doc + subscribe + block + print, R3021/R3022/R3029) and `add --result --loc --note
+  [--wait] [--timeout S] [--raw | --prep] [--markdown]` (create the
+  request doc + subscribe + block + print, R3021/R3022/R3029; `--prep`
+  instead posts the payload to `POST /bloodhound/prep` and prints the
+  returned markdown verbatim, with no wait, R4051/R4054) and `add --result --loc --note
   [--chunk] | --result --done` (Luhmann's result stencil — one curated JSON
   line per call, `--done` writes the result doc + flips its tag, R3027). A new `next
   [--first|--force] [--keepalive N]` node joins the existing `luhmann`
@@ -238,6 +240,9 @@ CLITree owns how those bodies are *reached* and how their help is
   its declarations; the `search` and `next` blocking bodies own their
   stubborn-plumbing redial (crc-CLI.md) — CLITree only routes and generates
   their help.
+- Search modes (R4054): `searchModeError(raw, prep)` is the one check
+  that `--raw` and `--prep` were not both given (they name different
+  stopping points); the body exits 2 with the message.
 - Hunt scope (R3191, R3193): `bloodhound search`'s repeatable
   `--filter-files` / `--exclude-files` carry `search -files` semantics, so
   the body anchors unanchored globs to the **client's** cwd via the shared

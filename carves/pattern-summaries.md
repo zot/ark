@@ -15,10 +15,10 @@ a work list: the patterns themselves live outside this repository.
 
 ## Status
 
-- [x] ~~**Item 1 — the actor-turn pattern.**~~ **LANDED (fossil `5a432197`,
+- [x] <a id="1"></a> ~~**Item 1 — the actor-turn pattern.**~~ **LANDED (fossil `5a432197`,
       2026-10-28.)** Named Hall Pass (by Daneel), with its links. See Item 1.
-- [x] ~~**Item 2 — measure summary/body drift across the collection.**~~ **LANDED (2026-10-28 — `#189`.)** A measurement, not a rewrite. See Item 2.
-- [ ] **Item 3 — give the 41 summaries what they lack.** **OPEN (not queued.)**
+- [x] <a id="2"></a> ~~**Item 2 — measure summary/body drift across the collection.**~~ **LANDED (2026-10-28 — `#189`.)** A measurement, not a rewrite. See Item 2.
+- [ ] <a id="3"></a> **Item 3 — give the 41 summaries what they lack.** **OPEN (not queued.)**
       Long-term: a few at a time, now and then, until the list is done (Bill,
       2026-10-28). See Item 3.
 

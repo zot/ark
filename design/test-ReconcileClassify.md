@@ -25,7 +25,7 @@ actor is stuck in it and the probe fails. It rings because that read comes first
 only the first reader of the trapped file.
 **Inject:** server.go:doReconcile
 @alarm-hash: fa15de44386875b7
-**Pulled:** 2026-11-24 — 2026-11-24 — rang. StaleFiles on the actor in doReconcile before the walk: "the DB actor did not answer while the reconcile was reading an indexed file". Restore cmp-identical.
+**Pulled:** 2026-11-24 — rang. StaleFiles on the actor in doReconcile before the walk: "the DB actor did not answer while the reconcile was reading an indexed file". Restore cmp-identical.
 
 ## Test: `ark refresh` classifies off the actor
 **Purpose:** R4048. While `RefreshOffActor`'s classification is stuck reading a
@@ -44,7 +44,7 @@ sees only the first reader of the trapped file, which is released before any
 later one reads it.
 **Inject:** db.go:RefreshOffActor
 @alarm-hash: 8f1f79b682a7e6a8
-**Pulled:** 2026-11-24 — 2026-11-24 — rang. StaleFiles moved back inside the Sync: "the DB actor did not answer while `ark refresh` was reading an indexed file". A first injection that added an on-actor call and kept the off-actor one did not ring (the test sees only the first reader); recorded in the alarm prose, not counted. Restore cmp-identical.
+**Pulled:** 2026-11-24 — rang. StaleFiles moved back inside the Sync: "the DB actor did not answer while `ark refresh` was reading an indexed file". A first injection that added an on-actor call and kept the off-actor one did not ring (the test sees only the first reader); recorded in the alarm prose, not counted. Restore cmp-identical.
 
 ## Test: a swept file is not re-scanned
 **Purpose:** R4046. The sweep and the refresh act on one classification, and a
@@ -62,7 +62,7 @@ instead of what the sweep left (`db.sweepFrom(statuses, cfg)` result ignored).
 The stale `.txt` is re-scanned and is indexed again.
 **Inject:** db.go:applyReconcileStatuses
 @alarm-hash: 4874bddf39d2fe10
-**Pulled:** 2026-11-24 — 2026-11-24 — rang. refreshFrom handed all statuses instead of what sweepFrom left: "a file the sweep removed was scanned back into the index". Restore cmp-identical.
+**Pulled:** 2026-11-24 — rang. refreshFrom handed all statuses instead of what sweepFrom left: "a file the sweep removed was scanned back into the index". Restore cmp-identical.
 
 ## Test: a vanished file that is back is kept
 **Purpose:** R4049. A batch re-checks its files on the write actor: one back on
@@ -76,4 +76,4 @@ disk stays indexed, one still gone is removed.
 The present file is removed.
 **Inject:** db.go:removeVanished
 @alarm-hash: cd9e30d66d00787e
-**Pulled:** 2026-11-24 — 2026-11-24 — rang. removeVanished without the re-stat: "a file back on disk before its removal ran was removed anyway". Past the list: dropping RefreshOffActor's wait on the removal channels rang TestRefreshOffActorRemovesVanished ("a file that vanished from disk is still indexed after the refresh"). Restores cmp-identical.
+**Pulled:** 2026-11-24 — rang. removeVanished without the re-stat: "a file back on disk before its removal ran was removed anyway". Past the list: dropping RefreshOffActor's wait on the removal channels rang TestRefreshOffActorRemovesVanished ("a file that vanished from disk is still indexed after the refresh"). Restores cmp-identical.

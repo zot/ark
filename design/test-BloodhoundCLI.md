@@ -45,3 +45,15 @@ chunk; the note text present on each; valid markdown (no raw JSON braces).
 skipped rather than aborting the whole render (R3037).
 **Input:** two lines, the first valid, the second not JSON.
 **Expected:** the valid finding renders; the render returns without error.
+
+## Test: --raw and --prep are exclusive
+**Purpose:** the two stopping points cannot be asked for together (R4054).
+**Input:** `searchModeError` over the four combinations of `raw` and `prep`.
+**Expected:** an error only when both are set; nil otherwise.
+**Refs:** crc-CLITree.md, seq-bloodhound-cli.md#3.1.1
+**Code:** cmd/ark/bloodhound_cli_test.go
+**Alarm:** 1
+**Fire alarm:** make `searchModeError` always return nil; red is the both-set case reporting no error.
+**Inject:** cmd/ark/bloodhound_cli.go:searchModeError
+@alarm-hash: 04d4030e606ab789
+**Pulled:** 2026-12-01 — 2026-12-01 — rang: searchModeError(raw=true, prep=true) error=false, want true. Restore byte-identical.

@@ -15,11 +15,11 @@ Opened by Bill, 2026-11-19.
 
 ## Status
 
-- [x] ~~**Item 1 — take the released Frictionless and ui-engine.**~~ **DISCHARGED (7905fa4, 2026-11-20.)** frictionless v0.33.0, ui-engine v0.24.0 and microfts2 v0.8.0 in go.mod; `GOWORK=off` builds.
+- [x] <a id="1"></a> ~~**Item 1 — take the released Frictionless and ui-engine.**~~ **DISCHARGED (7905fa4, 2026-11-20.)** frictionless v0.33.0, ui-engine v0.24.0 and microfts2 v0.8.0 in go.mod; `GOWORK=off` builds.
       Waits on their releases. Gates ark's own release, not the work below. See Item 1.
-- [x] ~~**Item 2 — use the shared checkpoint package and delete ark's copy.**~~ **LANDED (2026-11-23 — `#265`.)**
+- [x] <a id="2"></a> ~~**Item 2 — use the shared checkpoint package and delete ark's copy.**~~ **LANDED (2026-11-23 — `#265`.)**
       `/mini-spec`. Buildable now through `go.work`; releasable after Item 1. See Item 2.
-- [x] ~~**Item 3 — decide how the `arkCmd` sites leave `ui.exec`.**~~ **DECIDED (Bill, 2026-11-20.)**
+- [x] <a id="3"></a> ~~**Item 3 — decide how the `arkCmd` sites leave `ui.exec`.**~~ **DECIDED (Bill, 2026-11-20.)**
       `ui.execAsync` now, host ops later. See Item 3's decisions.
 - **Item 4 — move the `arkCmd` sites.** **SPLIT (Bill, 2026-11-20.)** No checkbox: the
       subparts carry the state.
@@ -34,10 +34,10 @@ Opened by Bill, 2026-11-19.
         `arkExec(method, path, body, cb)` is the one door, on `ui.arkOp`; `arkCmd` and `arkJSON`
         are gone, and no `execAsync` or `ARK_BIN` is left under `apps/ark/`. Checked live; Fossil
         `checkpoint local` done; in git as 78b3dc5.
-- [x] ~~**Item 5 — tell Frictionless when no `ui.exec` caller remains.**~~ **SENT (Bill, 2026-11-20.)**
+- [x] <a id="5"></a> ~~**Item 5 — tell Frictionless when no `ui.exec` caller remains.**~~ **SENT (Bill, 2026-11-20.)**
       Appended to ark's response to `ark-execasync`, which went to completed. See Item 5.
 - **Item 6 — decide whether to import `applink` in place of `dirlink.go`.** **DECIDED (Bill, 2026-11-23.)** See Item 6.
-  - [x] ~~**6.1 — app activation runs on `applink`; `dirlink.go` keeps only what `~/.claude` linking needs.**~~ **LANDED (2026-11-23 — `#266`.)**
+  - [x] <a id="6.1"></a> ~~**6.1 — app activation runs on `applink`; `dirlink.go` keeps only what `~/.claude` linking needs.**~~ **LANDED (2026-11-23 — `#266`.)**
         `/mini-spec`. See Item 6.
 
 ## The parts
@@ -121,6 +121,8 @@ host ops, which then changes mostly which function each site calls.
 **Item 4.** Carries out Item 3's decision, in two passes kept apart as CLAUDE.md
 asks of mini-spec and Frictionless work.
 
+<a id="4.1"></a>
+
 **4.1** moves all 24 calls to `ui.execAsync(target, field, argv [, cb])`, which
 runs `argv` off the executor (no shell, arguments verbatim), writes stdout to
 `target[field]` or the error to `target[field .. "Error"]`, then calls
@@ -129,6 +131,8 @@ seconds when set, 0 for none). Every call site loses its synchronous return
 value: `arkJSON`'s callers (`loadConfig`, `applyWhy`) and `checkServer` read a
 result, and the chat-source setup chains up to eight config edits before a
 reload, so order has to be kept by chaining.
+
+<a id="4.2"></a>
 
 **4.2** replaces those calls with host ops. Frictionless answered
 `ark-flib-hostop-access` on 2026-11-20 with a per-session hook on flib's `Runtime`,

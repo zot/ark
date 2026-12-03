@@ -85,7 +85,7 @@ downgrading an install.
 **Fire alarm:** reverse the version comparison; the installed-newer row swaps (a downgrade). And drop the release-version check; the `dev` row only registers
 **Inject:** cmd/ark/winget_install.go:Run
 @alarm-hash: 3e9c18137ba89312
-**Pulled:** 2026-11-03 — 2026-11-03 — rang both: comparison reversed, "newer installed: steps = [stop swap refresh register], want [register]"; release check dropped, "dev build installed: steps = [register]"
+**Pulled:** 2026-11-03 — rang both: comparison reversed, "newer installed: steps = [stop swap refresh register], want [register]"; release check dropped, "dev build installed: steps = [register]"
 
 ## Test: only a fresh, non-silent install lands
 **Purpose:** WingetInstall.Run calls Land after a successful fresh setup, and never when silent, when setup failed, on an upgrade, or on a registration-only run (R3794, R3988)
@@ -97,7 +97,7 @@ downgrading an install.
 **Fire alarm:** drop the Silent check; the silent row lands (a `winget install -h` that pops a dialog)
 **Inject:** cmd/ark/winget_install.go:Run
 @alarm-hash: 3e9c18137ba89312
-**Pulled:** 2026-11-03 — 2026-11-03 — rang: "fresh, silent: steps = [setup land], want [setup]"
+**Pulled:** 2026-11-03 — rang: "fresh, silent: steps = [setup land], want [setup]"
 
 ## Test: the landing asks only where someone can answer
 **Purpose:** Landing.Run asks only on a visible desktop, starts a server only on Yes and only when none runs, opens the port the server reports, and every failure prints a by-hand line instead of failing (R3793, R3795, R3988)
@@ -109,7 +109,7 @@ downgrading an install.
 **Fire alarm:** drop the Desktop check; the no-desktop row calls Ask (a modal box under ssh or a scheduled task, which hangs the install). And drop the Running check; the running row starts a second server
 **Inject:** cmd/ark/winget_land.go:Run
 @alarm-hash: f66daa9137a6ba68
-**Pulled:** 2026-11-03 — 2026-11-03 — rang both: Desktop dropped, "no desktop: effects = [ask], want []"; Running dropped, "yes, server running" gained a start
+**Pulled:** 2026-11-03 — rang both: Desktop dropped, "no desktop: effects = [ask], want []"; Running dropped, "yes, server running" gained a start
 
 ## Test: only dotted numbers are release versions
 **Purpose:** isReleaseVersion accepts `0.5.1` and `v1.2`, refuses `dev`, `0.5.1-rc1` and the empty string (R3688)

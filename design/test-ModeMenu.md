@@ -33,4 +33,5 @@ The pure rules behind `<ark-search>`'s mode menu, run with `node --test` (`make 
 **Alarm:** 1
 **Fire alarm:** make `rememberBefore` return `next`'s predecessor unconditionally (always `current`), so reselecting bloodhound forgets regex; red is `before` reading `bloodhound` instead of `regex`.
 **Inject:** ark-search/src/mode-menu.ts:rememberBefore
-**Pulled:** 2026-11-12 — rang: test 4 failed with `before` reading `bloodhound` where `regex` was expected, at the reselection step.
+@alarm-hash: 844f31e586472942
+**Pulled:** 2026-12-01 — re-pulled to fingerprint under minispec #145: with rememberBefore returning `current`, test 4 red, `expected: 'regex' actual: 'bloodhound'`; restored clean *Earlier —* 2026-11-12 — rang: test 4 failed with `before` reading `bloodhound` where `regex` was expected, at the reselection step.

@@ -21,7 +21,7 @@ synchronously, and its only post is to its own `v.svc`.
 `svcSyncVoid(v.svc, …)`. The test names the call and its position.
 **Inject:** config_vendor.go:publish
 @alarm-hash: 28020a9998bc2982
-**Pulled:** 2026-11-24 — 2026-11-24 — rang. publish through svcSyncVoid: "config_vendor.go:64:6: svcSyncVoid called in the config vendor". Restore cmp-identical.
+**Pulled:** 2026-11-24 — rang. publish through svcSyncVoid: "config_vendor.go:64:6: svcSyncVoid called in the config vendor". Restore cmp-identical.
 
 ## Test: an install is what every vend answers
 **Purpose:** R4039, R4041. A `MutateConfig` run on the DB actor publishes
@@ -39,7 +39,7 @@ the three live holders answer the same pointer; the view answers the old one.
 (keep only the no-vendor branch). The off-actor vend answers the old Config.
 **Inject:** db.go:installConfig
 @alarm-hash: bc2b8626a2a842db
-**Pulled:** 2026-11-24 — 2026-11-24 — rang. installConfig skipping the publish: "an off-actor vend after the install answered the old Config (1 sources, want 2)". Restore cmp-identical.
+**Pulled:** 2026-11-24 — rang. installConfig skipping the publish: "an off-actor vend after the install answered the old Config (1 sources, want 2)". Restore cmp-identical.
 
 ## Test: after close the vendor answers without blocking
 **Purpose:** R4043. A late reader on a shutdown path gets the final Config.
@@ -55,7 +55,7 @@ close posts to the stopped actor. Once the buffer fills, a get blocks and the
 test reports "get after close did not return".
 **Inject:** config_vendor.go:configVendor.get
 @alarm-hash: e5f3295af18d914a
-**Pulled:** 2026-11-24 — 2026-11-24 — rang. get without its closed check: "get after close did not return within 5s". Restore cmp-identical. *Earlier —* 2026-11-24 — 2026-11-24 — rang. get without its closed check: "get after close did not return within 5s". Restore cmp-identical.
+**Pulled:** 2026-11-24 — rang. get without its closed check: "get after close did not return within 5s". Restore cmp-identical. *Earlier —* 2026-11-24 — rang. get without its closed check: "get after close did not return within 5s". Restore cmp-identical.
 
 ## Test: a scan batch vends once
 **Purpose:** R4041. A batch of per-file scans reads its dispatcher's snapshot.
@@ -71,7 +71,7 @@ add (measured: 2 and 2).
 vends about 20 more times than the 5-file one.
 **Inject:** db.go:startFileScanOpts
 @alarm-hash: c51f7625003e292b
-**Pulled:** 2026-11-24 — 2026-11-24 — rang. startFileScanOpts always vending: 5 files 7 vends, 25 files 27 (2 and 2 when correct). A past-the-list probe, finishFileScan binding with withFTS (a vend per store), rang the same test identically. Restore cmp-identical.
+**Pulled:** 2026-11-24 — rang. startFileScanOpts always vending: 5 files 7 vends, 25 files 27 (2 and 2 when correct). A past-the-list probe, finishFileScan binding with withFTS (a vend per store), rang the same test identically. Restore cmp-identical.
 
 ## Test: the watchdog prune waits for the DB actor
 **Purpose:** R4044. The prune's read and rewrite of a watchdog document is one
@@ -88,7 +88,7 @@ release the prune returns and only the `@other` line remains.
 inside `SyncVoid`. The doc is rewritten while the actor is held.
 **Inject:** watcher.go:pruneWatchdogOnActor
 @alarm-hash: c334405f0fc1e1d4
-**Pulled:** 2026-11-24 — 2026-11-24 — rang. PruneWatchdog called directly: "the watchdog doc was rewritten while the DB actor was held". Restore cmp-identical.
+**Pulled:** 2026-11-24 — rang. PruneWatchdog called directly: "the watchdog doc was rewritten while the DB actor was held". Restore cmp-identical.
 
 ## Test: a withFTS bind vends once
 **Purpose:** R4041. A DB view and its Searcher view share one snapshot.
@@ -104,4 +104,4 @@ instead of `withFTSConfig(fts, cp.cfg)`: two vends. Found as a past-the-list
 probe that nothing caught before this test.
 **Inject:** db.go:withFTS
 @alarm-hash: 690303c29c45ac50
-**Pulled:** 2026-11-24 — 2026-11-24 — rang. DB.withFTS binding its Searcher with withFTS: "one withFTS bind vended 2 times, want 1". Before this test the same injection left the whole suite green. Restore cmp-identical.
+**Pulled:** 2026-11-24 — rang. DB.withFTS binding its Searcher with withFTS: "one withFTS bind vended 2 times, want 1". Before this test the same injection left the whole suite green. Restore cmp-identical.

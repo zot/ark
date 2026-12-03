@@ -12,7 +12,8 @@ The pure rules, run with `node --test` (`make -C ark-search test`). The element'
 **Alarm:** 1
 **Fire alarm:** make every ref start its own batch (drop the `if (!pending)` guard); red is more than one flush scheduled.
 **Inject:** ark-search/src/link-batch.ts:createLinkBatcher
-**Pulled:** 2026-11-13 — rang: test 1, `expected: 1, actual: 3` flushes scheduled, once each ref started its own batch.
+@alarm-hash: b9f5d441495b1c4d
+**Pulled:** 2026-12-01 — re-pulled to fingerprint under minispec #145: with the `if (!pending)` guard forced true, test 1 red, `expected: 1 actual: 3` flushes (tests 3-5 also fail, since they all batch); restored clean *Earlier —* 2026-11-13 — rang: test 1, `expected: 1, actual: 3` flushes scheduled, once each ref started its own batch.
 
 ## Test: refs queued after a flush start the next batch
 **Purpose:** R3942 — a link connected after a flush must not be lost or wait forever.

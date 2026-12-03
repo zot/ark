@@ -53,6 +53,8 @@ DECIDED (Bill, 2026-10-27):
   dismissed (`specs/config-tracking.md`), and a parse failure is witnessed by the
   file itself, so it fits without a new prefix.
 
+<a id="1"></a>
+
 ## Item 1
 
 One check at CLI startup, before dispatch: if `ark.toml` exists and does not
@@ -93,6 +95,8 @@ which opens only the store. The other call sites that swallowed a load error
 `luhmann` inspect's context limit) were left alone: the startup check now
 stops a bad file before they run.
 
+<a id="2"></a>
+
 ## Item 2
 
 A new `E:` condition, provisionally `config_parse`, with the parse error and
@@ -119,6 +123,8 @@ proxied `status` merges them under one key, and the server's record wins:
 the CLI's text says to run `ark config recover`, which refuses while a server
 runs, while the server's says it is still on its last good config and that
 fixing the file reloads it.
+
+<a id="3"></a>
 
 ## Item 3
 

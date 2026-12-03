@@ -26,7 +26,7 @@
 **Fire alarm:** make chooseUIPort ignore the listen error and return `want`; red shows `port` = P where 0 was expected
 **Inject:** ui_port.go:chooseUIPort
 @alarm-hash: f05f0dd5e64df463
-**Pulled:** 2026-11-16 — 2026-11-16 — rang: TestChooseUIPortTakenFallsBack got {port:P taken:0} for a held port
+**Pulled:** 2026-11-16 — rang: TestChooseUIPortTakenFallsBack got {port:P taken:0} for a held port
 
 ## Test: taken port refused without fallback
 **Purpose:** a held port with fallback off refuses (R3951)
@@ -38,7 +38,7 @@
 **Fire alarm:** drop the fallback check so a taken port always falls back; red shows `refused` false
 **Inject:** ui_port.go:chooseUIPort
 @alarm-hash: f05f0dd5e64df463
-**Pulled:** 2026-11-16 — 2026-11-16 — rang: TestChooseUIPortTakenRefused got refused:false with fallback forced on
+**Pulled:** 2026-11-16 — rang: TestChooseUIPortTakenRefused got refused:false with fallback forced on
 
 ## Test: [ui] defaults
 **Purpose:** an absent `[ui]` table means port 4214 with fallback; explicit 0 and false are kept (R3947, R3948)
@@ -50,7 +50,7 @@
 **Fire alarm:** make EffectivePort return 4214 whenever the value is 0 (the non-pointer mistake); red shows explicit `port = 0` read as 4214
 **Inject:** config.go:UIConfig.EffectivePort
 @alarm-hash: 152b5ef82446f40c
-**Pulled:** 2026-11-16 — 2026-11-16 — rang: TestUIConfigDefaults read explicit port = 0 as 4214
+**Pulled:** 2026-11-16 — rang: TestUIConfigDefaults read explicit port = 0 as 4214
 
 ## Test: status line
 **Purpose:** the `ui:` line names a taken port on fallback and refusal (R3954, R3955, R442)
@@ -62,4 +62,4 @@
 **Fire alarm:** let uiStatusLine ignore UIPortTaken when not running; red shows `ui: not available` for the refusal case
 **Inject:** cmd/ark/main.go:uiStatusLine
 @alarm-hash: e68f15ced65faecf
-**Pulled:** 2026-11-16 — 2026-11-16 — rang: TestUIStatusLine printed ui: not available for the refusal case
+**Pulled:** 2026-11-16 — rang: TestUIStatusLine printed ui: not available for the refusal case

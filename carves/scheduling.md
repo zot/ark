@@ -15,24 +15,24 @@ Opened by Bill, 2026-10-21.
 
 ## Status
 
-- [ ] **Item 1 — what exists.** **MEASURED (2026-10-21), see [What exists](#exists).**
+- [ ] <a id="1"></a> **Item 1 — what exists.** **MEASURED (2026-10-21), see [What exists](#exists).**
       Re-check before relying on any line of it.
-- [ ] **Item 2 — clear the old iterations out of the docs.** **OPEN (not
+- [ ] <a id="2"></a> **Item 2 — clear the old iterations out of the docs.** **OPEN (not
       queued.)** Superseded specs and design files, contradictions, stale and
       never-built requirements. `/mini-spec`. See Item 2.
-- [ ] **Item 3 — defects found in the survey.** **OPEN (not queued), NOT
+- [ ] <a id="3"></a> **Item 3 — defects found in the survey.** **OPEN (not queued), NOT
       VERIFIED beyond a spot check.** See Item 3.
-- [ ] **Item 4 — chimes nobody hears.** **OPEN (not queued.)** See Item 4.
-- [ ] **Item 5 — what it takes for Bill to use it.** **OPEN (not queued.)** The
+- [ ] <a id="4"></a> **Item 4 — chimes nobody hears.** **OPEN (not queued.)** See Item 4.
+- [ ] <a id="5"></a> **Item 5 — what it takes for Bill to use it.** **OPEN (not queued.)** The
       point of the carve. See Item 5.
-- [ ] **Item 6 — who scheduling is for.** **OPEN (not queued.)** See Item 6.
-- [x] ~~**Item 7 — recurrence grammar.**~~ **LANDED (2026-10-30 — `#191`.)** Holidays and the
+- [ ] <a id="6"></a> **Item 6 — who scheduling is for.** **OPEN (not queued.)** See Item 6.
+- [x] <a id="7"></a> ~~**Item 7 — recurrence grammar.**~~ **LANDED (2026-10-30 — `#191`.)** Holidays and the
       grammar defects. See Item 7.
-- [x] ~~**Item 8 — parse errors as `@ark-error` files.**~~ **LANDED (2026-10-30 — `#192`.)**
+- [x] <a id="8"></a> ~~**Item 8 — parse errors as `@ark-error` files.**~~ **LANDED (2026-10-30 — `#192`.)**
       O118's defect, designed 2026-10-30. `/mini-spec`. See Item 8.
-- [ ] **Item 9 — schedule editing widgets in content views.** **OPEN (not
+- [ ] <a id="9"></a> **Item 9 — schedule editing widgets in content views.** **OPEN (not
       queued.)** See Item 9.
-- [ ] **Item 10 — a scheduling UI.** **OPEN (not queued.)** Events and global
+- [ ] <a id="10"></a> **Item 10 — a scheduling UI.** **OPEN (not queued.)** Events and global
       todo/checklist items in one place. See Item 10.
 
 <a id="exists"></a>

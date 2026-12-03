@@ -1,5 +1,5 @@
 # RecallAgentBuilder
-**Requirements:** R2747, R2748, R2750, R2754, R2755, R2757-2759, R2761-2763, R2772, R2774, R2777, R2807, R2808, R2857, R2858, R2865, R2866, R2869-2873, R2888-2891, R2894, R2896, R2898-2903, R2909, R2937-2940, R2943-2946, R2948, R2950, R3006, R3021, R3025, R3027-3029, R3031, R3032, R3108-3113, R3189, R3194, R3279, R3283, R3294, R3302, R3303, R3305-3307, R3317-3319, R3322, R3593, R3733-3735, R3737, R3879, R4038
+**Requirements:** R2747, R2748, R2750, R2754, R2755, R2757-2759, R2761-2763, R2772, R2774, R2777, R2807, R2808, R2857, R2858, R2865, R2866, R2869-2873, R2888-2891, R2894, R2896, R2898-2903, R2909, R2937-2940, R2943-2946, R2948, R2950, R3006, R3021, R3025, R3027-3029, R3031, R3032, R3108-3113, R3189, R3194, R3279, R3283, R3294, R3302, R3303, R3305-3307, R3317-3319, R3322, R3593, R3733-3735, R3737, R3879, R4038, R4052
 
 In-server state machine that owns the curation-doc and result-
 doc builders for the Simple Recall v2 pipeline. Two callers
@@ -394,6 +394,11 @@ the shared `@ark-secretary-work` tube; the bloodhound's output is its
   **search crank handle**. Stores `bloodhoundClues[cookie] = payload`
   for the finding header. The crank handle is a Go const (the CLI craft
   travels in the doc, Stencil-style); its first step reads the seed.
+- **buildPrepDoc(seed, req)** (R4052): the `--prep` doc. Shares
+  `searchTaskBody` with `buildSearchTask` (the `## Search task` with the
+  escaped payload, the directives, the seed) so the two cannot drift, but
+  omits the `@ark-secretary-work` head tag and the crank handle, and the
+  `## Search task` heading carries no cookie, since no hunt is listening.
 - **Scope directive** (R3189, R3194): when `req` carries a file scope,
   `buildSearchTask` renders it as a ready-made `-with -files '<glob>'` /
   `-without -files '<glob>'` filter string — already anchored by the

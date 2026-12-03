@@ -29,6 +29,9 @@ election: it is Luhmann or an error. This kills the role-identity question
 When no Luhmann owns the seat, `ark bloodhound search` reports that the
 orchestrator is not running and exits non-zero.
 
+The one exception is **`--prep`** (below), which stops before any agent is
+involved: it needs the server, but neither Luhmann nor a pool secretary.
+
 ## The two docs and the tag baton
 
 The pipeline runs on the **Fixer** pattern
@@ -64,7 +67,7 @@ pubsub.
 
 ```
 ark bloodhound search [CLUE...]  [--file PATH | --file -] [--filter-files G]... [--exclude-files G]...
-                      [--wait] [--timeout S] [--raw] [--markdown]
+                      [--wait] [--timeout S] [--raw | --prep] [--markdown]
 ```
 
 The whole client protocol in one blocking command:
@@ -244,6 +247,7 @@ axis** — who does the discernment the sealed Haiku lacks, and in whose context
 | **Local `/bloodhound`** | you spawn + supervise | **you**, in your own session context | high (spawn, listen loop, respawn) | search is central to your work; you want own-context, iterative curation |
 | **Remote `--raw`** | **Luhmann's** pool secretary | **you**, in your own context | ~zero (one CLI call) | you want the finds and will judge them yourself; no agent management |
 | **Remote curated** (default) | Luhmann's pool secretary | **Luhmann**, separate context | ~zero | scripts; or an agent that wants a finished answer |
+| **`--prep`** | **none** — whoever reads the doc runs the hunt | **you** | ~zero, and no Luhmann needed | scripts and hand-rolled orchestration that bring their own agent |
 
 `--raw` is the missing **middle**: it borrows Luhmann's warm secretary (the
 expensive part — a Haiku working the trail) but keeps the *other* half of
@@ -277,6 +281,32 @@ The routing intelligence lives in the go-between, where all the other routing
 already is. A raw hunt paired with a warm pool touches Luhmann **not at all** —
 no stand-up, no curation — so it takes the slow, serial curation step off the
 critical path (the latency the interactive path is most sensitive to).
+
+## `--prep` — the prepared hunt doc, no hunt
+
+`--prep` stops the pipeline after the watcher's **enhance** step and prints the
+doc it produced, so a script or a hand-rolled orchestrator can drive the hunt
+itself. The three modes form a ladder named for where each one stops: `--prep`
+before the secretary, `--raw` before curation, the default after curation.
+
+The doc is the hunt as the secretary would receive it, minus the parts that only
+make sense inside the pool (DECIDED, Bill, 2026-12-01):
+
+- **`## Search task`** — the clue with its `scope`/`depth`/`want` metadata, as
+  the client sent it.
+- **The scope directive** — the ready-made `-with -files` / `-without -files`
+  filter string, when `--filter-files` or `--exclude-files` scoped the hunt.
+- **`## Recall seed`** — the same seed a pooled hunt gets: the clue split per
+  paragraph, searched within the file scope at admission.
+
+No crank handle: its instructions post findings to a hunt cookie that nothing
+listens for. No routing tag either.
+
+Nothing is queued or stored. The server builds the doc and returns it in the
+response; no request doc is created, so no Luhmann gate, no busy gate, no pool
+slot, and no result wait apply. `--wait` and `--timeout` have nothing to govern
+and are ignored. `--raw` and `--prep` name different stopping points, so asking
+for both is a usage error. The output is markdown, so `--markdown` changes nothing.
 
 ## `ark bloodhound add` — the result stencil
 
@@ -390,6 +420,8 @@ Three client-side modes over the one pipeline:
   request doc's `## Raw findings` (already markdown locator lines). The empty
   case relays the `(no findings)` body the secretary wrote. Since raw output is
   inherently markdown, `--markdown` is redundant with `--raw`.
+- **`--prep`** — no findings at all: the prepared hunt doc (search task, scope
+  directive, Recall seed) as markdown. See "`--prep` — the prepared hunt doc".
 
 ## Reap and re-issue (robustness backstop)
 
@@ -436,7 +468,8 @@ managed class.
 
 - **No fallback when Luhmann is absent.** Luhmann-or-error; no multi-listener
   election, no ephemeral spawn. An external client with no orchestrator has no
-  warm path — that is the precondition, not a bug.
+  warm path — that is the precondition, not a bug. `--prep` is not a fallback:
+  it runs no hunt, so it has nothing to borrow Luhmann for.
 - **No new Luhmann-side curation skill yet.** Teaching the Luhmann orchestrator
   session to handle the curation-task kind on `next` (read the request doc,
   refine, run `ark bloodhound add`) is a later, prose-only slice on the Luhmann

@@ -95,6 +95,8 @@ Everything else the console needs, it already has.
 
 ## The carve
 
+<a id="1"></a>
+
 ### 1. Which ledger does the console read?
 
 **Correcting an earlier draft of this doc.** It argued the console must
@@ -165,6 +167,8 @@ retired tvid's embedding may linger. Space leak rather than a
 correctness bug, since tvids are never reused. Worth a separate look,
 not this pass.
 
+<a id="2"></a>
+
 ### 2. Scope — pinned-set review, or corpus inbox?
 
 The pinned set is the human's working set. The ledger is corpus-wide.
@@ -194,6 +198,8 @@ is a layout question, not an architecture one.
 on their tags*, so the pending queue and the rejected-proposals list
 belong inside it as tabs rather than as sibling views in the shell.
 That settles #12's home too (see below).
+
+<a id="3"></a>
 
 ### 3. Row → widget hydration
 
@@ -235,6 +241,8 @@ editable by the human or reserved to whoever authored it? Also still
 wanted regardless: a read-only insight and tally display on hydrated
 widgets, since the human is judging the why.
 
+<a id="4"></a>
+
 ### 4. Ranking
 
 CONTEXTUAL-RECALL's intent was "high-tally proposals first." `@count`
@@ -249,6 +257,8 @@ fetched. That ties to the per-chunk-vs-corpus shape in carve 1, so
 settle both together. Zero-target rows need explicit handling either
 way — an unresolved candidate must not sink to the bottom of a tally
 sort, since it is the row most likely to need a human.
+
+<a id="5"></a>
 
 ### 5. What stays blurry
 

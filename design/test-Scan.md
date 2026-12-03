@@ -47,4 +47,4 @@
 **Fire alarm:** return without calling fn for the final partial batch; the sizes come back [4 4] and only eight chunks are seen, and the test goes red.
 **Inject:** store.go:ViewChunkEmbeddingBatches
 @alarm-hash: 360eef0ddc736355
-**Pulled:** 2026-11-05 — 2026-11-05 — rang — re-pulled after #221 moved ViewChunkEmbeddingBatches: the last partial batch dropped, TestViewChunkEmbeddingBatchesIncludesLast red, `batch sizes [4 4], want [4 4 2]`; restored clean *Earlier —* 2026-11-02 — rang — final partial batch never handed to fn: TestViewChunkEmbeddingBatchesIncludesLast red, and TestScanChunkVecsMatchesSerial red "batch 1000 workers 1 request 0: 0 results, want 5"; restored clean
+**Pulled:** 2026-11-05 — rang — re-pulled after #221 moved ViewChunkEmbeddingBatches: the last partial batch dropped, TestViewChunkEmbeddingBatchesIncludesLast red, `batch sizes [4 4], want [4 4 2]`; restored clean *Earlier —* 2026-11-02 — rang — final partial batch never handed to fn: TestViewChunkEmbeddingBatchesIncludesLast red, and TestScanChunkVecsMatchesSerial red "batch 1000 workers 1 request 0: 0 results, want 5"; restored clean

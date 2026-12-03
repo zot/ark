@@ -28,4 +28,4 @@ the test on the leaked "Incorrect Usage"; the fallback guards a path no input
 reaches today, so no alarm proves it.
 **Inject:** cmd/ark/main.go:main
 @alarm-hash: 0c163f76133af7de
-**Pulled:** 2026-11-20 — 2026-11-20 — rang: all four cases exit <nil> (0), want 1. Walk deleted with the main fallback kept: all four fail on "urfave's default rendering leaked".
+**Pulled:** 2026-11-20 — rang: all four cases exit <nil> (0), want 1. Walk deleted with the main fallback kept: all four fail on "urfave's default rendering leaked".

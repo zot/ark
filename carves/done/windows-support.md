@@ -88,7 +88,7 @@ and unknown items carry the negative marker rather than a false green.
       kill-then-restart is how the old binary ends up still serving while you
       believe you restarted, so a broken stop makes every Windows test result
       untrustworthy, not merely slow.
-  - [x] ~~**2.1 — graceful stop over the socket.**~~ **LANDED (2026-09-22 —
+  - [x] <a id="2.1"></a> ~~**2.1 — graceful stop over the socket.**~~ **LANDED (2026-09-22 —
         8bfea51, 1e4643c.)** Confirmed on Windows 2026-09-20: `ark stop` printed
         `process 3792 not running: not supported by windows` while `tasklist`
         showed PID 3792 alive; `taskkill /F` was needed. DECIDED 2026-09-22 (A):
@@ -96,7 +96,7 @@ and unknown items carry the negative marker rather than a false green.
         timeout then Linux-kills / Windows-errors. Implemented R3440–R3445;
         compiles Linux + Windows and stop tests pass; validate failures are
         pre-existing debt, not this part.
-  - [x] ~~**2.2 — test on Windows.**~~ **ASSESSED (Bill, 2026-09-22.)** Live on
+  - [x] <a id="2.2"></a> ~~**2.2 — test on Windows.**~~ **ASSESSED (Bill, 2026-09-22.)** Live on
         the dockur VM: `ark stop` cleanly stopped a running server (reported "ark
         server stopped (pid 5220)", process gone, server logged `received POST
         /shutdown, shutting down`), where the 09-19 binary said "not running."
@@ -109,7 +109,7 @@ and unknown items carry the negative marker rather than a false green.
       Luhmann must host on Windows (ConPTY child, `ResizePseudoConsole`,
       `TerminateProcess`, VT-mode attach). Proving Item 1 end to end needs a
       Windows-hosted session to attach to, so this precedes it.
-  - [x] ~~**4.1 — the pty backend seam.**~~ **LANDED (2026-09-23 — 5c3681d.)**
+  - [x] <a id="4.1"></a> ~~**4.1 — the pty backend seam.**~~ **LANDED (2026-09-23 — 5c3681d.)**
         DECIDED 2026-09-23 (Bill, after a live Windows spike): (b) — creack/pty
         on Unix + UserExistsError/conpty on Windows, behind a
         `ptyMaster`/`ptyChild` seam (a type substitution for the `*os.File`
@@ -119,7 +119,7 @@ and unknown items carry the negative marker rather than a false green.
         `pty_backend.go` (the seam), `pty_backend_unix.go` (creack),
         `pty_backend_windows.go` (conpty), and the `ptyhost.go` rework; compiles
         Linux + Windows, and the 31 Unix PtyHost tests pass. See Item 4.
-  - [x] ~~**4.2 — test on Windows.**~~ **ASSESSED (Bill, 2026-09-23.)** Live on
+  - [x] <a id="4.2"></a> ~~**4.2 — test on Windows.**~~ **ASSESSED (Bill, 2026-09-23.)** Live on
         the dockur VM (build 26200). A `[luhmann] command` stand-in launched a
         ConPTY session (`status` reported awake, the master installed);
         `luhmann stop` terminated it (TerminateProcess) and status returned to
@@ -128,14 +128,14 @@ and unknown items carry the negative marker rather than a false green.
         chain EOF'd and finalize fired, with the launch reporting `claude exited
         during startup`.
 - [x] ~~**Item 1 — SIGWINCH.**~~ **SPLIT (Bill, 2026-09-24.)**
-  - [x] ~~**1.1 — Windows resize detection.**~~ **LANDED (2026-09-23 —
+  - [x] <a id="1.1"></a> ~~**1.1 — Windows resize detection.**~~ **LANDED (2026-09-23 —
         c9311dd.)** The compile break was fixed 2026-09-20. Implemented R3451,
         R3452: the Windows client polls the console window rect (no `SIGWINCH`)
         and re-reports its size. A second Windows bug surfaced and was fixed:
         `term.GetSize` on the stdin console handle returns "the handle is
         invalid" (measured on the VM), so the client's size reads moved to
         stdout (R3451). Compiles Linux + Windows.
-  - [x] ~~**1.2 — test on Windows.**~~ **ASSESSED (Bill, 2026-09-23.)**
+  - [x] <a id="1.2"></a> ~~**1.2 — test on Windows.**~~ **ASSESSED (Bill, 2026-09-23.)**
         Interactive attach over ssh: a live window resize showed the
         size-printing stand-in updating its reported size as the window changed,
         so the whole chain fired (poller → resize frame → host →
@@ -148,8 +148,8 @@ and unknown items carry the negative marker rather than a false green.
       on the VM. Where the links go moved to setup-and-update; the bundle
       extraction symlinks are gated on app-activation, and the llama ones on
       Item 6. See Item 3.
-  - [x] ~~**3.1 — the portable directory-link helper.**~~ **LANDED (2026-10-04, #136.)**
-  - [x] ~~**3.2 — test on Windows.**~~ **ASSESSED (2026-10-04.)** The helper
+  - [x] <a id="3.1"></a> ~~**3.1 — the portable directory-link helper.**~~ **LANDED (2026-10-04, #136.)**
+  - [x] <a id="3.2"></a> ~~**3.2 — test on Windows.**~~ **ASSESSED (2026-10-04.)** The helper
         works for a standard user outside ssh; unprivileged `setup` still stops
         at bundle extraction, as predicted. Measured in Item 3. **Re-tested
         2026-10-13, after app-activation:** a fresh standard user (`arkfresh`)
@@ -157,7 +157,7 @@ and unknown items carry the negative marker rather than a false green.
         junctions, libs, runtime, model), then `serve` logged "Loaded 48
         viewdefs from 6 apps", the UI came up, and `ui conflicts` answered
         through the server.
-  - [x] ~~**3.3 — detect junctions the session cannot read.**~~ **CLOSED,
+  - [x] <a id="3.3"></a> ~~**3.3 — detect junctions the session cannot read.**~~ **CLOSED,
         obsolete (Bill, 2026-10-29),** on the level-set below: only ssh
         sessions enforce RedirectionTrust, and ssh is our harness, not a
         product path. Was optional. DECIDED (Bill, 2026-10-13, superseding the
@@ -169,7 +169,7 @@ and unknown items carry the negative marker rather than a false green.
       Rides on [setup-and-update.md](../setup-and-update.md): setup's self-copy
       into `~/.ark` and `update`'s replacement of a running `ark.exe`; the
       Windows exe semantics are measured. See Item 9.
-  - [x] ~~**9.1 — self-copy and exe replacement.**~~ **ASSESSED (Bill,
+  - [x] <a id="9.1"></a> ~~**9.1 — self-copy and exe replacement.**~~ **ASSESSED (Bill,
         2026-10-21.)** Closed with no change of its own: setup's self-copy
         (#136, run as `arkfresh` 2026-10-13) and the running exe's rename-aside
         (#142's staged path, #147's plain update) are proven on `windows-gpu`.
@@ -187,31 +187,31 @@ and unknown items carry the negative marker rather than a false green.
       embedding now runs end to end on a clean Windows (6.4), and on an NVIDIA
       GPU through Vulkan (6.5) and, when asked for, CUDA (6.7).
       See Item 6.
-  - [x] ~~**6.1 — extract flat Windows zips.**~~ **LANDED (2026-10-04.)**
+  - [x] <a id="6.1"></a> ~~**6.1 — extract flat Windows zips.**~~ **LANDED (2026-10-04.)**
         `extractZip` strips a release directory only when every entry shares
         one. R2969, `test-LlamaLibs.md`; live on the VM, 30 DLLs in `lib\`.
-  - [x] ~~**6.2 — the MSVC runtime, app-local.**~~ **LANDED (2026-10-04,
+  - [x] <a id="6.2"></a> ~~**6.2 — the MSVC runtime, app-local.**~~ **LANDED (2026-10-04,
         R3486.)** Every provisioning run checks System32 and `lib\` for
         `msvcp140.dll`, `vcruntime140.dll`, `vcruntime140_1.dll`; when any is in
         neither, it fetches ark's pinned runtime zip (GitHub release
         `msvc-runtime-14.51.36247`, Microsoft-signed DLLs) into `lib\`. Runs
         even when the libs were already present, so existing installs heal.
-  - [x] ~~**6.3 — auto-detection requires a real Vulkan device.**~~
+  - [x] <a id="6.3"></a> ~~**6.3 — auto-detection requires a real Vulkan device.**~~
         **ASSESSED (2026-10-04): harmless.** `auto` does pick the Vulkan build
         on a GPU-less VM, but that zip also ships the CPU backends and ggml
         uses whichever finds a device; it embedded on the CPU with no error.
-  - [x] ~~**6.4 — test on Windows, CPU path.**~~ **ASSESSED (2026-10-04.)** On
+  - [x] <a id="6.4"></a> ~~**6.4 — test on Windows, CPU path.**~~ **ASSESSED (2026-10-04.)** On
         the clean VM (no GPU driver, no MSVC runtime), a fresh `ark setup`
         provisioned the libs, fetched the runtime and the model, and `ark serve`
         embedded 156 chunks on the CPU backend with nothing done by hand. On an
         install whose libs predate 6.2, `ark embed install` fetched only the
         runtime, and a second run fetched nothing.
-  - [x] ~~**6.5 — test on Windows, GPU path.**~~ **ASSESSED (2026-10-04),
+  - [x] <a id="6.5"></a> ~~**6.5 — test on Windows, GPU path.**~~ **ASSESSED (2026-10-04),
         Vulkan only.** On a second VM with the host's RTX 2060 Max-Q passed
         through, ark with `backend = "vulkan"` offloaded all 13 layers to the
         GPU and embedded 162 chunks. `auto` picks CUDA there, and that fails
         (6.7).
-  - [x] ~~**6.7 — the CUDA asset map.**~~ **LANDED (2026-10-05, R3487-R3493;
+  - [x] <a id="6.7"></a> ~~**6.7 — the CUDA asset map.**~~ **LANDED (2026-10-05, R3487-R3493;
         R2967 retired.)** On Windows with an NVIDIA GPU, `auto` resolved to
         `cuda` and provisioning 404'd: ark asked for `win-cuda-13.1`, while
         llama.cpp b9592 publishes `cuda-12.4` and `cuda-13.3`, each with a
@@ -228,7 +228,7 @@ and unknown items carry the negative marker rather than a false green.
         about 35 s against Vulkan's 4 s, likely one-time CUDA start-up, not
         measured further. Leftover Vulkan DLLs are harmless: llama.cpp skips
         the second view of the same card by PCI id.
-  - [x] ~~**6.6 — find dependencies in `lib\`.**~~ **LANDED (2026-10-04,
+  - [x] <a id="6.6"></a> ~~**6.6 — find dependencies in `lib\`.**~~ **LANDED (2026-10-04,
         R3485.)** `addDllSearchDir` sets the lib dir as the process DLL
         directory (`SetDllDirectoryW`) before yzma loads; a DLL loaded by full
         path does not search its own folder. Live on the VM: the model loads
@@ -260,25 +260,25 @@ and unknown items carry the negative marker rather than a false green.
       (2026-10-27.)** Defects the 2026-10-27 run surfaced that are not
       Windows-specific, kept here because the run is where they were measured.
       See Item 13.
-  - [x] ~~**13.1 — save on a file outside the index fails silently.**~~ **LANDED (2026-10-28 — `#184`.)** The content view opens any file under a source, save
+  - [x] <a id="13.1"></a> ~~**13.1 — save on a file outside the index fails silently.**~~ **LANDED (2026-10-28 — `#184`.)** The content view opens any file under a source, save
         refuses one not in the index (`403 path not within indexed source`,
         unlogged), and the page's `save` treats every response as success.
         `/mini-spec`. See Item 13.
-  - [x] ~~**13.2 — the ark app's source list does not follow a config
+  - [x] <a id="13.2"></a> ~~**13.2 — the ark app's source list does not follow a config
         reload.**~~ **LANDED (2026-10-29 — `#185`.)** No Lua-only fix existed: the
         server sent no signal on a reload. Reproduced and verified live on
         Linux 2026-10-29: `config add-source` / `remove-source` from a
         terminal, and a hand-edited `[[source]]` added and removed, each
         updated the open app with no restart. See Item 13.
-    - [x] ~~**13.2.1 — the server announces a config reload.**~~ **LANDED
+    - [x] <a id="13.2.1"></a> ~~**13.2.1 — the server announces a config reload.**~~ **LANDED
           (2026-10-29 — `#185` stage 1.)** DECIDED (Bill, 2026-10-29): a tmp doc,
           `tmp://ark/config.md`, published from `installConfig`; see Item 13.
-    - [x] ~~**13.2.2 — the app reloads its sources on that signal.**~~
+    - [x] <a id="13.2.2"></a> ~~**13.2.2 — the app reloads its sources on that signal.**~~
           **LANDED (2026-10-29 — `#185` stage 2.)** `/ui-thorough`, no `mutate()`
           (DECIDED, Bill, 2026-10-29: Lua state is disposable, restart the
           server instead). A source removed outside the app while selected
           closes its tree.
-  - [x] ~~**13.3 — four small CLI and config papercuts.**~~ **LANDED (2026-10-29 — `#190`.)**
+  - [x] <a id="13.3"></a> ~~**13.3 — four small CLI and config papercuts.**~~ **LANDED (2026-10-29 — `#190`.)**
         Config mutations print nothing; a pattern given as a string gets a
         cryptic error; bare `ark sources` changes the config and nothing lists
         sources; editor side files are indexed. `/mini-spec`. See Item 13.
@@ -288,17 +288,17 @@ and unknown items carry the negative marker rather than a false green.
       events, are unchecked. See Item 8. Closed 2026-10-27 with four parts
       landed, reopened the same day by 8.5, closed again 2026-10-28 (Bill)
       with all five landed.
-  - [x] ~~**8.1 — an event overflow kicks a reconcile.**~~ **LANDED (2026-10-26 — `#170`.)**
+  - [x] <a id="8.1"></a> ~~**8.1 — an event overflow kicks a reconcile.**~~ **LANDED (2026-10-26 — `#170`.)**
         `/mini-spec`, both platforms: `ErrEventOverflow` means events were
         dropped, so the existing coalesced reconcile catches the gap instead
         of a log line standing in for it. See Item 8.
-  - [x] ~~**8.2 — test on Windows.**~~ **LANDED (2026-10-26 — `#171`.)** On the VM: a forced
+  - [x] <a id="8.2"></a> ~~**8.2 — test on Windows.**~~ **LANDED (2026-10-26 — `#171`.)** On the VM: a forced
         overflow (bulk create) is caught by 8.1's reconcile; an editor-style
         atomic save; an event path cased differently from the indexed one; a
         file another process holds open for write. Each is assessed or becomes
         a part. Run 2026-10-26: three pass, the casing probe found 8.3. See
         Item 8.
-  - [x] ~~**8.3 — a case-only rename leaves a phantom entry.**~~ **LANDED (2026-10-26 — `#172`.)** Found by 8.2. `Casey.md` renamed to `CASEY.md` is indexed
+  - [x] <a id="8.3"></a> ~~**8.3 — a case-only rename leaves a phantom entry.**~~ **LANDED (2026-10-26 — `#172`.)** Found by 8.2. `Casey.md` renamed to `CASEY.md` is indexed
         under both names, both come back from search, and neither `missing`,
         `refresh` nor `scan` drops the old one, because a stat of the old name
         still succeeds on a case-insensitive filesystem. `/mini-spec`; touches
@@ -308,7 +308,7 @@ and unknown items carry the negative marker rather than a false green.
         folding behind a create-time option, requested 2026-10-26. Then
         DECIDED (Bill, 2026-10-26): ark's half resolves case where paths
         enter, so ark's own path-keyed state needs no folding. See Item 8.
-  - [x] ~~**8.4 — the Matcher cannot match a Windows absolute path.**~~ **LANDED (2026-10-26 — `#173`.)** Found by 8.3's tests, measured 2026-10-26 on the VM:
+  - [x] <a id="8.4"></a> ~~**8.4 — the Matcher cannot match a Windows absolute path.**~~ **LANDED (2026-10-26 — `#173`.)** Found by 8.3's tests, measured 2026-10-26 on the VM:
         `Matcher.Match` of `C:\t172\src\CASEY.md` against itself is false,
         and so is the forward-slash spelling of the pattern. So on Windows
         `ark refresh <absolute path>` refreshes nothing, and any absolute path
@@ -319,7 +319,7 @@ and unknown items carry the negative marker rather than a false green.
         separator failed, so a nested `node_modules/` or `.git/` from the
         default excludes was indexed. Both matchers now work on the slash
         form, and a drive-prefixed pattern is absolute.
-  - [x] ~~**8.5 — a source added while the server runs is not watched.**~~ **LANDED (2026-10-28 — `#181`.)**
+  - [x] <a id="8.5"></a> ~~**8.5 — a source added while the server runs is not watched.**~~ **LANDED (2026-10-28 — `#181`.)**
         Found by the 2026-10-27 end-to-end run on the VM: after `config
         add-source`, an edit produced no watch event until a restart.
         Not Windows-specific by reading. `/mini-spec`. See Item 8.
@@ -327,8 +327,8 @@ and unknown items carry the negative marker rather than a false green.
       Runs alongside, not last. Items 1–6 came from one afternoon's greps, not a
       sweep. The apps' shell-outs were split out as 7.1–7.3; 7.4 is the rest of
       the sweep. See Item 7.
-  - [x] ~~**7.1 — portable file and process primitives in ui-engine.**~~ **LANDED (2026-10-19 — `#141`.)**
-  - [x] ~~**7.2 — ark's update bridge for the UI.**~~ **LANDED (2026-10-19 — `#142`.)**
+  - [x] <a id="7.1"></a> ~~**7.1 — portable file and process primitives in ui-engine.**~~ **LANDED (2026-10-19 — `#141`.)**
+  - [x] <a id="7.2"></a> ~~**7.2 — ark's update bridge for the UI.**~~ **LANDED (2026-10-19 — `#142`.)**
   - [x] ~~**7.5 — `sys.updateStatus` names the staged version.**~~ **LANDED (2026-10-19 — `#143`.)**
   - [x] ~~**7.3 — the apps drop their shell-outs.**~~ **LANDED (2026-10-19 — `#144`.)**
   - [x] ~~**7.4 — the rest of the sweep.**~~ **LANDED (2026-10-28, through its sub-parts; closed by Bill.)** Reopened 2026-10-27 by 7.4.7, which has landed since. The separate grep pass below was never run; Bill closed the part without it. Was closed
@@ -342,7 +342,7 @@ and unknown items carry the negative marker rather than a false green.
         not yet sorted into tests that assume Unix and real defects.
         Sorted 2026-10-26: two product defects (an `@ext` target's drive
         colon, content URLs), the rest mostly tests that assume Unix.
-  - [x] ~~**7.4.1 — Windows drive letters.**~~ **LANDED (2026-10-26 — `#174`.)** DECIDED
+  - [x] <a id="7.4.1"></a> ~~**7.4.1 — Windows drive letters.**~~ **LANDED (2026-10-26 — `#174`.)** DECIDED
         (Bill, 2026-10-26): on Windows a path may start with a letter, `:`,
         and `\` or `/`, and every place that splits a path at a colon skips
         it: the `@ext` target/anchor split, the `path:range` locators (which
@@ -353,10 +353,10 @@ and unknown items carry the negative marker rather than a false green.
         filename), and that tests setting only `HOME` wrote into the VM
         user's real home on Windows, where the home is `USERPROFILE`; both
         fixed. Windows suite after it: 26 failures, down from 64, none new.
-  - [x] ~~**7.4.2 — content URLs with a drive letter.**~~ **FOLDED into
+  - [x] <a id="7.4.2"></a> ~~**7.4.2 — content URLs with a drive letter.**~~ **FOLDED into
         7.4.1 (2026-10-26 — `#174`.)** Proposed as its own part. The
         drive-letter rule covers it, so it landed with 7.4.1.
-  - [x] ~~**7.4.3 — tests that assume Unix.**~~ **LANDED (2026-10-27 — `#175`.)** The
+  - [x] <a id="7.4.3"></a> ~~**7.4.3 — tests that assume Unix.**~~ **LANDED (2026-10-27 — `#175`.)** The
         failures from that 26 whose cause is already known and lies in the
         test, not the product (measured 2026-10-26 after 7.4.1). Three
         groups: TOML fixtures that paste a Windows path into a basic string,
@@ -380,7 +380,7 @@ and unknown items carry the negative marker rather than a false green.
         the expectations: on Windows a drive glob was joined to the working
         directory, so `-files 'C:\notes\**'` matched nothing; now it passes
         through (R3641).
-  - [x] ~~**7.4.4 — the failures not yet diagnosed.**~~ **LANDED (2026-10-27 — `#176`.)**
+  - [x] <a id="7.4.4"></a> ~~**7.4.4 — the failures not yet diagnosed.**~~ **LANDED (2026-10-27 — `#176`.)**
         The rest of that 26, cause unknown, each possibly a product defect:
         `TestVirtualBookAddressResolves` (a bible address
         `…\BIBLE\1 Samuel:2.2` resolves to nothing, and carries a colon past
@@ -400,7 +400,7 @@ and unknown items carry the negative marker rather than a false green.
         concrete prefix at the platform separator only, so a `/`-written glob
         skipped link resolution (R3642), and the virtual `BIBLE/<Book>`
         address needed a literal `/` (R3643). The last is 7.4.5.
-  - [x] ~~**7.4.5 — ark encodes a project directory differently from Claude
+  - [x] <a id="7.4.5"></a> ~~**7.4.5 — ark encodes a project directory differently from Claude
         Code.**~~ **LANDED (2026-10-27 — `#177`.)** `claudeProjectSlug` maps only `/` and `.`
         to `-`, so on Windows a working directory keeps `C:\` and the
         trust-dialog check (R3128) looks for a project folder that cannot
@@ -417,7 +417,7 @@ and unknown items carry the negative marker rather than a false green.
         functions verbatim (R3644). A second encoder in the CLI's
         `projectSessionIDs`, which mapped only `/`, now uses the same one. The
         Windows root suite fails 0.
-  - [x] ~~**7.4.6 — the `cmd/ark` suite on Windows.**~~ **LANDED (2026-10-27 — `#178`.)**
+  - [x] <a id="7.4.6"></a> ~~**7.4.6 — the `cmd/ark` suite on Windows.**~~ **LANDED (2026-10-27 — `#178`.)**
         Measured for the first time 2026-10-27 (every earlier count was the
         root package only): 3 failures. `TestAnchorFilterToCwd` expects Unix
         paths, the shape 7.4.3 fixed. `TestPatternsCollectionUsesConfiguredDir`
@@ -438,7 +438,7 @@ and unknown items carry the negative marker rather than a false green.
         when `ark.toml` does not parse; that is
         [config-errors](../config-errors.md)'s to fix. Fixed since by `#179`
         (R3650).
-  - [x] ~~**7.4.7 — content URLs glue the prefix onto the drive.**~~ **LANDED (2026-10-27 — `#182`.)**
+  - [x] <a id="7.4.7"></a> ~~**7.4.7 — content URLs glue the prefix onto the drive.**~~ **LANDED (2026-10-27 — `#182`.)**
         Found by Bill in the 2026-10-27 desktop run: search result links and
         content iframes on Windows are `/contentC:/Users/…`, which no route
         matches. Fifteen builders across Go, the TypeScript elements,
@@ -446,14 +446,14 @@ and unknown items carry the negative marker rather than a false green.
         content-view tests build their URLs the same way and call the handler
         directly, so R3638's alarm rang on an address no browser can reach.
         `/mini-spec`, then `/ui-fast` for the app. See Item 7.
-  - [x] ~~**7.4.8 — UTF-16 text files are refused.**~~ **LANDED (2026-10-27 — `#183`.)**
+  - [x] <a id="7.4.8"></a> ~~**7.4.8 — UTF-16 text files are refused.**~~ **LANDED (2026-10-27 — `#183`.)**
         Found by Bill in the 2026-10-27 desktop run: a `bubba.md` made by
         Windows PowerShell 5's `echo hello > bubba.md` is UTF-16LE with a BOM,
         and the indexer skipped it as `contains invalid UTF-8`. DECIDED
         (Bill, 2026-10-27): support UTF-16, since `echo hello > bubba.md` in
         the default shell makes one. The shape is open; see Item 7.
         `/mini-spec`. See Item 7.
-  - [x] ~~**7.4.9 — every text chunker reads UTF-16.**~~ **LANDED (2026-10-27 — `#186`.)**
+  - [x] <a id="7.4.9"></a> ~~**7.4.9 — every text chunker reads UTF-16.**~~ **LANDED (2026-10-27 — `#186`.)**
         DECIDED (Bill, 2026-10-27): ark handles UTF-16 all the time, so every
         chunker decodes, not only the three behind the wrapper. Found when
         Vim's `bubba.md~` fell to the `lines` chunker. The external-command
@@ -1115,7 +1115,11 @@ not restart itself. A self-restart would have to weigh pending requests, a
 running Luhmann session and connected UIs, and updating next time rather than
 this minute costs little.
 
+<a id="7.5"></a>
+
 **7.5** adds `stagedVersion` to `sys.updateStatus()`, read from `update.json`, so after a restart the UI can still say which version is staged (found 2026-10-19 while checking 7.3's call sites; without it a staged update from an earlier session reads as staged with no version). It keeps 7.3 Lua-only.
+
+<a id="7.3"></a>
 
 **7.3** is the `/ui-*` pass that moves both apps onto 7.1 and 7.2. It is gated on
 both, and separate from them because Frictionless and mini-spec work do not share
@@ -1142,6 +1146,8 @@ a pass.
   strips it before adding its own.
 - **`HOME` is unset on Windows**, so both apps fall back to `USERPROFILE`; without
   it the ark app's `DB_PATH` came out as `/.ark`.
+
+<a id="7.4"></a>
 
 **7.4** is the sweep this item's opening paragraph asked for, minus what 7.1–7.3
 covered. Those parts handled one class, `os/exec` of Unix helpers, in one place:
@@ -1170,6 +1176,8 @@ part (7.7, 7.8, …), queued as usual. Each false hit is written down as a
 non-defect, like the `/tmp/add` note in Status, so the next sweep doesn't repair
 it. 7.4 is done when every class has a recorded result, not when every hit is
 fixed.
+
+<a id="7.6"></a>
 
 **7.6** checks whether 7.3 left the ark app's checkpoint repo damaged. On
 2026-10-19, `ark ui checkpoint baseline ark` failed while restoring the `local`
@@ -1620,11 +1628,15 @@ for two reasons:
 - **`releases/latest` skips drafts and pre-releases**, so a GitHub test needs a
   published release, and the release URL is a constant with no override.
 
+<a id="9.3"></a>
+
 **9.3** makes `make release` produce exactly what the updater fetches: one
 asset per platform under `releaseAssetName`'s pattern, and a sha256sum-format
 `SHA256SUMS` covering them. Worth a check that ties the two together so they
 cannot drift again, e.g. a test that runs the updater's own name and checksum
 parsing over a `make release` output directory.
+
+<a id="9.4"></a>
 
 **9.4** adds a release-source override: an environment variable (name to
 settle, e.g. `ARK_RELEASE_URL`) naming a GitHub-shaped release document that
@@ -1632,6 +1644,8 @@ settle, e.g. `ARK_RELEASE_URL`) naming a GitHub-shaped release document that
 `make release` output over plain HTTP and runs a full `ark update` on
 `windows-gpu` with nothing published. It stays useful for every later release as
 a pre-publish check.
+
+<a id="9.2"></a>
 
 **9.2** itself is then that run: an older stamped `ark.exe` installed in a
 throwaway `USERPROFILE`, a newer `make release` served through 9.4, and plain

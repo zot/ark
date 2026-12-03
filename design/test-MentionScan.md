@@ -24,7 +24,7 @@ fence opening the tag's line no longer counts. The "fence on the tag line"
 cases and random documents disagree with the oracle.
 **Inject:** indexer.go:mentionScanner.isMention
 @alarm-hash: ab99182a358e7302
-**Pulled:** 2026-11-24 — 2026-11-24 — rang. Fence count stopped before the tag's own line: "tilde fence on tag line (markdown=true): mention answers [false false], want [true false]" and the strip test failing on the same case. Past the list: dropping TrimLeft (indented fences) also rang, on the indented and tab-indented fence cases and random documents. Restores cmp-identical.
+**Pulled:** 2026-11-24 — rang. Fence count stopped before the tag's own line: "tilde fence on tag line (markdown=true): mention answers [false false], want [true false]" and the strip test failing on the same case. Past the list: dropping TrimLeft (indented fences) also rang, on the indented and tab-indented fence cases and random documents. Restores cmp-identical.
 
 ## Test: strip removes what the recount would have
 **Purpose:** R4045, R2913. `stripArkTags` decides from the same scanner, so it
@@ -39,7 +39,7 @@ strategies; the expected text is rebuilt from the oracle's answers.
 plain `false` leaves `markdown` unused and the build fails, which proves nothing). Fenced tags are stripped, and the markdown cases differ.
 **Inject:** indexer.go:stripArkTags
 @alarm-hash: b1772f93dcecee1b
-**Pulled:** 2026-11-24 — 2026-11-24 — rang. stripArkTags' scanner built with markdown && false: tab-indented fence, mixed fence markers and tilde-fence-on-tag-line cases differ. A first attempt with plain false failed to build (markdown unused) and was hidden by the output filter; it is not counted. Restore cmp-identical.
+**Pulled:** 2026-11-24 — rang. stripArkTags' scanner built with markdown && false: tab-indented fence, mixed fence markers and tilde-fence-on-tag-line cases differ. A first attempt with plain false failed to build (markdown unused) and was hidden by the output filter; it is not counted. Restore cmp-identical.
 
 ## Test: the markdown checks cost a constant factor
 **Purpose:** R4045. On one 8000-line tag-dense document, extraction with the
@@ -56,4 +56,4 @@ too close to the recount's 63x for a stable bound.
 count to zero before heuristic 3's loop. The ratio jumps to about 89.
 **Inject:** indexer.go:mentionScanner.isMention
 @alarm-hash: ab99182a358e7302
-**Pulled:** 2026-11-24 — 2026-11-24 — rang. Scanner cursor and count reset before the fence loop (the recount restored): "the markdown checks cost 74.5x extraction without them (601.9ms against 8.1ms)". Restore cmp-identical.
+**Pulled:** 2026-11-24 — rang. Scanner cursor and count reset before the fence loop (the recount restored): "the markdown checks cost 74.5x extraction without them (601.9ms against 8.1ms)". Restore cmp-identical.

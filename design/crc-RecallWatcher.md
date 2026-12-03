@@ -1,5 +1,5 @@
 # RecallWatcher
-**Requirements:** R2687-2690, R2692, R2693, R2695, R2696, R2698, R2705, R2706, R2708, R2711-2715, R2728-2736, R2739-2741, R2746-2748, R2753, R2806, R2808, R2867-2869, R2893, R2898, R2901, R2934-2937, R2948, R3006, R3007, R3009, R3019, R3020, R3023-3025, R3030-3034, R3038, R3039, R3041-3045, R3082, R3110, R3112, R3113, R3184, R3188, R3190, R3193, R3194, R3279-3283, R3293, R3294, R3296, R3298-3304, R3552, R3576, R3623, R3624, R3736, R3879, R3880
+**Requirements:** R2687-2690, R2692, R2693, R2695, R2696, R2698, R2705, R2706, R2708, R2711-2715, R2728-2736, R2739-2741, R2746-2748, R2753, R2806, R2808, R2867-2869, R2893, R2898, R2901, R2934-2937, R2948, R3006, R3007, R3009, R3019, R3020, R3023-3025, R3030-3034, R3038, R3039, R3041-3045, R3082, R3110, R3112, R3113, R3184, R3188, R3190, R3193, R3194, R3279-3283, R3293, R3294, R3296, R3298-3304, R3552, R3576, R3623, R3624, R3736, R3879, R3880, R4051-4053
 
 Built-in subsystem of `ark serve` that watches Claude Code JSONL
 sources, detects turn boundaries via the `turn_duration` system
@@ -300,6 +300,11 @@ pubsub tags** and routes the request doc `tmp://BLOODHOUND-CLI/<id>`
 across the pipeline via the **tag baton** (R3031). All scheduling is
 deterministic Go.
 
+- **PrepHunt(payload)** (R4051-R4053): the enhance step with nothing
+  around it. Read the file scope with `scopeOf`, run `renderSeed` exactly
+  as `enhanceRequestDoc` does, and return `buildPrepDoc(seed, req)`. No
+  pool, no Luhmann, no request doc, no write: the doc exists only in the
+  return value.
 - **On `@ark-bloodhound-cli`** (a new request doc; R3023): gate on a live
   Luhmann first — if `luhmannOwner` is empty (no orchestrator), do not
   schedule, and the CLI reports orchestrator-not-running (R3020). **Record

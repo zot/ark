@@ -429,6 +429,9 @@ the ambient side stays unscoped on purpose. The globs filter inside the
 substrate's admission and inside each search leg's own retrieval, so a scoped
 hunt's top-K is computed within the scope rather than trimmed to it afterwards, and a positive glob matching no indexed
 file says so instead of returning a confident empty hunt.
+A script that brings its own agent can stop short of the hunt:
+`ark bloodhound search --prep` prints the prepared hunt doc (the clue, its scope,
+and the Recall seed) without a secretary or a running Luhmann.
 The two are independent opt-ins (each its own subscription), so the
 bloodhound (level 3) can run without the ambient firehose (level 4). Async
 by default. The secretary is one agent doing both — a

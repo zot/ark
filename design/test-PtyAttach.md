@@ -18,7 +18,7 @@ someone tries to detach.
 **Fire alarm:** drop code 91 from the prefix test, keeping only the kitty spec's 93; the measured Windows Terminal case goes red
 **Inject:** cmd/ark/luhmann_detach.go:classifyKey
 @alarm-hash: f788acb0c270c436
-**Pulled:** 2026-11-23 — 2026-11-23 — rang: TestDetachPrefixForms `windows terminal 91: actions [], want [1 3]` and the d forwarded
+**Pulled:** 2026-11-23 — rang: TestDetachPrefixForms `windows terminal 91: actions [], want [1 3]` and the d forwarded
 
 ## Test: other modifiers and other keys are not the prefix
 **Purpose:** ctrl+alt+], ctrl+super+], a bare ], ctrl+a, ctrl+\, a private-marker reply, ctrl+up and a bracketed paste pass through unchanged and open no escape (R4005, R4007)
@@ -30,7 +30,7 @@ someone tries to detach.
 **Fire alarm:** drop the "no alt, super, hyper or meta" clause from the prefix test; ctrl+alt+] and ctrl+super+] open the escape and go red
 **Inject:** cmd/ark/luhmann_detach.go:classifyKey
 @alarm-hash: f788acb0c270c436
-**Pulled:** 2026-11-23 — 2026-11-23 — rang: TestDetachPrefixNotOtherKeys `"\x1b[93;7u": forwarded "" with [1] (inEscape true)` and the ctrl+super case
+**Pulled:** 2026-11-23 — rang: TestDetachPrefixNotOtherKeys `"\x1b[93;7u": forwarded "" with [1] (inEscape true)` and the ctrl+super case
 
 ## Test: release, repeat and modifier keys
 **Purpose:** a release of the prefix is dropped; inside the escape a release, a repeat of the prefix and a modifier pressed alone leave it pending, and a prefix repeat outside it enters it (R4005, R4006)
@@ -42,7 +42,7 @@ someone tries to detach.
 **Fire alarm:** stop skipping releases and modifier-only keys in the escape, so the prefix's own release cancels it; the in-escape case goes red
 **Inject:** cmd/ark/luhmann_detach.go:detachScanner.scan
 @alarm-hash: 251493df5eaeb20c
-**Pulled:** 2026-11-23 — 2026-11-23 — rang: TestDetachReleaseRepeatModifier `actions [1 2 1 2] forwarded "\x1b[93;5:3u\x1b[57441ud"`
+**Pulled:** 2026-11-23 — rang: TestDetachReleaseRepeatModifier `actions [1 2 1 2] forwarded "\x1b[93;5:3u\x1b[57441ud"`
 
 ## Test: a doubled prefix forwards its bytes as received
 **Purpose:** the prefix twice, in any mix of forms, forwards the second one's bytes and resolves the escape (R4006)
@@ -54,7 +54,7 @@ someone tries to detach.
 **Fire alarm:** forward 0x1D for a doubled prefix, as the byte-only code did; the CSI-u cases go red
 **Inject:** cmd/ark/luhmann_detach.go:detachScanner.scan
 @alarm-hash: 251493df5eaeb20c
-**Pulled:** 2026-11-23 — 2026-11-23 — rang: TestDetachDoubledPrefix `forwarded "\x1dd" ... want "\x1b[93;5ud"` for the two CSI-u second prefixes
+**Pulled:** 2026-11-23 — rang: TestDetachDoubledPrefix `forwarded "\x1dd" ... want "\x1b[93;5ud"` for the two CSI-u second prefixes
 
 ## Test: a cancelling key is discarded whole
 **Purpose:** after the prefix, any other key, whether a byte, an arrow's `ESC [ A`, an SS3 key, a CSI-u event, a UTF-8 character or Alt+x, is discarded in full and resolves the escape (R4006, R3138)
@@ -66,7 +66,7 @@ someone tries to detach.
 **Fire alarm:** discard only the cancelling key's first byte and re-scan the rest, as the byte-only code did; `[A` and the rest leak and the test goes red
 **Inject:** cmd/ark/luhmann_detach.go:detachScanner.scan
 @alarm-hash: 251493df5eaeb20c
-**Pulled:** 2026-11-23 — 2026-11-23 — rang: TestDetachCancelDiscardsWholeKey `prefix then "\x1b[A": forwarded "[Az"` and the SS3, CSI-u, UTF-8 cases
+**Pulled:** 2026-11-23 — rang: TestDetachCancelDiscardsWholeKey `prefix then "\x1b[A": forwarded "[Az"` and the SS3, CSI-u, UTF-8 cases
 
 ## Test: a sequence split across reads is held, then completed
 **Purpose:** the kitty prefix split at every offset still detaches with only the earlier byte forwarded, and an unrelated sequence split the same way is held, then forwarded whole and unchanged (R4007)
@@ -78,7 +78,7 @@ someone tries to detach.
 **Fire alarm:** never hold: treat the end of every read as final; the split prefix is forwarded as fragments and the test goes red
 **Inject:** cmd/ark/luhmann_detach.go:detachScanner.scan
 @alarm-hash: 251493df5eaeb20c
-**Pulled:** 2026-11-23 — 2026-11-23 — rang: TestDetachSplitAcrossReads `split at 1: forwarded "a\x1b[93;5ud" actions []` at every offset
+**Pulled:** 2026-11-23 — rang: TestDetachSplitAcrossReads `split at 1: forwarded "a\x1b[93;5ud" actions []` at every offset
 
 ## Test: a bare Esc is held only until the flush
 **Purpose:** a bare Esc is held, and the flush (the 50 ms hold expiring) forwards it; complete sequences and plain bytes pass at once; in the escape, a held Esc released by the flush cancels (R4007)
@@ -90,7 +90,7 @@ someone tries to detach.
 **Fire alarm:** make flush drop the held bytes instead of handling them; a bare Esc never reaches the child and the test goes red
 **Inject:** cmd/ark/luhmann_detach.go:detachScanner.flush
 @alarm-hash: 054d0e3423814e1f
-**Pulled:** 2026-11-23 — 2026-11-23 — rang: TestDetachEscPassThrough `bare Esc after the hold: forwarded "" with []` and the in-escape cancel
+**Pulled:** 2026-11-23 — rang: TestDetachEscPassThrough `bare Esc after the hold: forwarded "" with []` and the in-escape cancel
 
 ## Test: the restore leaves the child's keyboard modes
 **Purpose:** the exit sequence pops the kitty keyboard stack and resets modifyOtherKeys, beside the cursor restore (R4008, R3140)
@@ -102,7 +102,7 @@ someone tries to detach.
 **Fire alarm:** drop kittyKeyboardPopAll from termSanitize; the test goes red
 **Inject:** cmd/ark/luhmann_attach.go:termSanitize
 @alarm-hash: 8b83964cf194e13f
-**Pulled:** 2026-11-23 — 2026-11-23 — rang: TestTermSanitizeKeyboardModes `termSanitize lacks "\x1b[<99u"`
+**Pulled:** 2026-11-23 — rang: TestTermSanitizeKeyboardModes `termSanitize lacks "\x1b[<99u"`
 
 ## Test: the input loop releases a held Esc and detaches
 **Purpose:** the real pipeInput loop (stdin a pipe, the host a net.Pipe) forwards a bare Esc once the hold expires with no further input, and detaches on Windows Terminal's prefix followed by `d` (R4007, R4005, R3123)
@@ -114,4 +114,4 @@ someone tries to detach.
 **Fire alarm:** never arm the hold timer in pipeInput, so a held sequence waits for the next read; the bare Esc is never forwarded and the test goes red
 **Inject:** cmd/ark/luhmann_attach.go:pipeInput
 @alarm-hash: a019a8ab051c1787
-**Pulled:** 2026-11-23 — 2026-11-23 — rang: TestPipeInputHoldAndDetach `bare Esc: never forwarded; the hold was not released` (2 s timeout)
+**Pulled:** 2026-11-23 — rang: TestPipeInputHoldAndDetach `bare Esc: never forwarded; the hold was not released` (2 s timeout)

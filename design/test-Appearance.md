@@ -12,7 +12,8 @@ The pure rule behind the ink-mde editor's appearance, run with `node --test` (`m
 **Alarm:** 1
 **Fire alarm:** swap the comparison so light text gives `light`, the O277 symptom; red is ark's measured color reading `light`.
 **Inject:** markdown-editor/src/appearance.ts:appearanceForColor
-**Pulled:** 2026-11-12 — rang: test 1 failed with ark's measured `rgb(224, 224, 232)` reading `light` (the O277 symptom); test 2 failed too.
+@alarm-hash: 0897c82757f71c3e
+**Pulled:** 2026-12-01 — re-pulled to fingerprint under minispec #145: with the comparison swapped, ark's light text reads `light`, `expected: 'dark' actual: 'light'`; restored clean *Earlier —* 2026-11-12 — rang: test 1 failed with ark's measured `rgb(224, 224, 232)` reading `light` (the O277 symptom); test 2 failed too.
 
 ## Test: dark text means a light theme
 **Purpose:** R3933 — the light themes keep ink's light appearance.

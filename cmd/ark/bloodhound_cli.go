@@ -25,7 +25,7 @@ import (
 func bloodhoundCommand() *ucli.Command {
 	return &ucli.Command{
 		Name:  "bloodhound",
-		Usage: "external directed hunts against the warm bloodhound (requires a running Luhmann)",
+		Usage: "external directed hunts against the warm bloodhound (requires a running Luhmann, except search --prep)",
 		Commands: []*ucli.Command{
 			{
 				Name:      "search",
@@ -41,7 +41,8 @@ func bloodhoundCommand() *ucli.Command {
 					&ucli.BoolFlag{Name: "wait", Usage: "block stubbornly on a busy pool / server bounce instead of failing fast"},
 					&ucli.IntFlag{Name: "timeout", Value: 300, Usage: "seconds to wait for the result (default 300)"},
 					&ucli.BoolFlag{Name: "raw", Usage: "skip Luhmann curation: return the secretary's own findings (markdown, Baby Food for agents) — curate in your own context"},
-					&ucli.BoolFlag{Name: "markdown", Usage: "render the curated findings as a markdown locator list instead of JSONL (redundant with --raw)"},
+					&ucli.BoolFlag{Name: "markdown", Usage: "render the curated findings as a markdown locator list instead of JSONL (redundant with --raw and --prep)"},
+					&ucli.BoolFlag{Name: "prep", Usage: "stop before the secretary: print the prepared hunt doc (search task, scope directive, Recall seed) as markdown and run no hunt; needs no Luhmann, ignores --wait/--timeout, exclusive with --raw"},
 				},
 				Action: bloodhoundSearchAction,
 			},
@@ -103,7 +104,12 @@ func bloodhoundAddAction(_ context.Context, c *ucli.Command) error {
 // CRC: crc-CLITree.md | Seq: seq-bloodhound-cli.md#1.1 | R3020, R3021, R3022, R3029
 func bloodhoundSearchAction(_ context.Context, c *ucli.Command) error {
 	raw := c.Bool("raw")
+	prep := c.Bool("prep")
 	markdown := c.Bool("markdown")
+	if err := searchModeError(raw, prep); err != nil {
+		fmt.Fprintln(os.Stderr, "bloodhound search:", err)
+		os.Exit(2)
+	}
 	// R3046: the clue comes from positional CLUE... or --file (--file - = stdin,
 	// the heredoc path); the two are mutually exclusive.
 	clue, err := resolveClue(c.Args().Slice(), c.String("file"), os.Stdin)
@@ -125,6 +131,18 @@ func bloodhoundSearchAction(_ context.Context, c *ucli.Command) error {
 	filterFiles := ark.AnchorGlobsToDir(c.StringSlice("filter-files"), cwd)
 	excludeFiles := ark.AnchorGlobsToDir(c.StringSlice("exclude-files"), cwd)
 	payload := buildSearchPayload(clue, c.String("scope"), c.String("depth"), c.String("want"), raw, filterFiles, excludeFiles)
+	if prep {
+		// R4051, R4054: one round trip, no request doc, nothing to wait on — the
+		// server returns the prepared doc and the CLI prints it verbatim.
+		// Seq: seq-bloodhound-cli.md#3.1.3
+		doc, err := proxyRaw(requireServer("bloodhound search --prep"), "POST", "/bloodhound/prep",
+			map[string]any{"payload": payload})
+		if err != nil {
+			fatal(err)
+		}
+		os.Stdout.Write(doc)
+		return nil
+	}
 	wait := c.Bool("wait")
 	timeout := c.Int("timeout")
 
@@ -187,6 +205,17 @@ func bloodhoundSearchAction(_ context.Context, c *ucli.Command) error {
 		}
 		return nil
 	}
+}
+
+// searchModeError reports a request for two stopping points at once: `--raw`
+// stops before curation and `--prep` before the secretary, so both together
+// asks for a hunt that ends in two places.
+// CRC: crc-CLITree.md | Seq: seq-bloodhound-cli.md#3.1.1 | R4054
+func searchModeError(raw, prep bool) error {
+	if raw && prep {
+		return errors.New("--raw and --prep are mutually exclusive")
+	}
+	return nil
 }
 
 // bloodhoundFinding mirrors the CLI-hunt result JSONL wire shape (R3027) so the

@@ -20,7 +20,7 @@ by the relative string, so a fetch by absolute path said "not indexed".
 fails with "relative add did not index the file under its absolute path".
 **Inject:** db.go:DB.Add
 @alarm-hash: 58218ceb1aab1634
-**Pulled:** 2026-11-19 — 2026-11-19 — rang: "relative add did not index the file under its absolute path"; the re-add test stayed green.
+**Pulled:** 2026-11-19 — rang: "relative add did not index the file under its absolute path"; the re-add test stayed green.
 
 ## Test: re-adding an indexed file is a no-op
 **Purpose:** before the fix the single-file branch returned microfts2's
@@ -37,4 +37,4 @@ from the single-file `AddFile` check in `DB.Add`. The second add then fails
 with "add #2: fts add …: file already indexed".
 **Inject:** db.go:DB.Add
 @alarm-hash: 58218ceb1aab1634
-**Pulled:** 2026-11-19 — 2026-11-19 — rang: "add #2: fts add …: file already indexed"; the relative-path test stayed green.
+**Pulled:** 2026-11-19 — rang: "add #2: fts add …: file already indexed"; the relative-path test stayed green.

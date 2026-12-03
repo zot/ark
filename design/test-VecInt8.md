@@ -47,7 +47,7 @@
 **Fire alarm:** drop the length guard that skips values already int8; the second run decodes the int8 values as float32 and converts all ten again, and the test goes red on the second-run count.
 **Inject:** store.go:ConvertChunkEmbeddingsInt8
 @alarm-hash: a11e1bb81eafb258
-**Pulled:** 2026-11-05 — 2026-11-05 — rang — re-pulled after #221 moved ConvertChunkEmbeddingsInt8: the not-float32 skip removed, TestConvertChunkEmbeddingsInt8 red, `converted 11, 1280 → 410 bytes; want 10`; restored clean *Earlier —* 2026-11-02 — rang — guard reduced to `len(v) == 0`: TestConvertChunkEmbeddingsInt8 red, "second run converted 10 (err <nil>), want 0"; restored clean
+**Pulled:** 2026-11-05 — rang — re-pulled after #221 moved ConvertChunkEmbeddingsInt8: the not-float32 skip removed, TestConvertChunkEmbeddingsInt8 red, `converted 11, 1280 → 410 bytes; want 10`; restored clean *Earlier —* 2026-11-02 — rang — guard reduced to `len(v) == 0`: TestConvertChunkEmbeddingsInt8 red, "second run converted 10 (err <nil>), want 0"; restored clean
 
 ## Test: the vector scans see int8 values
 **Purpose:** the scans that used to skip any value not exactly 4 bytes per dimension rank int8 vectors.

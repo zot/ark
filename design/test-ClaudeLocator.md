@@ -15,7 +15,7 @@ Claude install.
 **Fire alarm:** move the PATH lookup ahead of the desktop search in `find`; the result becomes the PATH hit.
 **Inject:** claude_locate.go:claudeSearch.find
 @alarm-hash: 6c44ab6e54d2c718
-**Pulled:** 2026-11-07 — 2026-11-07 — rang: PATH lookup moved ahead of the desktop search in find; TestClaudeLocatorDesktopFirst got the PATH hit instead of the desktop copy. Restore byte-identical.
+**Pulled:** 2026-11-07 — rang: PATH lookup moved ahead of the desktop search in find; TestClaudeLocatorDesktopFirst got the PATH hit instead of the desktop copy. Restore byte-identical.
 
 ## Test: highest verified version, numerically
 **Purpose:** R3847 — numeric comparison, `.verified` required, non-version folders skipped.
@@ -27,7 +27,7 @@ Claude install.
 **Fire alarm:** compare version strings lexically instead of by component; `2.1.9` wins. Separately, drop the `.verified` check; `2.1.11` wins.
 **Inject:** claude_locate.go:versionLess, claude_locate.go:claudeSearch.verifiedExe
 @alarm-hash: 773eab1c3fa6d6da
-**Pulled:** 2026-11-07 — 2026-11-07 — rang, both injections: versionLess as a string compare made TestClaudeLocatorHighestVerified pick 2.1.9 and TestVersionLess fail both 2.1.9/2.1.10 cases; dropping the .verified check in verifiedExe made it pick the unverified 2.1.11. Restores byte-identical.
+**Pulled:** 2026-11-07 — rang, both injections: versionLess as a string compare made TestClaudeLocatorHighestVerified pick 2.1.9 and TestVersionLess fail both 2.1.9/2.1.10 cases; dropping the .verified check in verifiedExe made it pick the unverified 2.1.11. Restores byte-identical.
 
 ## Test: PATH, then native, off Windows
 **Purpose:** R3846 — no desktop search off Windows; PATH beats native; native found when off the PATH.
@@ -39,7 +39,7 @@ Claude install.
 **Fire alarm:** search the desktop copy on every platform; the desktop copy wins over the PATH hit. The desktop tree must hold a `claude` as well as `claude.exe`, or a desktop search off Windows misses it by file name and the alarm is silent (found 2026-11-07, when it was).
 **Inject:** claude_locate.go:claudeSearch.find
 @alarm-hash: 6c44ab6e54d2c718
-**Pulled:** 2026-11-07 — 2026-11-07 — rang, after a fixture fix: the first past-the-list pull (desktop searched on every platform) left the suite green because the fixture held only claude.exe; with a claude beside it, TestClaudeLocatorOffWindows got the desktop copy instead of the PATH hit and the native copy. Restore byte-identical.
+**Pulled:** 2026-11-07 — rang, after a fixture fix: the first past-the-list pull (desktop searched on every platform) left the suite green because the fixture held only claude.exe; with a claude beside it, TestClaudeLocatorOffWindows got the desktop copy instead of the PATH hit and the native copy. Restore byte-identical.
 
 ## Test: nothing found names every place
 **Purpose:** R3848 — the error lists each place searched and the override.
@@ -51,7 +51,7 @@ Claude install.
 **Fire alarm:** drop the native path from the looked-in list; the test reports it missing.
 **Inject:** claude_locate.go:claudeSearch.find
 @alarm-hash: 6c44ab6e54d2c718
-**Pulled:** 2026-11-07 — 2026-11-07 — rang: dropping the native path from the looked-in list made TestClaudeLocatorNotFound report the native path missing from the error. Restore byte-identical.
+**Pulled:** 2026-11-07 — rang: dropping the native path from the looked-in list made TestClaudeLocatorNotFound report the native path missing from the error. Restore byte-identical.
 
 ## Test: the override is never searched
 **Purpose:** R3330, R3845 — a `command` override skips the locator; without one its result becomes argv[0] and its error fails the resolution.
@@ -63,4 +63,4 @@ Claude install.
 **Fire alarm:** call the locator before the override check; the zero-calls assertion goes red.
 **Inject:** config.go:LuhmannConfig.EffectiveChildArgv
 @alarm-hash: 91266a043eb91101
-**Pulled:** 2026-11-07 — 2026-11-07 — rang: calling locate before the override check made TestLuhmannChildArgvLocates report 1 locator call with an override and 2 calls per resolution. Restore byte-identical.
+**Pulled:** 2026-11-07 — rang: calling locate before the override check made TestLuhmannChildArgvLocates report 1 locator call with an override and 2 calls per resolution. Restore byte-identical.

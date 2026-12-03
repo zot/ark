@@ -16,7 +16,7 @@ seam) and probe the actor while it is held.
 **Fire alarm:** restore the old path: `AddScan` runs `db.Add` inside `SyncVoid`; red with "add finished ... without passing through the off-actor scan: it chunked on the DB actor"
 **Inject:** db.go:DB.AddScan
 @alarm-hash: dcc85cf2ba04927d
-**Pulled:** 2026-11-24 — rang, re-pulled after #278 changed the code around it: `add finished (err <nil>) without passing through the off-actor scan: it chunked on the DB actor` *Earlier —* 2026-11-24 — rang, re-pulled after #277 rewrote the site: `add finished (err <nil>) without passing through the off-actor scan: it chunked on the DB actor` *Earlier —* 2026-11-24 — rang (re-pulled after the outcome change): `add finished (err <nil>) without passing through the off-actor scan: it chunked on the DB actor` *Earlier —* 2026-11-24 — 2026-11-24 — rang 3 of 3: `add finished (err <nil>) without passing through the off-actor scan: it chunked on the DB actor` (AddScan restored to `SyncVoid(db.Add)`)
+**Pulled:** 2026-11-24 — rang, re-pulled after #278 changed the code around it: `add finished (err <nil>) without passing through the off-actor scan: it chunked on the DB actor` *Earlier —* 2026-11-24 — rang, re-pulled after #277 rewrote the site: `add finished (err <nil>) without passing through the off-actor scan: it chunked on the DB actor` *Earlier —* 2026-11-24 — rang (re-pulled after the outcome change): `add finished (err <nil>) without passing through the off-actor scan: it chunked on the DB actor` *Earlier —* 2026-11-24 — rang 3 of 3: `add finished (err <nil>) without passing through the off-actor scan: it chunked on the DB actor` (AddScan restored to `SyncVoid(db.Add)`)
 
 ## Test: the actor answers while an added file is chunked, injection 2
 **Purpose:** as above, against an add that dispatches the scans but does not wait for them (R4022)
@@ -28,7 +28,7 @@ seam) and probe the actor while it is held.
 **Fire alarm:** `waitScanOutcomes` (split out of `waitAddScans` by #277) returns at once with every outcome nil; red with "add returned (err <nil>) while its file's scan was still running"
 **Inject:** db.go:DB.waitScanOutcomes
 @alarm-hash: 761add6f6cd183bd
-**Pulled:** 2026-11-24 — rang, re-pulled at waitScanOutcomes after #277: `add returned (err <nil>) while its file's scan was still running` *Earlier —* 2026-11-24 — rang 6 of 6 (re-pulled after the outcome change): five times `add returned (err <nil>) while its file's scan was still running`, once `add returned before its file was indexed`, the same defect caught one check later *Earlier —* 2026-11-24 — 2026-11-24 — rang 3 of 3: `add returned (err <nil>) while its file's scan was still running` (waitAddScans returning nil at once). The first pull named the wrong cause on one run (a select race between the add returning and the hook being reached); the test now waits a second for the hook before deciding which
+**Pulled:** 2026-11-24 — rang, re-pulled at waitScanOutcomes after #277: `add returned (err <nil>) while its file's scan was still running` *Earlier —* 2026-11-24 — rang 6 of 6 (re-pulled after the outcome change): five times `add returned (err <nil>) while its file's scan was still running`, once `add returned before its file was indexed`, the same defect caught one check later *Earlier —* 2026-11-24 — rang 3 of 3: `add returned (err <nil>) while its file's scan was still running` (waitAddScans returning nil at once). The first pull named the wrong cause on one run (a select race between the add returning and the hook being reached); the test now waits a second for the hook before deciding which
 
 ## Test: adding a directory walks off the actor and indexes only that directory
 **Purpose:** the directory form's walk of every source runs off the DB actor, and only new files under the added directory are indexed (R4021)
@@ -40,7 +40,7 @@ seam) and probe the actor while it is held.
 **Fire alarm:** restore the old path: `addDirectoryScan` runs `db.addDirectory` inside `SyncVoid` (the walk and the chunking back on the actor, and no walk hook); red with "directory add finished ... without its off-actor walk: it walked on the DB actor". Moving only the walk into the snapshot `Sync` would not ring: the hook fires before the walk, outside the actor, which is why the injection restores the historical path
 **Inject:** db.go:DB.addDirectoryScan
 @alarm-hash: 1793dca575a6d868
-**Pulled:** 2026-11-24 — rang, re-pulled after #277 moved the walk into walkOffActor: `directory add finished (err <nil>) without its off-actor walk: it walked on the DB actor` *Earlier —* 2026-11-24 — rang (re-pulled): `directory add finished (err <nil>) without its off-actor walk: it walked on the DB actor` *Earlier —* 2026-11-24 — 2026-11-24 — rang: `directory add finished (err <nil>) without its off-actor walk: it walked on the DB actor` (addDirectoryScan restored to `SyncVoid(db.addDirectory)`)
+**Pulled:** 2026-11-24 — rang, re-pulled after #277 moved the walk into walkOffActor: `directory add finished (err <nil>) without its off-actor walk: it walked on the DB actor` *Earlier —* 2026-11-24 — rang (re-pulled): `directory add finished (err <nil>) without its off-actor walk: it walked on the DB actor` *Earlier —* 2026-11-24 — rang: `directory add finished (err <nil>) without its off-actor walk: it walked on the DB actor` (addDirectoryScan restored to `SyncVoid(db.addDirectory)`)
 
 ## Test: the add path keeps Add's contract
 **Purpose:** outside-source with no strategy is a client error and adds nothing (R2955); an explicit strategy is honoured outside every source (R4023); re-adding an indexed file leaves it untouched even when stale (R73, R4023); a missing path is skipped; a relative path resolves against the cwd (R3403)
@@ -52,7 +52,7 @@ seam) and probe the actor while it is held.
 **Fire alarm:** drop the `addOnly && known` retire in prepareFileScan, so a re-add reindexes; red with "re-add changed an indexed file"
 **Inject:** db.go:DB.prepareFileScan
 @alarm-hash: 533fde29699af935
-**Pulled:** 2026-11-24 — rang, re-pulled after #278 changed the code around it: `re-add changed an indexed file` *Earlier —* 2026-11-24 — rang, re-pulled after #277 changed prepareFileScan's outcome mapping: `re-add changed an indexed file` *Earlier —* 2026-11-24 — rang (re-pulled): `re-add changed an indexed file: before {… Status:fresh FileID:2 …}` *Earlier —* 2026-11-24 — 2026-11-24 — rang: `re-add changed an indexed file: before {… Status:fresh FileID:2 …}, after {…}` (the `addOnly && known` retire disabled)
+**Pulled:** 2026-11-24 — rang, re-pulled after #278 changed the code around it: `re-add changed an indexed file` *Earlier —* 2026-11-24 — rang, re-pulled after #277 changed prepareFileScan's outcome mapping: `re-add changed an indexed file` *Earlier —* 2026-11-24 — rang (re-pulled): `re-add changed an indexed file: before {… Status:fresh FileID:2 …}` *Earlier —* 2026-11-24 — rang: `re-add changed an indexed file: before {… Status:fresh FileID:2 …}, after {…}` (the `addOnly && known` retire disabled)
 
 ## Test: a path's waiters release when its latest scan retires
 **Purpose:** an add waits for the path's latest scan, released by whichever scan retires the entry, and never waits on a path with no entry (R4022)
@@ -64,7 +64,7 @@ seam) and probe the actor while it is held.
 **Fire alarm:** drop the `fs.add.deliver(outcome)` call in retireFileScanWith, so no waiter is ever released; red with "waiter not released when the path's latest scan retired: the add hangs"
 **Inject:** db.go:DB.retireFileScanWith
 @alarm-hash: ed6992d9df436ea2
-**Pulled:** 2026-11-24 — rang (re-pulled at the new site, the deliver call in retireFileScanWith): `waiter not released when the path's latest scan retired: the add hangs` *Earlier —* 2026-11-24 — 2026-11-24 — rang: `waiter not released when the path's latest scan retired: the add hangs` (the waiter close loop removed)
+**Pulled:** 2026-11-24 — rang (re-pulled at the new site, the deliver call in retireFileScanWith): `waiter not released when the path's latest scan retired: the add hangs` *Earlier —* 2026-11-24 — rang: `waiter not released when the path's latest scan retired: the add hangs` (the waiter close loop removed)
 
 ## Test: a failing store reaches the add's caller, and is retried once
 **Purpose:** a file whose store keeps failing is reported with its error after its one retry, the other file of the add is stored, and the retry's failure is final (R4024, R3425). Invisible when violated: the old path only logged the failure, and the re-emit loop only burned CPU
