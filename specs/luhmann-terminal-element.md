@@ -7,7 +7,7 @@ websocket. Language: TypeScript (component), Go (one route mirror).
 ## Problem
 
 ark hosts the Luhmann session in a pty and fans its output out to any
-number of clients (`specs/managed-pty.md`). Today the only client is
+number of clients ([specs/managed-pty.md](managed-pty.md)). Today the only client is
 `ark luhmann attach` — a shell command. The browser transport already
 shipped (§Browser transport, R3141–R3144): ark's own websocket, raw
 bytes both ways, JSON control frames. Nothing speaks it. So the
@@ -215,7 +215,7 @@ primitive with no chrome.
 mux only, so the browser cannot reach it. It gains a UI-mux mirror
 alongside `GET /luhmann/pty` — the same handler on both muxes, exactly
 as the curation endpoints are mirrored for the content view. The route
-is part of the browser wire, so `specs/managed-pty.md` §Browser
+is part of the browser wire, so [specs/managed-pty.md](managed-pty.md) §Browser
 transport owns that requirement; this spec is its consumer.
 
 ## Package Structure
@@ -279,4 +279,4 @@ as non-hermetic (it needs a paid `claude` launch and a live server).
   JavaScript the element renders nothing. There is no server-side
   render and no text fallback.
 - **A second concurrent session.** One hosted session at a time, per
-  `specs/managed-pty.md`.
+  [specs/managed-pty.md](managed-pty.md).

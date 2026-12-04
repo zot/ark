@@ -154,7 +154,7 @@ automatically:
   routes to the *external* disposition instead, landing in a mirror file
   — which is what `ext_mirror` exists to place inside the source, so a
   scripture checkout carries its annotations with it (see
-  `curation-workshop-primitives.md`).
+  [curation-workshop-primitives.md](curation-workshop-primitives.md)).
 - The content view presents the text without an edit affordance.
 
 ## Addressing
@@ -220,7 +220,7 @@ to the real file.
 **Stage two — the chunk.** With the real file in hand, `:3.16` resolves to
 **the paragraph chunk whose chapter matches and whose verses span contains
 verse 16** — the block a reader would find that verse in. See
-`at-ext-storage.md` for the target syntax this rides on: the
+[at-ext-storage.md](at-ext-storage.md) for the target syntax this rides on: the
 chapter-and-verse occupies the anchor slot, where a line range would
 otherwise sit.
 

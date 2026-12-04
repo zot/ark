@@ -7,7 +7,7 @@ chunk's page region from its source file. Language: TypeScript
 ## Problem
 
 PDF chunks are indexed with page and bounding-rect metadata
-(`pdfchunker.go`, `specs/pdf-chunker.md`), but search results
+(`pdfchunker.go`, [specs/pdf-chunker.md](pdf-chunker.md)), but search results
 render them as extracted text only. The user sees a text
 approximation, not the page region where the hit occurred.
 Layout, figures, math, typography — all lost.
@@ -189,7 +189,7 @@ panels.
 
 PDFs contain `@name: value` tags in their extracted text, which get
 the same generic per-chunk tag extraction (T/F/V/D records) as any
-text chunk — see `specs/pdf-chunker.md` §Tag Extraction (canonical).
+text chunk — see [specs/pdf-chunker.md](pdf-chunker.md) §Tag Extraction (canonical).
 The text is indexed and searchable, but when the chunk renders as
 pixels, the tag text is unclickable. `<pdf-chunk>` preserves
 drill-down by overlaying real `<ark-tag>` elements on the
@@ -516,7 +516,7 @@ this.
 
 The `<ark-tag>` element's built-in click handler dispatches a
 bubbling `ark-tag-click` event and opens an inline
-`<ark-search>` panel (per `specs/ark-tag-element.md`). In
+`<ark-search>` panel (per [specs/ark-tag-element.md](ark-tag-element.md)). In
 markdown, the panel inserts after the tag's parent block. In a
 `<pdf-chunk>`, the parent block **is** the chunk itself — so the
 chunk intercepts the click and reshapes:
@@ -595,7 +595,7 @@ not a primary path.
 ### Salvage And Missing-Rect Chunks
 
 Chunks with strategy `pdf` but no `rect` attribute — salvage
-chunks per `specs/pdf-chunker.md` §Fallback Text Salvage — fall
+chunks per [specs/pdf-chunker.md](pdf-chunker.md) §Fallback Text Salvage — fall
 through to the default text preview path (`<pre>`-escaped text
 with `wrapTagElements` applied). No `<pdf-chunk>` wrapper for
 these; they have no coordinates to render from.
@@ -631,12 +631,12 @@ record). Generic tag extraction from chunk text — T/F/V/D
 records in the index — continues unchanged for all PDF
 chunks including salvage; `tag_rects` is a presentation enrichment
 on top of the existing tag tracking, not a replacement for it.
-That generic extraction is owned by `specs/pdf-chunker.md`
+That generic extraction is owned by [specs/pdf-chunker.md](pdf-chunker.md)
 §Tag Extraction; this section adds only the presentation rects.
 
 ## Cross-Reference
 
-`specs/pdf-chunker.md` §Chunk Attributes lists `tag_rects` and
+[specs/pdf-chunker.md](pdf-chunker.md) §Chunk Attributes lists `tag_rects` and
 `tag_segments` alongside `page`, `rect`, and `font_size`, with a
 pointer back here for the format spec.
 

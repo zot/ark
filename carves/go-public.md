@@ -25,7 +25,7 @@ the measurements stay in that carve; this one carries what is left.
 The package exists and works through a local manifest: an `exe` installer that
 runs `ark.exe _winget-install`, registered as `Zot.Ark`, with `ark uninstall`
 behind it (windows-support Item 10, commit `e13951f`, R3680-R3699, spec in
-`specs/main.md` under Setup and Install). Install, upgrade, uninstall and
+[specs/main.md](../specs/main.md) under Setup and Install). Install, upgrade, uninstall and
 reinstall were verified on `windows-gpu` as a standard user on 2026-10-29.
 
 **DECIDED (Bill, 2026-10-29):** no public submission until ark goes public.
@@ -52,7 +52,7 @@ installer whose work is done by an internal verb of the program it installs.
 ## Item 2
 
 The bridge landed on 2026-10-05 (windows-support Item 11, R3494-R3514,
-`specs/wsl.md`): `ark.exe`, called through interop from WSL2, detects its
+[specs/wsl.md](../specs/wsl.md)): `ark.exe`, called through interop from WSL2, detects its
 `wsl.exe` parent and translates paths both ways, and `wsl-init` builds the
 Linux side. It was verified live once, on `windows-gpu`. What that run did not
 exercise:
@@ -68,12 +68,12 @@ exercise:
   first. **Landed 2026-11-23** (in the #269 pass): the shape was measured
   (`/tmp` arrives as `\\wsl.localhost\Ubuntu\tmp`), and **DECIDED (Bill,
   2026-11-23): refuse.** In WSL mode `ark.exe` exits 1 from such a cwd,
-  `wsl-init` excepted (R4004, `specs/wsl.md` "Working directory", which also
+  `wsl-init` excepted (R4004, [specs/wsl.md](../specs/wsl.md) "Working directory", which also
   records the interop launch failing outright from a cwd the default WSL user
   cannot read).
 - **A non-default automount root** (O246). Designed and unit-tested: the shim
   reads `/proc/mounts` and hands `ark.exe` the drive map (R3498), and
-  `specs/wsl.md` gives the map by hand for the first `wsl-init`. Never run live;
+  [specs/wsl.md](../specs/wsl.md) gives the map by hand for the first `wsl-init`. Never run live;
   the one live run used the `/mnt/<letter>` default.
   The 2026-11-23 assessment found why it could not have worked: the shim passed
   its variables with the `WSLENV` `/u` flag, which carries them the wrong way,
@@ -84,7 +84,7 @@ exercise:
   `windows-gpu` (approved by Bill; restored byte-for-byte afterwards), passed
   through the shim end to end, and both refusals named `/c`. It also showed
   that a direct `ark.exe` call under a moved root has no map and mistranslates,
-  so `specs/wsl.md` now says to call ark through the shim. O246 is resolved;
+  so [specs/wsl.md](../specs/wsl.md) now says to call ark through the shim. O246 is resolved;
   what is left of this part is O221's desktop sitting.
   **Desktop sitting 2026-11-23** (Bill at `:8006`, Windows Terminal Ubuntu tab):
   Ctrl-C, typing, resize and `luhmann stop` all worked through the shim. Detach

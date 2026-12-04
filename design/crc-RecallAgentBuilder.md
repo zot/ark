@@ -239,7 +239,7 @@ for these verbs — `ark serve` must be running.
   those are daemon concerns; the only non-result return is ctx
   cancellation. It does **not** filter
   `## Recommend:` by RJ ceiling — the assistant owns that (R2765/R2766).
-  The `/recall` skill (`.claude/skills/recall/SKILL.md`, R2866) drives
+  The `/recall` skill ([.claude/skills/recall/SKILL.md](../.claude/skills/recall/SKILL.md), R2866) drives
   the loop: it supplies the session UUID via the
   `sessionid=${CLAUDE_SESSION_ID}` macro, runs `listen --ambient`
   backgrounded (requiring `/bloodhound`, which spawns the secretary + runs

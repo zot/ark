@@ -64,13 +64,13 @@ Every chunk carries attributes:
   interactive `<ark-tag>` widgets. Optional (absent when the chunk
   has no tags). Compact format `name=value@x,y,w,h;…` — semicolon
   between tags, name/value URL-encode `=` `@` `;` `,` `%`. Full
-  spec: `specs/pdf-chunk-element.md` §Chunker Extension.
+  spec: [specs/pdf-chunk-element.md](pdf-chunk-element.md) §Chunker Extension.
 - `tag_segments` — per-tag bounds split into `@` / name / `:` /
   value segments (the value as one rect per wrapped line),
   index-aligned with `tag_rects`, so `<pdf-chunk>` can recolor tag
   glyphs precisely. Format `atRect|nameRect|colonRect|valRect1|…;…`
   (each rect `x,y,w,h`). Optional. Full spec:
-  `specs/pdf-chunk-element.md` §Exact Bounds From The Chunker.
+  [specs/pdf-chunk-element.md](pdf-chunk-element.md) §Exact Bounds From The Chunker.
 - `content_offset` — byte offset of this chunk's text within the
   page's cached text blob.
 - `content_len` — byte length of this chunk's text within the blob.

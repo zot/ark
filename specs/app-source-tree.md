@@ -48,7 +48,7 @@ Entries are sorted: directories first, then alphabetically by name.
 
 The tree no longer lists files that are in the index but gone from disk
 (retired 2026-11-04). They came from ark's missing list, which is gone: a
-vanished file is removed at reconcile (see `indexing.md`), so between
+vanished file is removed at reconcile (see [indexing.md](indexing.md)), so between
 reconciles there is rarely anything to show. The app's `isMissing` field
 and its styling are left for a Frictionless pass to remove.
 

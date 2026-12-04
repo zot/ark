@@ -165,7 +165,7 @@ Earlier restarts the same day had answered `status` within a minute.
 The identity also goes to Lua directly, as a `sys.version` string (and the
 build stamp beside it, name to settle), set once in `registerLuaFunctions`.
 A constant needs no subscription, so the UI can read it without the document
-existing yet. This adds to `specs/lua-api.md`.
+existing yet. This adds to [specs/lua-api.md](../specs/lua-api.md).
 
 **Item 3.** A CLI view of the state document and the inspectors, live while the
 server is busy (form to settle: a `status` flag, its own verb, or reading

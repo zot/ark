@@ -781,7 +781,7 @@ and forward-compatible; future fields slot in at the end.
 ## Recall secretary
 
 The agent definition lives at
-`.claude/agents/ark-recall-agent.md`. It is a **per-session secretary**,
+[.claude/agents/ark-recall-agent.md](../.claude/agents/ark-recall-agent.md). It is a **per-session secretary**,
 spawned by the session's own assistant via `/recall` — one secretary per
 active session, recycled across context generations, not one shared daemon
 and not per-fire. Shape mirrors `ark-messenger` / `ark-searcher`:
@@ -1222,7 +1222,7 @@ Lands in this pass:
 - `reject_propose_ceiling` and `reject_mention_ceiling`
   `ark.toml` knobs + readers in propose pass and assistant
   flow.
-- `.claude/agents/ark-recall-agent.md` definition (Haiku,
+- [.claude/agents/ark-recall-agent.md](../.claude/agents/ark-recall-agent.md) definition (Haiku,
   `memory: local`).
 - PreToolUse guard script for fumble-onboarding the recall
   agent.

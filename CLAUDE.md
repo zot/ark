@@ -22,14 +22,14 @@ The ark CLI should have nice --help. All subcommands should support --help.
 Mini-spec's per-feature anchoring won't catch the canonical
 reference docs — update them yourself when their surface changes:
 
-- `README.md` — the public front door, part of the released
+- [README.md](README.md) — the public front door, part of the released
   files. Keep its capability claims, install/run instructions,
   command examples, and feature descriptions consistent with the
   code **and** with the rest of the public docs (especially
-  `specs/features.md`). A contradiction here is the most damaging
+  [specs/features.md](specs/features.md)). A contradiction here is the most damaging
   kind — it's the first thing a new user reads. The released
   project must have no contradictions at all.
-- `specs/cli-commands.md` — every CLI subcommand/flag and its
+- [specs/cli-commands.md](specs/cli-commands.md) — every CLI subcommand/flag and its
   semantics. Update when adding, renaming, or changing flags or
   subcommands. **This is a project commitment** (principles.md, "The
   documentation tells the truth"). Since the `urfave/cli` migration
@@ -42,32 +42,32 @@ reference docs — update them yourself when their surface changes:
   inventory mirror). So a CLI change touches the node declaration **and**
   this spec; the help text follows for free. The docs are authoritative;
   readers shouldn't have to re-check the source.
-- `specs/record-formats.md` — every index record prefix, key shape,
+- [specs/record-formats.md](specs/record-formats.md) — every index record prefix, key shape,
   and value layout in the `ark` bucket. Update when adding a
   new record class, changing a key/value encoding, or retiring a
   prefix. (Also remember `ark status -db`: it lists these records
   and must stay in sync.)
-- `specs/lua-api.md` — every Go-side `SetField` on the `mcp`,
+- [specs/lua-api.md](specs/lua-api.md) — every Go-side `SetField` on the `mcp`,
   `MCP`, `sys`, `session`, and `ui` Lua globals. Update when
   adding, renaming, or removing a Lua method. Three repos
   contribute (`ark/server.go:registerLuaFunctions`,
   `frictionless/internal/mcp/tools.go:setupMCPGlobal`, and
   `ui-engine/internal/lua/runtime.go:createSessionTable` plus the
   helpers each calls).
-- `specs/features.md` — every main capability with motivation and
+- [specs/features.md](specs/features.md) — every main capability with motivation and
   objective. Update when a new feature ships, a feature's status
   changes, or its motivation shifts. This is the project's
   capabilities-axis summary; the per-feature specs own the
   behavior.
-- `specs/config.md` — every `ark.toml` key (top-level + every
+- [specs/config.md](specs/config.md) — every `ark.toml` key (top-level + every
   `[table]` and `[[array.table]]`) with type, default, one-line
   meaning, and the per-feature spec that owns it. Update when a
   per-feature spec adds, renames, or retires an ark.toml key.
-- `specs/chunkers.md` — every registered chunker and the microfts2
+- [specs/chunkers.md](specs/chunkers.md) — every registered chunker and the microfts2
   chunker interfaces it implements (the interface matrix), content
   source, and registration path. Update when adding/renaming a
   chunker, or when a chunker's implemented interface set changes.
-- `specs/architecture.md` — the cross-cutting overview of the in-process
+- [specs/architecture.md](specs/architecture.md) — the cross-cutting overview of the in-process
   concurrency model: the DB closure actor, the write-actor split, the
   actor-protected Go caches, and the operation-object access discipline.
   A **mirror** of the canonical per-feature specs (`db-concurrency.md`,
@@ -75,7 +75,7 @@ reference docs — update them yourself when their surface changes:
   requirements, and those specs win on any disagreement. Update when the
   actor model, the protected-resources rule, or the operation discipline
   changes (a new operation lands, the #46 rollout advances), and keep the
-  `specs/index.md` "Actors & DB-access discipline" theme in sync.
+  [specs/index.md](specs/index.md) "Actors & DB-access discipline" theme in sync.
 
 ## Never measure a copy of the live index
 

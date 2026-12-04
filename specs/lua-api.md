@@ -77,72 +77,72 @@ corpus) and edit the matching `SetField` site.
 
 | Method                                            | Source spec                              | Behavior                                                                                              |
 |---------------------------------------------------|------------------------------------------|-------------------------------------------------------------------------------------------------------|
-| `mcp.search_grouped(req)`                         | `specs/ark-search.md`                    | Run a grouped search; returns `{ groups = [{path, strategy, chunks = [...]}, ...] }`                  |
-| `mcp.open(path, range)`                           | `specs/cli-commands.md`                  | Open a file/chunk in the configured editor                                                            |
-| `mcp.contentURL(ref)`                             | `specs/content-fetching.md`              | A path or `file:` URL's `/content` link by the one Go rule (fragment kept), or `nil, err` for a relative path, another host or scheme. R3927 |
+| `mcp.search_grouped(req)`                         | [specs/ark-search.md](ark-search.md)                    | Run a grouped search; returns `{ groups = [{path, strategy, chunks = [...]}, ...] }`                  |
+| `mcp.open(path, range)`                           | [specs/cli-commands.md](cli-commands.md)                  | Open a file/chunk in the configured editor                                                            |
+| `mcp.contentURL(ref)`                             | [specs/content-fetching.md](content-fetching.md)              | A path or `file:` URL's `/content` link by the one Go rule (fragment kept), or `nil, err` for a relative path, another host or scheme. R3927 |
 | `mcp.sort(rows, key, dir)`                        | —                                        | Pure-Lua-side sort helper exposed for app code                                                        |
 | `mcp.parseJson(text)`                             | —                                        | Parse a JSON string into a Lua table                                                                  |
 | `mcp.readJsonFile(path)`                          | —                                        | Read+parse a JSON file from disk                                                                      |
-| `mcp.setTags(file, tags)`                         | `specs/tag-block-commands.md`            | Replace the leading tag block of `file` with `tags` (table of `{name, value}`); atomic write          |
-| `mcp.readMessage(file)`                           | `specs/messaging.md`                     | Read a message file and return `{tags, html}`                                                         |
+| `mcp.setTags(file, tags)`                         | [specs/tag-block-commands.md](tag-block-commands.md)            | Replace the leading tag block of `file` with `tags` (table of `{name, value}`); atomic write          |
+| `mcp.readMessage(file)`                           | [specs/messaging.md](messaging.md)                     | Read a message file and return `{tags, html}`                                                         |
 | `mcp.indexing()`                                  | —                                        | Return the list of source paths currently being indexed                                               |
 | `mcp.listSource(name, glob)`                      | `specs/sources.md`                       | List indexed file paths within a source, optionally glob-filtered                                     |
-| `mcp.chatSessions(opts)`                          | `specs/chat-transcript.md`               | Indexed conversations newest first as `{label, path, source, turns, modified}`; `opts` = `{source=, ["for"]=, limit=}`, same narrowing as `ark chats list` |
-| `mcp.chatTranscript(path, opts)`                  | `specs/chat-transcript.md`               | Rendered markdown transcript for one session; `opts` = `{withTools=, withThinking=, sidechain=, lineLength=}`. Calls the same renderer `ark chats` uses, so CLI and UI output cannot drift |
-| `mcp.definedTags()`                               | `specs/tags.md`                          | Return every defined tag name with metadata                                                           |
-| `mcp.chunkInfo(chunkID)`                          | `specs/curation-workshop-primitives.md`  | Return `{chunkID, fileID, path, range, byteStart, byteEnd, writable, commentSyntax, strategy}`        |
-| `mcp.chunkText(chunkID)`                          | `specs/curation-workshop-primitives.md`  | Return the chunk's text bytes (or `(nil, err)`)                                                       |
-| `mcp.parseTagBlock(text)`                         | `specs/curation-workshop-primitives.md`  | Parse the leading tag block; returns `{tags, body}`                                                   |
-| `mcp.extractTagValues(text, strategy)`            | `specs/curation-workshop-primitives.md`  | Extract every `@name: value` anywhere in `text` (mid-chunk + `@id`); none for a tagless strategy       |
-| `mcp.suggestExtLocator(chunkID)`                  | `specs/curation-workshop-primitives.md`  | Three-layer locator suggestion for `@ext:` authoring                                                  |
-| `mcp.setExtTag(targetSpec, tag, value)`           | `specs/curation-workshop-primitives.md`  | Author an `@ext:` routing into the appropriate mirror file under `~/.ark/external/`                   |
-| `mcp.removeExtTag(targetSpec, tag)`               | `specs/curation-workshop-primitives.md`  | Remove a previously authored `@ext:` routing                                                          |
-| `mcp.extAccept(targetSpec, tag, value, opts)`     | `specs/curation-workshop-primitives.md`  | One-shot candidate+accept on the DB actor; returns `{disposition}` actually applied                   |
-| `mcp.extRemove(targetSpec, tag, opts)`            | `specs/curation-workshop-primitives.md`  | Disposition-dispatched remove: external mirror routings, or the inline line (no degrade)              |
-| `mcp.extReject(targetSpec, tag, value)`           | `specs/curation-workshop-primitives.md`  | Reject matching `@ext-candidate`(s) — the durable signed `@ext-judgment`                              |
-| `mcp.extAmend(sourceTvid, tag, value, opts)`      | `specs/curation-workshop-primitives.md`  | Revise the candidate line `sourceTvid` names, in place; omitted `opts` fields carry forward           |
-| `mcp.extPending(opts)`                            | `specs/curation-workshop-primitives.md`  | Read the pending `@ext-candidate` ledger, ranked; `opts` = `{chunk, limit}`                           |
-| `mcp.replaceRegion(path, byteStart, byteEnd, t)`  | `specs/curation-workshop-primitives.md`  | Atomically replace a byte range in an indexed file                                                    |
-| `mcp.suggestTagNames(chunkText, ...)`             | `specs/suggest-tag-names.md`             | LLM-backed tag-name suggestions for a chunk                                                           |
-| `mcp.chunksForTag(tag, opts)`                     | `specs/chunks-for-tag.md`                | Resolve a tag to candidate chunks                                                                     |
-| `mcp.chunksForTagDef(tagDef, opts)`               | `specs/chunks-for-tag.md`                | Like above but driven by a tag definition                                                             |
-| `mcp.topKChunksForTag(tag, k)`                    | `specs/chunks-for-tag.md`                | Top-k chunks ranked for `tag`                                                                         |
-| `mcp.relatedTags(tag, opts)`                      | `specs/tag-overview.md`                  | Tags that co-occur with `tag`                                                                         |
-| `mcp.tagPairConflict(tagA, tagB)`                 | `specs/hot-correlations.md`              | Diagnostic for known-conflicting tag pairs                                                            |
-| `mcp.tagDrift(tag)`                               | `specs/hot-correlations.md`              | Drift signal for a tag's distribution over time                                                       |
-| `mcp.sweepHotCorrelations()`                      | `specs/hot-correlations.md`              | Synchronous sweep; returns the result table                                                           |
-| `mcp.sweepHotCorrelationsAsync()`                 | `specs/hot-correlations.md`              | Enqueue the sweep through the write actor; result reaches subscribers via `tmp://sweep/...`           |
-| `mcp.findConnections(req)`                        | `specs/find-connections.md`              | LLM-orchestrated themes + shared-tag candidates from pinned chunks                                    |
-| `mcp.subscribe(spec, fn)`                         | `specs/tmp-subscription.md`              | Subscribe a Lua callback to ark tag publications (distinct from the frictionless `mcp.subscribe`)     |
-| `mcp.onpublish(fn)`                               | `specs/tmp-subscription.md`              | Register a publish callback for the session                                                           |
-| `mcp.cancel(spec)`                                | `specs/tmp-subscription.md`              | Unsubscribe                                                                                           |
+| `mcp.chatSessions(opts)`                          | [specs/chat-transcript.md](chat-transcript.md)               | Indexed conversations newest first as `{label, path, source, turns, modified}`; `opts` = `{source=, ["for"]=, limit=}`, same narrowing as `ark chats list` |
+| `mcp.chatTranscript(path, opts)`                  | [specs/chat-transcript.md](chat-transcript.md)               | Rendered markdown transcript for one session; `opts` = `{withTools=, withThinking=, sidechain=, lineLength=}`. Calls the same renderer `ark chats` uses, so CLI and UI output cannot drift |
+| `mcp.definedTags()`                               | [specs/tags.md](tags.md)                          | Return every defined tag name with metadata                                                           |
+| `mcp.chunkInfo(chunkID)`                          | [specs/curation-workshop-primitives.md](curation-workshop-primitives.md)  | Return `{chunkID, fileID, path, range, byteStart, byteEnd, writable, commentSyntax, strategy}`        |
+| `mcp.chunkText(chunkID)`                          | [specs/curation-workshop-primitives.md](curation-workshop-primitives.md)  | Return the chunk's text bytes (or `(nil, err)`)                                                       |
+| `mcp.parseTagBlock(text)`                         | [specs/curation-workshop-primitives.md](curation-workshop-primitives.md)  | Parse the leading tag block; returns `{tags, body}`                                                   |
+| `mcp.extractTagValues(text, strategy)`            | [specs/curation-workshop-primitives.md](curation-workshop-primitives.md)  | Extract every `@name: value` anywhere in `text` (mid-chunk + `@id`); none for a tagless strategy       |
+| `mcp.suggestExtLocator(chunkID)`                  | [specs/curation-workshop-primitives.md](curation-workshop-primitives.md)  | Three-layer locator suggestion for `@ext:` authoring                                                  |
+| `mcp.setExtTag(targetSpec, tag, value)`           | [specs/curation-workshop-primitives.md](curation-workshop-primitives.md)  | Author an `@ext:` routing into the appropriate mirror file under `~/.ark/external/`                   |
+| `mcp.removeExtTag(targetSpec, tag)`               | [specs/curation-workshop-primitives.md](curation-workshop-primitives.md)  | Remove a previously authored `@ext:` routing                                                          |
+| `mcp.extAccept(targetSpec, tag, value, opts)`     | [specs/curation-workshop-primitives.md](curation-workshop-primitives.md)  | One-shot candidate+accept on the DB actor; returns `{disposition}` actually applied                   |
+| `mcp.extRemove(targetSpec, tag, opts)`            | [specs/curation-workshop-primitives.md](curation-workshop-primitives.md)  | Disposition-dispatched remove: external mirror routings, or the inline line (no degrade)              |
+| `mcp.extReject(targetSpec, tag, value)`           | [specs/curation-workshop-primitives.md](curation-workshop-primitives.md)  | Reject matching `@ext-candidate`(s) — the durable signed `@ext-judgment`                              |
+| `mcp.extAmend(sourceTvid, tag, value, opts)`      | [specs/curation-workshop-primitives.md](curation-workshop-primitives.md)  | Revise the candidate line `sourceTvid` names, in place; omitted `opts` fields carry forward           |
+| `mcp.extPending(opts)`                            | [specs/curation-workshop-primitives.md](curation-workshop-primitives.md)  | Read the pending `@ext-candidate` ledger, ranked; `opts` = `{chunk, limit}`                           |
+| `mcp.replaceRegion(path, byteStart, byteEnd, t)`  | [specs/curation-workshop-primitives.md](curation-workshop-primitives.md)  | Atomically replace a byte range in an indexed file                                                    |
+| `mcp.suggestTagNames(chunkText, ...)`             | [specs/suggest-tag-names.md](suggest-tag-names.md)             | LLM-backed tag-name suggestions for a chunk                                                           |
+| `mcp.chunksForTag(tag, opts)`                     | [specs/chunks-for-tag.md](chunks-for-tag.md)                | Resolve a tag to candidate chunks                                                                     |
+| `mcp.chunksForTagDef(tagDef, opts)`               | [specs/chunks-for-tag.md](chunks-for-tag.md)                | Like above but driven by a tag definition                                                             |
+| `mcp.topKChunksForTag(tag, k)`                    | [specs/chunks-for-tag.md](chunks-for-tag.md)                | Top-k chunks ranked for `tag`                                                                         |
+| `mcp.relatedTags(tag, opts)`                      | [specs/tag-overview.md](tag-overview.md)                  | Tags that co-occur with `tag`                                                                         |
+| `mcp.tagPairConflict(tagA, tagB)`                 | [specs/hot-correlations.md](hot-correlations.md)              | Diagnostic for known-conflicting tag pairs                                                            |
+| `mcp.tagDrift(tag)`                               | [specs/hot-correlations.md](hot-correlations.md)              | Drift signal for a tag's distribution over time                                                       |
+| `mcp.sweepHotCorrelations()`                      | [specs/hot-correlations.md](hot-correlations.md)              | Synchronous sweep; returns the result table                                                           |
+| `mcp.sweepHotCorrelationsAsync()`                 | [specs/hot-correlations.md](hot-correlations.md)              | Enqueue the sweep through the write actor; result reaches subscribers via `tmp://sweep/...`           |
+| `mcp.findConnections(req)`                        | [specs/find-connections.md](find-connections.md)              | LLM-orchestrated themes + shared-tag candidates from pinned chunks                                    |
+| `mcp.subscribe(spec, fn)`                         | [specs/tmp-subscription.md](tmp-subscription.md)              | Subscribe a Lua callback to ark tag publications (distinct from the frictionless `mcp.subscribe`)     |
+| `mcp.onpublish(fn)`                               | [specs/tmp-subscription.md](tmp-subscription.md)              | Register a publish callback for the session                                                           |
+| `mcp.cancel(spec)`                                | [specs/tmp-subscription.md](tmp-subscription.md)              | Unsubscribe                                                                                           |
 
 ### Schedule and tag completion (ark)
 
 | Method                                            | Source spec            | Behavior                                                                                                                       |
 |---------------------------------------------------|------------------------|--------------------------------------------------------------------------------------------------------------------------------|
-| `mcp.scheduled(startDate, endDate)`               | `specs/scheduling.md`  | Schedule events overlapping the range (via `EventScheduler.QueryRange`; endDate inclusive); `[{date, endDate, tag, summary, path, recurring, allDay}]` |
-| `mcp.reschedule(path, tag, newDate, newEndDate)`  | `specs/scheduling.md`  | Rewrite the date in the `@tag` value (preserving trailing text), write back (disk or `tmp://` via the write actor), re-index; returns `{old, new}` |
-| `mcp.tagComplete(prefix)`                         | `specs/scheduling.md`  | Tag-name completions with descriptions, or value completions when `prefix` is `"tag:valuePrefix"`                              |
-| `mcp.fileStatus(path)`                            | `specs/scheduling.md`  | `{indexed, chunks=[{chunkID, tags=[{tag, value}]}], schedule=[...]}` — per-chunk tags read from F records, not a file rollup    |
+| `mcp.scheduled(startDate, endDate)`               | [specs/scheduling.md](scheduling.md)  | Schedule events overlapping the range (via `EventScheduler.QueryRange`; endDate inclusive); `[{date, endDate, tag, summary, path, recurring, allDay}]` |
+| `mcp.reschedule(path, tag, newDate, newEndDate)`  | [specs/scheduling.md](scheduling.md)  | Rewrite the date in the `@tag` value (preserving trailing text), write back (disk or `tmp://` via the write actor), re-index; returns `{old, new}` |
+| `mcp.tagComplete(prefix)`                         | [specs/scheduling.md](scheduling.md)  | Tag-name completions with descriptions, or value completions when `prefix` is `"tag:valuePrefix"`                              |
+| `mcp.fileStatus(path)`                            | [specs/scheduling.md](scheduling.md)  | `{indexed, chunks=[{chunkID, tags=[{tag, value}]}], schedule=[...]}` — per-chunk tags read from F records, not a file rollup    |
 
 ### `tmp://` document overlay (ark)
 
 | Method                                | Source spec               | Behavior                                                                              |
 |---------------------------------------|---------------------------|---------------------------------------------------------------------------------------|
-| `mcp.tmp_add(path, content)`          | `specs/tmp-documents.md`  | Create a `tmp://` document with `content`                                             |
-| `mcp.tmp_update(path, content)`       | `specs/tmp-documents.md`  | Replace `tmp://` document content                                                     |
-| `mcp.tmp_remove(path)`                | `specs/tmp-documents.md`  | Remove a `tmp://` document                                                            |
-| `mcp.tmp_list(prefix)`                | `specs/tmp-documents.md`  | List `tmp://` documents (optional prefix filter)                                      |
-| `mcp.tmp_get(path)`                   | `specs/tmp-documents.md`  | Read `tmp://` document content                                                        |
-| `mcp.inbox(opts)`                     | `specs/cli-commands.md`   | Inbox view (same data the `ark message inbox` CLI shows)                              |
+| `mcp.tmp_add(path, content)`          | [specs/tmp-documents.md](tmp-documents.md)  | Create a `tmp://` document with `content`                                             |
+| `mcp.tmp_update(path, content)`       | [specs/tmp-documents.md](tmp-documents.md)  | Replace `tmp://` document content                                                     |
+| `mcp.tmp_remove(path)`                | [specs/tmp-documents.md](tmp-documents.md)  | Remove a `tmp://` document                                                            |
+| `mcp.tmp_list(prefix)`                | [specs/tmp-documents.md](tmp-documents.md)  | List `tmp://` documents (optional prefix filter)                                      |
+| `mcp.tmp_get(path)`                   | [specs/tmp-documents.md](tmp-documents.md)  | Read `tmp://` document content                                                        |
+| `mcp.inbox(opts)`                     | [specs/cli-commands.md](cli-commands.md)   | Inbox view (same data the `ark message inbox` CLI shows)                              |
 
 ### Two `subscribe`s — careful
 
 `mcp.subscribe` exists in two layers: frictionless registers a generic
 session-event subscriber (`internal/mcp/subscribe.go`); ark overwrites or
 augments the field with its tag-driven subscriber documented in
-`specs/tmp-subscription.md`. Whichever is set last wins; today ark's
+[specs/tmp-subscription.md](tmp-subscription.md). Whichever is set last wins; today ark's
 extension runs after frictionless's setup, so ark's subscriber is the
 visible one for ark-served Frictionless apps. If the layering changes,
 update this paragraph along with the relevant per-feature spec.
@@ -179,7 +179,7 @@ is ark's namespace.
 | `sys.luhmannStatus()`              | method   | `hosted, sessionID`: whether a Luhmann session is hosted and its Claude Code id; `false, ""` when none is or there is no pty host. Cheap and synchronous, so a view binds a method that calls it and the per-cycle re-read keeps a Luhmann control current with no polling. R3923 |
 | `sys.luhmannStop()`                | method   | **Start** stopping the hosted session and return at once: `true` when its teardown has started, `(nil, err)` when nothing is hosted or there is no pty host. The teardown (graceful signal, transcript flush) runs off the caller's Lua executor; the next `sys.luhmannStatus()` shows it. R3924 |
 | `sys.luhmannSetupURL()`            | method   | The Luhmann setup page's URL on the UI port (`http://127.0.0.1:PORT/luhmann-setup.html`), or nil when the UI is not running. Runs no check, so it is cheap; the page itself reads the state. A failed launch's `tmp://luhmann/launch.md` carries the same URL as `@luhmann-setup:` when setup is what it needs ([luhmann-setup.md](luhmann-setup.md)). R3963 |
-| `sys.checkForUpdate()`             | method   | **Start** a background check for a newer ark release (`ark update --check`, no shell) and return at once; the result shows up in `sys.updateStatus()`. Downloads nothing. See `specs/main.md`, "A requested update" |
+| `sys.checkForUpdate()`             | method   | **Start** a background check for a newer ark release (`ark update --check`, no shell) and return at once; the result shows up in `sys.updateStatus()`. Downloads nothing. See [specs/main.md](main.md), "A requested update" |
 | `sys.requestUpdate()`              | method   | **Start** staging the update the user asked for (`ark update --stage`, no shell) and return at once. The download lands as `~/.ark/ark.new` and takes effect at the next `ark serve`; the server never restarts itself |
 | `sys.updateStatus()`               | method   | Where an update stands, as a table: `current` (running version), `latest` (or `""` before a check), `newer` (bool), `state` (`idle`, `checking`, `downloading`, `staged`, `failed`), `error` (message when `failed`), `stagedVersion` (the version waiting in `ark.new` while `state` is `staged`, else `""`; read from `update.json`, so it survives a restart). Cheap and synchronous, for the UI to poll while a check or download runs; `staged` also covers a request left from an earlier session |
 
@@ -293,9 +293,9 @@ then an optional trailing `cb(result, err)` runs (ui-engine `specs/host-ops.md`)
 
 1. The per-feature spec that owns the method (see the Source spec column
    above for established methods).
-2. `specs/lua-api.md` (this file) — add the new field to the right
+2. [specs/lua-api.md](lua-api.md) (this file) — add the new field to the right
    global's table.
-3. `design/requirements.md` — add an R-number for the new method.
+3. [design/requirements.md](../design/requirements.md) — add an R-number for the new method.
 4. The relevant CRC card (typically `crc-Server.md` for `mcp.*`,
    `crc-Curation.md` for `sys.curation.*`).
 

@@ -2,7 +2,7 @@
 
 **Language/environment:** Go (`ark` CLI + `ark serve`), the
 `[luhmann]` `ark.toml` schema, and the orchestrator's Claude Code
-skill (`.claude/skills/luhmann/SKILL.md`). Builds on migration 008
+skill ([.claude/skills/luhmann/SKILL.md](../../../.claude/skills/luhmann/SKILL.md)). Builds on migration 008
 (`recall-next-crank-handle`), which introduced the `quit-early`
 classification.
 
@@ -114,7 +114,7 @@ miss.
 - `config.go` — `[luhmann].quit_early_pause_after` knob.
 - `cmd/ark/main.go` — `exit-record --quit-early K`; `monitor pause
   CLASS [--reason R]`; `monitor status` emergency surfacing.
-- `.claude/skills/luhmann/SKILL.md` — the quit-early decision branch and
+- [.claude/skills/luhmann/SKILL.md](../../../.claude/skills/luhmann/SKILL.md) — the quit-early decision branch and
   the escalation copy.
 
 ## What does not change

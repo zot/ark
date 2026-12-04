@@ -101,7 +101,7 @@ chunk → pin. Retained from the pre-reframe design.
 ### Luhmann View (2026-07, PENDING #39)
 
 Follows the worked example `install/html/luhmann-terminal.html`
-(`design/ui-luhmann-terminal-page.md`).
+([design/ui-luhmann-terminal-page.md](../../design/ui-luhmann-terminal-page.md)).
 
 ```
 +------------------------------------------------------+
@@ -207,7 +207,7 @@ _projectCandidates, _showPatterns, _statusCounts, _serverRunning.
 
 **Following the config.** The server announces every config it
 installs by replacing `tmp://ark/config.md` with `@config-changed: N`
-(`specs/config-tracking.md`, "Announcing a config change"). `new()`
+([specs/config-tracking.md](../../specs/config-tracking.md), "Announcing a config change"). `new()`
 registers an `mcp.onpublish` callback and an `mcp.subscribe` on that
 tag and doc under the pubsub session `"ark-config"`; both calls replace
 rather than accumulate, so re-running them is harmless. The value N is
@@ -438,7 +438,7 @@ A row in the focused-tag panel's "Drift" list. Shape mirrors
 ## One-shot fire hooks
 
 The fire path calls the Go bindings `mcp.extAccept` /
-`mcp.extRemove` (`specs/curation-workshop-primitives.md`
+`mcp.extRemove` ([specs/curation-workshop-primitives.md](../../specs/curation-workshop-primitives.md)
 §"One-shot fire"; landed 2026-07-24, PENDING #65). Accept is
 candidate+accept composed in a single DB-actor operation, so the
 ledger trail is real: dated candidate line (consumed by the
@@ -484,7 +484,7 @@ works on Windows (carve `done/windows-support.md`, Item 7).
 | Helper | Description |
 |--------|-------------|
 | `HOME` | `os.getenv("HOME")`, falling back to `USERPROFILE` |
-| `arkExec(method, path, body, cb)` | The one door to the ark server: `ui.arkOp(opResult, "result", method, path, body, cb)`, which serves that route in-process (`specs/embedded-ui.md`, "The app reaches the server in-process"): no socket, no child process, the CLI's own handlers. Returns at once; `cb(result, err)` runs when the route finishes, `result` being the reply's JSON as Lua values (nil for an empty reply), `err` naming the route, status and message. No deadline |
+| `arkExec(method, path, body, cb)` | The one door to the ark server: `ui.arkOp(opResult, "result", method, path, body, cb)`, which serves that route in-process ([specs/embedded-ui.md](../../specs/embedded-ui.md), "The app reaches the server in-process"): no socket, no child process, the CLI's own handlers. Returns at once; `cb(result, err)` runs when the route finishes, `result` being the reply's JSON as Lua values (nil for an empty reply), `err` naming the route, status and message. No deadline |
 | `patternList(spec)` | A source's own include or exclude list from `ark config`'s JSON, where each is a `PatternSpec` `{Replace, Add}` (replace the defaults, or extend them; never both). `Add` when it has patterns, else `Replace`, matching Go's `appendToPatternSpec`; a plain list is taken as is. Feeds `_includePatterns` / `_excludePatterns` and the editor text |
 | `arkSeq(ops, each, done)` | Runs a list of `{method, path, body}` operations through `arkExec` one after another, each starting after the previous finishes; `each(result, err)` (optional) sees every result, then `done()` (optional) runs |
 | `listDir(path)` | `ui.listDir`, sorted directories first then by name; a link to a directory counts as a directory |

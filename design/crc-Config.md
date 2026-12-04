@@ -6,7 +6,7 @@ sets for each source directory. Explains pattern resolution for any file.
 Resolves glob sources into concrete directories. Maps file patterns to
 chunking strategies.
 
-**Two anchoring contexts live in this file** (`specs/main.md` §Glob Patterns
+**Two anchoring contexts live in this file** ([specs/main.md](../specs/main.md) §Glob Patterns
 is canonical; crc-Matcher.md owns the matching). Every glob key here is one
 or the other, and the difference is only what a *bare* pattern means:
 

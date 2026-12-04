@@ -2,7 +2,7 @@
 **Requirements:** R3869, R3870, R3871, R3872, R3873, R3875, R3876, R3877
 
 Closing waits for work already running against the index and starts none
-(`specs/index-durability.md`, "Draining background work"). Workers are
+([specs/index-durability.md](../specs/index-durability.md), "Draining background work"). Workers are
 counted at one spawn point on the DB actor; the close waits, bounded, for the
 count to reach zero while the actor still runs, so a worker can post its
 results back.

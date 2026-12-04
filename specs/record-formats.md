@@ -184,8 +184,8 @@ Encoding conventions used throughout:
   and `ExtMap.applyReresolve` on target reindex; deleted by
   `ExtMap.CleanupSource` (source chunk orphaned) and
   `applyReresolve` Removes (target chunkid no longer matches the
-  spec). See `specs/at-ext-storage.md` for the canonical
-  re-resolution flow and `design/seq-ext-routing.md` for the
+  spec). See [specs/at-ext-storage.md](at-ext-storage.md) for the canonical
+  re-resolution flow and [design/seq-ext-routing.md](../design/seq-ext-routing.md) for the
   sequence diagram.
 - **What lives in memory, not the index:** the ExtMap's six
   in-memory maps (`targetToChunk`, `chunkToTargets`,
@@ -331,7 +331,7 @@ Encoding conventions used throughout:
   with a tagname starting with `S` would collide with `TS*`);
   `S` was chosen specifically to avoid that.
 
-Full design: `specs/vector-freshness.md`.
+Full design: [specs/vector-freshness.md](vector-freshness.md).
 
 ## Derived Caches (HC)
 
@@ -365,7 +365,7 @@ Full design: `specs/vector-freshness.md`.
   successful sweep's high-water serial. Zero means from-scratch
   on next run.
 
-Full design: `specs/hot-correlations.md`. Alibi-stamp pattern:
+Full design: [specs/hot-correlations.md](hot-correlations.md). Alibi-stamp pattern:
 `~/.claude/personal/patterns/alibi-stamp.md`.
 
 ## Bible Book Index (B)
@@ -390,8 +390,8 @@ Full design: `specs/hot-correlations.md`. Alibi-stamp pattern:
   `DB.lookupBookFile` during `@ext` target resolution. Dropped wholesale by
   `ark rebuild`.
 
-Full design: `specs/bible-chunker.md` §Addressing; `design/crc-BibleChunker.md`,
-`design/crc-DB.md`.
+Full design: [specs/bible-chunker.md](bible-chunker.md) §Addressing; [design/crc-BibleChunker.md](../design/crc-BibleChunker.md),
+[design/crc-DB.md](../design/crc-DB.md).
 
 ## Configuration Records (I)
 
@@ -432,7 +432,7 @@ during `ark init` and by config-mutating commands.
 
 | Name           | Encoding | Meaning |
 |----------------|----------|---------|
-| `compact_fill` | JSON `{"txid": N, "buckets": {"ark": 0.78, "fts": 0.27}}` | each top-level bucket's leaf fill (bytes in use over bytes allocated) at the last clean shutdown, and the id of the transaction that wrote it; startup compaction's fill check trusts it only while that transaction is the file's latest (`serve-compact.md`) |
+| `compact_fill` | JSON `{"txid": N, "buckets": {"ark": 0.78, "fts": 0.27}}` | each top-level bucket's leaf fill (bytes in use over bytes allocated) at the last clean shutdown, and the id of the transaction that wrote it; startup compaction's fill check trusts it only while that transaction is the file's latest ([serve-compact.md](serve-compact.md)) |
 
 ### Operational fields
 
@@ -559,7 +559,7 @@ refresh` (see `indexing.md`), so nothing writes or reads the class. Existing
 - **Semantic:** per-page rendered text for paginated documents
   (currently PDFs). One record per (file, page). Authored by the
   PDF chunker; consumed by the PDF chunk-element viewer. Detail
-  spec: `pdf-chunk-element.md`.
+  spec: [pdf-chunk-element.md](pdf-chunk-element.md).
 
 ## Recall Records (R*)
 
@@ -590,7 +590,7 @@ agent-layer design). Currently:
   self-reference, or overlay-only targets — gets `RC[source_tvid][0]`,
   cleared when a real target attaches. This is what makes the prefix scan
   a complete enumeration of the pending set for the review console
-  (`ark ext pending`). Detail spec: `derived-tags.md`.
+  (`ark ext pending`). Detail spec: [derived-tags.md](derived-tags.md).
 - **Lifecycle:** **derived**, not directly written — the indexer derives
   it when the `@ext-candidate` file tag is (re)indexed. The propose pass
   (`ark connections recall --propose`) and `ark ext candidate` author that
@@ -599,7 +599,7 @@ agent-layer design). Currently:
   Struck via `ExtMap.CleanupSource` when the source chunk orphans.
 - **Reverse lookup** (proposals for one chunk): the in-memory
   `ExtMap.candidateSourcesByChunk` map (target_chunkid → source tvids),
-  not a prefix scan. Detail spec: `derived-tags.md`.
+  not a prefix scan. Detail spec: [derived-tags.md](derived-tags.md).
 
 ### RD — Recall discussed-tag
 
@@ -621,7 +621,7 @@ agent-layer design). Currently:
 - **Cross-references:** `session-bytes` is variable-length
   (Claude Code session UUID, hex), `\x00`-separated from tagname.
   tagname and value follow the same no-`\x00` constraint as V
-  records. Detail spec: `discussed-tags.md`.
+  records. Detail spec: [discussed-tags.md](discussed-tags.md).
 
 ### RF — Recall Freshness (per-chunk derivation stamp) — DORMANT
 
@@ -638,7 +638,7 @@ reader. The record class and its Store methods (`WriteDerivedFreshness` /
   landscape as of serial N." Formerly the derivation freshness skip.
 - **Lifecycle:** formerly written by the derivation pass on every chunk it
   processed; **no writer after #36.** Residual records are cleaned lazily via
-  the chunkid-orphan callback (alongside EC and F). Detail spec: `derived-tags.md`.
+  the chunkid-orphan callback (alongside EC and F). Detail spec: [derived-tags.md](derived-tags.md).
 
 ### RJ — Recall Judgment (signed per-edge relevance)
 
@@ -672,7 +672,7 @@ reader. The record class and its Store methods (`WriteDerivedFreshness` /
   and v3 values are structurally indistinguishable, so there is no
   automatic drop — `ark connections clean -all -checkpoint` wipes RJ
   and the next reject/reinforce cycle rewrites in v3 shape. Detail
-  spec: `simple-recall.md`.
+  spec: [simple-recall.md](simple-recall.md).
 
 ### RM — Recall surface-cooldown (per-(session, chunk))
 
@@ -691,7 +691,7 @@ reader. The record class and its Store methods (`WriteDerivedFreshness` /
   `PruneSurfaceCooldown`) is the substrate. A value not exactly 8 bytes
   is treated as absent. `ark connections clean` wipes RM alongside RD.
   A `varint(match_count)` trailer (the "paint-priority" match-frequency
-  signal) is a deferred extension. Detail spec: `simple-recall.md`.
+  signal) is a deferred extension. Detail spec: [simple-recall.md](simple-recall.md).
 
 ## Schema Version Protocol
 

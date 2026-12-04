@@ -215,17 +215,17 @@ fire counter — all unchanged.
 
 ## On completion (fold plan)
 
-1. **`specs/simple-recall.md`** — rewrite the "Recall agent",
+1. **[specs/simple-recall.md](../../simple-recall.md)** — rewrite the "Recall agent",
    "Assistant subscriptions — `recall listen` and `/recall`", and
    architecture sections to describe the per-session secretary: the
    value-scoped curate subscription, assistant-owned spawn/respawn,
    context injection, the cooldown floor, and the filter-and-enhance
    persona. Fold the "shared daemon / Luhmann-spawned" framing into
    "secretary / assistant-spawned".
-2. **`specs/luhmann.md`** — remove `[luhmann.class.recall]`; note the
+2. **[specs/luhmann.md](../../luhmann.md)** — remove `[luhmann.class.recall]`; note the
    recall class moved to the assistant.
-3. **`specs/config.md`** — add `[recall].context_turns`.
-4. **`specs/cli-commands.md`** — add `--session` to `recall next`.
+3. **[specs/config.md](../../config.md)** — add `[recall].context_turns`.
+4. **[specs/cli-commands.md](../../cli-commands.md)** — add `--session` to `recall next`.
 5. **Retire** the requirements that pinned the shared-daemon topology
    and the Luhmann recall-supervision (R2850/R2851/R2857's bare-curate
    clause, the recall-class supervisor requirements) → their seam-3a

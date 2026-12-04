@@ -33,7 +33,7 @@ shouldn't have to.
   "should not," with explicit degradation paths. A chunker that
   emits a non-conforming range still indexes and is searchable;
   only the advanced features that depend on the contract become
-  unavailable for that chunk. See `specs/at-ext-parsing.md`
+  unavailable for that chunk. See [specs/at-ext-parsing.md](specs/at-ext-parsing.md)
   "Chunker contract."
 - **Loud about failures, never silent.** When a feature falls
   back, the UI shows the reason. Silent fallback is forbidden —
@@ -199,7 +199,7 @@ faithful to what ark actually does, so a reader can act on the
 docs without re-verifying them against the source. This spans the
 whole descriptive surface — the `README`, the per-feature
 `specs/*`, the `design/*` artifacts, and the CLI's own help
-(the `specs/cli-commands.md` inventory, the top-level `usage()`,
+(the [specs/cli-commands.md](specs/cli-commands.md) inventory, the top-level `usage()`,
 and every `--help` string). When ark changes, the documentation
 that describes the changed surface is corrected in the *same*
 change. Drift between the docs and the code is treated as a
@@ -236,12 +236,12 @@ by everyone who doesn't.
   fidelity is owed by deliberate diligence. The absence of a tool
   raises the bar for care; it does not lower the obligation.
 - **The CLI's three surfaces move together.** The CLI is
-  documented in the summary spec (`specs/cli-commands.md`), the
+  documented in the summary spec ([specs/cli-commands.md](specs/cli-commands.md)), the
   top-level `usage()`, and per-command `--help`. They are not
   ranked into a "real one" and "stale ones"; all three describe
   the same interface and all move at once. This is the most
   drift-prone surface — see the cross-cutting reference list in
-  `CLAUDE.md`.
+  [CLAUDE.md](CLAUDE.md).
 - **The docs are authoritative.** A reader can trust them.
   Nothing in ark's own skills or agent prompts should teach
   consumers to distrust the docs and cross-check the source as a

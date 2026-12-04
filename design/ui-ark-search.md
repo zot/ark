@@ -3,7 +3,7 @@
 
 Two layouts inside the `<ark-search>` element (crc-ArkSearchElement.md), both
 built by `ark-search/src/ark-search-element.ts`. The intent behind them is in
-`specs/ark-search.md` (Query Expansion and OR Groups, Filter Persistence); this
+[specs/ark-search.md](../specs/ark-search.md) (Query Expansion and OR Groups, Filter Persistence); this
 file numbers their elements so the code can cite each one with `UI:`.
 
 ### 1. OR Group

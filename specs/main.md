@@ -529,7 +529,7 @@ Server shutdown: the graceful teardown (stop scheduler, close watcher,
 drain and close the DB while answering new requests with 503, close socket,
 shut the UI runtime, exit 0; the DB before the socket so its release means
 the index is released, and before the UI so a stop timeout cannot cut the
-index off, see `index-durability.md`) is a single
+index off, see [index-durability.md](index-durability.md)) is a single
 reusable path invoked both by the Unix SIGTERM/SIGINT (Ctrl+C) handler
 and by the `POST /shutdown` endpoint, so `ark stop` shuts the server
 down the same way on every platform — nothing external need deliver a
@@ -550,7 +550,7 @@ waits, and the teardown ends the process.** A Go program ends when
 `main` returns, so a serve loop that returned cleanly ended the process
 just as surely, mid-teardown; until 2026-11-02 that cut `db.Close()`
 off before it synced the index (found when `ark stop` left
-`index-state` dirty, `index-durability.md`). With the loop waiting, the
+`index-state` dirty, [index-durability.md](index-durability.md)). With the loop waiting, the
 teardown's exit is the sole, deterministic one, and the database always
 closes cleanly.
 
@@ -599,7 +599,7 @@ All commands accept `[--dir <path>]` (default `~/.ark/`). This is a global
 flag parsed before the subcommand — it can appear anywhere in the
 argument list.
 
-The release version is the single line `**Version: X.Y.Z**` in `README.md`.
+The release version is the single line `**Version: X.Y.Z**` in [README.md](../README.md).
 The Makefile extracts it and injects it into the binary via
 `-ldflags "-X github.com/zot/ark.Version=..."` (the `-X` path is the full
 module path, not `ark`); a plain `go build` leaves it as `dev`.
@@ -880,7 +880,7 @@ When the marker is absent, setup runs the global install in order:
    overrides a user one when someone needs that.
 
 6. **Provision the llama.cpp libraries** when a model is configured and
-   they are absent or of another build than the pin (R2969, `llama-libs.md`).
+   they are absent or of another build than the pin (R2969, [llama-libs.md](llama-libs.md)).
 
 7. **Download the configured embedding model** when the model file is
    absent, from the configured per-model URL, verifying the download
@@ -961,7 +961,7 @@ cannot delete its own aside copy while alive (R3473).
 
 The asset refresh covers **every file the bundle ships**: the html, Lua,
 viewdefs, apps, skills, agents and install trees, the Frictionless `patterns`
-and the `resources` documents, and the top-level `README.md`, `mcp` and
+and the `resources` documents, and the top-level [README.md](../README.md), `mcp` and
 `linkapp`. Setup records each of them in the install manifest, so update keeps
 all of them current and uninstall can tell which are still as installed. A file
 an older install extracted but never recorded is treated as the user's on the
@@ -990,7 +990,7 @@ activates it; an app already present keeps whatever activation the user
 left it with, so update never re-activates an app the user deactivated. Update also downloads the configured embedding
 model when it is missing, the same way setup does (R3475), and brings the
 llama.cpp libraries to the new binary's pinned build when the lib dir holds
-another build or none (`llama-libs.md`); a failure there is reported, not
+another build or none ([llama-libs.md](llama-libs.md)); a failure there is reported, not
 fatal, since the swap is already done. Any failure — a
 failed download, a bad checksum, a failed swap — leaves the old binary and
 `~/.ark/` intact (R3476).
@@ -1113,7 +1113,7 @@ running binary is not the one in `~/.ark` (WSL interop, a binary run straight
 from a build directory). A lock file in `~/.ark` keeps two starting processes
 from both renaming.
 
-**The UI's side** is three `sys` methods (see `specs/lua-api.md`):
+**The UI's side** is three `sys` methods (see [specs/lua-api.md](lua-api.md)):
 `sys.checkForUpdate()` and `sys.requestUpdate()` start a check or a staging
 in the background (running ark's own binary with `update --check` /
 `update --stage`, no shell) and return at once; `sys.updateStatus()` reports
@@ -1181,7 +1181,7 @@ the how-to-start line instead, since a modal box nobody can see would hang the
 install.
 
 The manifest declares no dependencies: the runtime ships app-local (see "The
-MSVC runtime (Windows)" in `specs/llama-libs.md`), so declaring the VC++ redistributable would add
+MSVC runtime (Windows)" in [specs/llama-libs.md](llama-libs.md)), so declaring the VC++ redistributable would add
 an administrator prompt for nothing. Nothing is submitted to the public winget
 repository yet; until then the package is tested from a local manifest
 (`winget install --manifest`).

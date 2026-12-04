@@ -492,7 +492,7 @@ find-connections substrate:
    fired during a directed hunt is dropped; routing it into the bloodhound
    stream is a core fix this feature makes.
 4. The **calling assistant** reads the result, folds the finding in, and
-   **winnows** the recommends at its discernment gate (`discussed-tags.md`) —
+   **winnows** the recommends at its discernment gate ([discussed-tags.md](discussed-tags.md)) —
    dropping weak bridges, refining, adding its own. This second pass *is* the
    cap; no fixed N.
 5. For each survivor the assistant **authors a durable candidate** — `ark ext

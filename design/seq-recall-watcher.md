@@ -13,7 +13,7 @@ write, RD writes) runs on the timer-expiry closure-actor
 goroutine. v2 replaces the v1 DM emission with a curation-doc
 write via the in-process `RecallCurationBuilder`; downstream
 flow from the curation doc to the recall agent and result doc
-is in `seq-recall-agent.md`.
+is in [seq-recall-agent.md](seq-recall-agent.md).
 
 ## Flow 1: per-append signal handling
 

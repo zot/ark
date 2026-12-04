@@ -216,7 +216,7 @@ An inline variable browser panel that replaces the previous external `/variables
 The shell updates **ark**, not Frictionless: ark has no MCP server, so
 nothing would receive the old `perform-update` event. Ark's update bridge
 does the work (`sys.checkForUpdate()`, `sys.requestUpdate()`,
-`sys.updateStatus()`; see ark's `specs/lua-api.md`). The shell runs no
+`sys.updateStatus()`; see ark's [specs/lua-api.md](../../specs/lua-api.md)). The shell runs no
 shell commands and no `curl` or `uname`.
 
 **Nothing downloads unless the user clicks Update.** A check only asks

@@ -26,7 +26,7 @@ Uses `github.com/bmatcuk/doublestar/v4` for glob matching. Ark adds:
 - Dotfile filtering: post-match check when dotfiles=false
 
 **Three contexts, one matcher.** The caller's `sourceDir` argument *is* the
-context (`specs/main.md` §Glob Patterns is canonical):
+context ([specs/main.md](../specs/main.md) §Glob Patterns is canonical):
 
 | context | `sourceDir` | bare `X` means | callers |
 |---|---|---|---|

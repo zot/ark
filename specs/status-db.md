@@ -23,7 +23,7 @@ microfts2 prefixes are single-byte. (See microfts2 documentation
 for layouts.)
 
 **ark** (the zettelkasten layer): every prefix in the ark table of
-`record-formats.md` gets its own row, **except** a class a spec
+[record-formats.md](record-formats.md) gets its own row, **except** a class a spec
 explicitly marks "no status display" (currently only `S`, the
 freshness stamp — see vector-freshness.md). The row set is that
 inventory minus the exclusions, not a hand-kept second list; a class

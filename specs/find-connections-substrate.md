@@ -1,7 +1,7 @@
 # Find Connections — Substrate (no-agent normal mode)
 
 Tag Forge Phase 2A backend. The no-agent counterpart to 1G's
-sidecar pipeline (see `find-connections.md`). Same tmp:// doc
+sidecar pipeline (see [find-connections.md](find-connections.md)). Same tmp:// doc
 schema, lifecycle, and pubsub contract — different mode.
 
 The substrate runs in-process, deterministic, and sub-second.

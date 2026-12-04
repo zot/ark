@@ -189,19 +189,19 @@ trigger it, and no session should auto-`ark rebuild` the corpus.
 
 ## On completion (folding plan)
 
-1. **`specs/recall.md`** — rewrite the Algorithm (4-component score, tag
+1. **[specs/recall.md](../../recall.md)** — rewrite the Algorithm (4-component score, tag
    axis value→chunk), the output stencil, and add the 2×2 allocation +
    chat funnel; note tag-free embedding.
-2. **`specs/derived-tags.md`** — add the EV leg to the propose pass.
-3. **`specs/chunkers.md`** (summary spec) — note the trigram index is
+2. **[specs/derived-tags.md](../../derived-tags.md)** — add the EV leg to the propose pass.
+3. **[specs/chunkers.md](../../chunkers.md)** (summary spec) — note the trigram index is
    full-text (tags kept); the microfts2 ContentTransform hook was rolled
    back. Within-file duplicate *defs* stay collapsed (deferred, ARK-STATE
    #14).
-4. **`specs/chunk-embeddings.md`** — EC is built from tag-free text
+4. **[specs/chunk-embeddings.md](../../chunk-embeddings.md)** — EC is built from tag-free text
    (`stripArkTags` at embed); all-`@tag:` chunks are skipped.
-5. **`specs/config.md`** — new `[recall]` keys (per-cell count, chat-funnel
+5. **[specs/config.md](../../config.md)** — new `[recall]` keys (per-cell count, chat-funnel
    gate, any tiebreak/weight knobs).
-6. **`specs/record-formats.md`** — confirm unchanged (no new record).
+6. **[specs/record-formats.md](../../record-formats.md)** — confirm unchanged (no new record).
 7. **Retire / reword** the state-A recall-scoring requirements (single-pool
    top-K; EC-includes-tags; propose ED-only) → the new Rn.
 8. `minispec update migration-complete recall-substrate-v3`.

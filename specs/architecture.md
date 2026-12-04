@@ -19,7 +19,7 @@ All DB operations are serialized through one closure actor: a channel of
 `func()` closures fed by `db.svc`, with a single goroutine keeping the
 queue. Callers reach it through `Sync` / `SyncVoid` (block for a result)
 or `Do` (fire-and-forget). Exactly one closure runs at any instant, so
-shared DB state has no races by construction. (R986; `db-concurrency.md`
+shared DB state has no races by construction. (R986; [db-concurrency.md](db-concurrency.md)
 canonical.)
 
 **Delivery is ordered per posting goroutine.** Closures posted by one
@@ -36,7 +36,7 @@ the post is a **direct send** on the calling goroutine, and the actor's
 own goroutine **never runs a closure** — each executes in its own
 goroutine and posts back on completion. Escaping the send into a fresh
 goroutine surrenders ordering, and running work on the loop is what makes
-escaping it tempting. (`db-concurrency.md` §Delivery canonical.)
+escaping it tempting. ([db-concurrency.md](db-concurrency.md) §Delivery canonical.)
 
 **Deadlock rule:** never call `Sync`/`SyncVoid` from inside a running
 closure. The nested post queues behind the closure making it, and that
@@ -53,7 +53,7 @@ internally, as the write goroutine does (R1059).
 ## The write-actor split
 
 Reads and writes take different paths through that one actor
-(`db-write-actor.md` canonical; R1051–R1068):
+([db-write-actor.md](db-write-actor.md) canonical; R1051–R1068):
 
 - A **write** is queued as a closure; the actor runs it on a fresh
   goroutine over `db.fts.Copy()` — a shallow copy sharing the bbolt handle
@@ -76,7 +76,7 @@ Reads and writes take different paths through that one actor
   file-scan preparations, the reconcile walk, the schedule error pass, the
   embedding pass) starts through one spawn point that counts it, so closing
   the database can refuse new ones and wait, bounded, for the running ones
-  (R3869-R3871; `index-durability.md` §Draining background work canonical).
+  (R3869-R3871; [index-durability.md](index-durability.md) §Draining background work canonical).
 
 ## Protected resources
 
@@ -84,7 +84,7 @@ microfts2's Go-side caches — `pathCache`, `pathToID`, `frecordCache` — are
 lazily loaded on read and nil'd by the reconcile step's `InvalidateCaches`.
 Go maps are unsafe for concurrent read/write, so these are
 **actor-protected**: a non-actor goroutine must not read them off the
-shared original. (R995; `db-concurrency.md` §Protected Resources canonical.)
+shared original. (R995; [db-concurrency.md](db-concurrency.md) §Protected Resources canonical.)
 
 The bbolt index itself is MVCC-safe (one writer + many concurrent readers),
 so bbolt `View` reads (e.g. `ReadCRecord`, `ViewChunkEmbeddings`) are safe
@@ -98,7 +98,7 @@ only home. The install runs on the DB actor and hands the vendor the new
 actor. Readers vend once per operation (`DB.Config()`, or `withFTS` at bind)
 and read that immutable snapshot for the whole operation; no per-file or
 per-chunk loop vends. The watch loop holds a copy of its own, handed to it by
-each install. (R3673-R3675, R3865-R3868, R4039-R4044; `db-concurrency.md`
+each install. (R3673-R3675, R3865-R3868, R4039-R4044; [db-concurrency.md](db-concurrency.md)
 §The configuration is copy-on-write and §The config vendor canonical.)
 
 ## The operation-object discipline
@@ -131,7 +131,7 @@ goroutines.
 - **substrateOp** (`connections_substrate.go`) — the normal-mode
   find-connections substrate computation; the first operation and the
   reference implementation of the read-via-`fts.Copy()` rule. (R3163;
-  `find-connections-substrate.md`.)
+  [find-connections-substrate.md](find-connections-substrate.md).)
 - **recallOp** (`recall.go`) — one `Recall` computation. Holds the
   copy-bound read view as its sole fts door and routes every fts-cache read
   through it: `normalizeInputs`, `substrateChunkText`, `SearchFuzzy`,
@@ -177,7 +177,7 @@ The `Searcher`'s own cache readers (`search.go`) need **no** migration: every
 path into them comes from a server handler already inside `Sync(srv.db, …)`,
 and `InvalidateCaches` runs only on the actor, so they are serialized by
 construction. Raciness follows the calling goroutine, not the reader — see
-`specs/db-concurrency.md`, "Raciness is a property of the caller." An earlier
+[specs/db-concurrency.md](db-concurrency.md), "Raciness is a property of the caller." An earlier
 plan counted those reader call sites as pending work; that was the wrong unit.
 
 What remains is the opportunistic conversion of the rest of the handlers, and

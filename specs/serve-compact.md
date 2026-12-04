@@ -68,7 +68,7 @@ When `-compact` is passed (or `auto_compact` is set, below):
    (v1.5.0; written against v1.4.3, whose meta layout, freelist rebuild and
    allocation order v1.5.0 keeps) and the meta page carries the expected magic, version and
    page size. Otherwise compaction makes the full copy instead (step 11).
-7. **Mark the index dirty** (see `index-durability.md`), so a crash at
+7. **Mark the index dirty** (see [index-durability.md](index-durability.md)), so a crash at
    any later step leads the next start to check the index and rebuild
    it if damaged.
 8. **Pack.** Rewrite every key of every top-level bucket with its own

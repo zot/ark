@@ -48,9 +48,9 @@ DECIDED (Bill, 2026-10-27):
   `<db>/personal-patterns`), and possibly `embed_cli.go`. A proxied command never
   opens the DB, so it never sees the parse failure at all.
 - **The `E:` record class is the natural home.** `E:` + name, JSON value,
-  surfaced as `ark status` warnings (`specs/record-formats.md`). Its rule is that
+  surfaced as `ark status` warnings ([specs/record-formats.md](../specs/record-formats.md)). Its rule is that
   a condition is re-derived from durable state on every config load rather than
-  dismissed (`specs/config-tracking.md`), and a parse failure is witnessed by the
+  dismissed ([specs/config-tracking.md](../specs/config-tracking.md)), and a parse failure is witnessed by the
   file itself, so it fits without a new prefix.
 
 <a id="1"></a>
@@ -109,8 +109,8 @@ the time as its value:
 
 The server keeps running on its last good config while the record is set, and
 the warning should say so. A reader of `ark status` needs to know that the
-running config is not the file on disk. Updates `specs/record-formats.md`'s
-known-conditions table and `specs/config-tracking.md`.
+running config is not the file on disk. Updates [specs/record-formats.md](../specs/record-formats.md)'s
+known-conditions table and [specs/config-tracking.md](../specs/config-tracking.md).
 
 Outcome (2026-10-27): R3651-R3653. Both reload sites go through
 `DB.ReloadConfig`, so the record is kept there rather than at each caller:

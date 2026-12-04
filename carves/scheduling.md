@@ -103,8 +103,8 @@ an agent that dispatches schedule events to other agents, holidays (R813), and
 **Item 2.** Clear the earlier iterations out of the docs, so a reader meets
 only the current model.
 
-- **Superseded, by the survey:** `design/seq-scheduling.md` (the forward window,
-  `@ark-event-upcoming:`, `IsScheduledFire`); `specs/scheduling.md` §Log file
+- **Superseded, by the survey:** [design/seq-scheduling.md](../design/seq-scheduling.md) (the forward window,
+  `@ark-event-upcoming:`, `IsScheduledFire`); [specs/scheduling.md](../specs/scheduling.md) §Log file
   naming and §Lifecycle; `schedule-lifecycle.md` §Log Writing on Event Fire;
   `pubsub.md` §Scheduling as a Subscription Property (`--scheduled` and
   `--recurring` were retired); the `AddChime()` step in `seq-pubsub.md`.
@@ -184,7 +184,7 @@ are skipped. Two defects of the Item 3 kind went with it: `at 5pm` and
 `at 9:30am` fired at 09:00, and `every 2nd Saturday of the month` (the spec's
 own example) fired on the 2nd of every month. The grammar is in
 [pubsub.md](../specs/pubsub.md) §Time Value Format, R3703-R3709, tested by
-`design/test-Recurrence.md`. Holiday rules stay generic, with no named holidays
+[design/test-Recurrence.md](../design/test-Recurrence.md). Holiday rules stay generic, with no named holidays
 (DECIDED Bill, 2026-10-29): names bring locale questions.
 
 **Item 8.** Parse errors become files. A schedule value that does not parse is

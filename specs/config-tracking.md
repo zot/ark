@@ -50,7 +50,7 @@ state that witnesses it**. Each config load recomputes the conditions it
 owns and reconciles the records to the answer: present conditions are
 written, absent ones deleted. A record therefore cannot outlive the problem
 it describes, and no condition ever needs dismissing. `source_activation`
-works this way (see `bible-chunker.md`): fix the source, reload, and the
+works this way (see [bible-chunker.md](bible-chunker.md)): fix the source, reload, and the
 record is gone. So does `config_parse`, witnessed by ark.toml itself:
 fix the file and the next load deletes it.
 
@@ -79,7 +79,7 @@ rather than documented as though it occurs.
 
 **This rule is not yet universally honored.** `source_activation` follows
 it; the conditions that do not are each recorded as a **conformance gap**
-in `design/design.md`, which is where to look for what remains rather than
+in [design/design.md](../design/design.md), which is where to look for what remains rather than
 here. Deviations belong in the gap list because that list is queryable and
 gets closed; a conformance inventory written into spec prose drifts out of
 date silently and cannot be found by anything.

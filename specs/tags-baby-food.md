@@ -148,7 +148,7 @@ and adaptive `-with -tag` defaults do NOT apply to `-json` output
 themselves with `jq` or equivalent. The flags are markdown-render
 concerns.
 
-## `cli-commands.md`
+## [cli-commands.md](cli-commands.md)
 
 The `ark search` section's flag table lists `-tags`, `-no-values`,
 `-no-chunks`, `-no-files`, `-json`, and notes the adaptive

@@ -47,7 +47,7 @@ Measured with `ark status --chunks` against the live index:
 | Whole index | 280,132 |
 | Chats' share | 42% |
 
-At 3072 bytes per chunk vector (768 float32s, `specs/record-formats.md`), the
+At 3072 bytes per chunk vector (768 float32s, [specs/record-formats.md](../specs/record-formats.md)), the
 chats come to about 364 MB of raw vector data. The whole index is 1.4 GB today.
 Not measured: bbolt's overhead on top of the raw bytes, and the time to embed
 118k chunks on the Deck. The chats also grow every session while most of the
@@ -61,12 +61,12 @@ Two qualifications, so the sentence "the chats are not embedded" is not read too
 broadly:
 
 - **It is this machine's configuration, not the product's.** `search_exclude`
-  defaults to `[]` (`specs/config.md`), so a fresh install embeds its chat logs
+  defaults to `[]` ([specs/config.md](../specs/config.md)), so a fresh install embeds its chat logs
   today. The 42% is what one `ark.toml` avoids. **Changes with #165**
   (bloodhound-fix Item 14, specified 2026-10-25): `search_exclude` gains a
   built-in default covering the chat logs, so a fresh install stops embedding
   them until this carve's knob takes over the gate.
-- **Recall embeds some chat text anyway.** Its chat funnel (`specs/recall.md`,
+- **Recall embeds some chat text anyway.** Its chat funnel ([specs/recall.md](../specs/recall.md),
   `[recall].chat_funnel_gate`) embeds the top markdown sub-chunks of chat turns
   the trigram legs already matched, at recall time and transiently, on a path
   separate from the batch embedding pass. An embedding knob gates the batch pass

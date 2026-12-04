@@ -10,8 +10,8 @@ and pins motivation against objective so the project's intent stays
 visible above the implementation. When the two disagree, this file
 loses — update it to match the per-feature spec.
 
-Like `specs/cli-commands.md`, `specs/record-formats.md`, and
-`specs/lua-api.md`, this is a **summary spec**: it doesn't introduce
+Like [specs/cli-commands.md](cli-commands.md), [specs/record-formats.md](record-formats.md), and
+[specs/lua-api.md](lua-api.md), this is a **summary spec**: it doesn't introduce
 behavior, it indexes behavior already specified elsewhere along a
 single cross-cutting axis. Mini-spec's per-feature anchoring won't
 catch cross-cutting updates on its own — when a new feature ships or
@@ -51,32 +51,32 @@ The capabilities below serve that space in different ways:
 
 | Feature                                     | Status                                     | Spec                                                                          |
 |---------------------------------------------|--------------------------------------------|-------------------------------------------------------------------------------|
-| Files-on-disk + index                       | shipping                                   | `principles.md` (project-level commitment); `record-formats.md` (index layout) |
-| Ark tags & hypergraph structure             | shipping                                   | `ark-tags.md`                                                                 |
-| Tag drill-down (`<ark-tag>` element)        | shipping                                   | `ark-tag-element.md`                                                          |
-| Source monitoring & chunking                | shipping                                   | `chunkers.md`, `source-monitoring.md`                                         |
-| Text in any encoding (UTF-16)               | shipping 2026-10-27                        | `file-encoding.md`                                                            |
-| Path identity (symlink aliases)             | planned; spec landed 2026-08-01, design not yet | `symlinks.md`                                                            |
-| Verse-addressed scripture (`bible` strategy) | shipping                                   | `bible-chunker.md`                                                            |
-| Hybrid full-text + vector search            | shipping                                   | `search.md`, `fuzzy-search.md`, `tag-search-filters.md`                       |
+| Files-on-disk + index                       | shipping                                   | [principles.md](../principles.md) (project-level commitment); [record-formats.md](record-formats.md) (index layout) |
+| Ark tags & hypergraph structure             | shipping                                   | [ark-tags.md](../ark-tags.md)                                                                 |
+| Tag drill-down (`<ark-tag>` element)        | shipping                                   | [ark-tag-element.md](ark-tag-element.md)                                                          |
+| Source monitoring & chunking                | shipping                                   | [chunkers.md](chunkers.md), [source-monitoring.md](source-monitoring.md)                                         |
+| Text in any encoding (UTF-16)               | shipping 2026-10-27                        | [file-encoding.md](file-encoding.md)                                                            |
+| Path identity (symlink aliases)             | planned; spec landed 2026-08-01, design not yet | [symlinks.md](symlinks.md)                                                            |
+| Verse-addressed scripture (`bible` strategy) | shipping                                   | [bible-chunker.md](bible-chunker.md)                                                            |
+| Hybrid full-text + vector search            | shipping                                   | [search.md](search.md), [fuzzy-search.md](fuzzy-search.md), `tag-search-filters.md`                       |
 | Tag definitions (D records)                 | shipping                                   | `tag-defs.md`                                                                 |
-| Personal patterns                           | shipping                                   | `personal-patterns.md`                                                        |
-| Find connections (Tag Forge)                | 2A shipping; 2B/2C in progress             | `find-connections-substrate.md`, `tag-forge.md`                               |
-| Recall                                      | substrate shipping (`ark connections recall`); statistical derivation pass (`--propose`) shipping; simple-recall watcher v1 shipping; v2 agent layer in spec (long-running Haiku curator daemon between watcher and assistant, spawned once per generation by the Luhmann orchestrator; RJ rejection counter + propose / mention ceiling thresholds) | `recall.md`, `simple-recall.md`, `discussed-tags.md`, `derived-tags.md`, `.scratch/SIMPLE-RECALL.md` (working notes) |
-| Luhmann orchestrator (supervisor + chimes)  | Phase 2 in spec (Go-side `ark monitor` / `ark luhmann` CLI, `[luhmann]` config, `@chime-Nm` standard scheduling tags, subscriber-presence gate). Skill / agent files separate. One drain tube (`ark luhmann next`) now carries every producer: curation tasks + supervisor directives (watcher), commands (`ark luhmann send`, synchronous), and Frictionless UI events (`ark luhmann events` opt-in, shipping — single reader, gates `ark ui event`, no inheritance across seats). | `luhmann.md`, `monitor.md`, `chimes.md`, `subscriber-presence.md`, `.scratch/LUHMANN-ORCHESTRATOR.md` (working notes) |
-| Managed PTY session (ark hosts Luhmann)     | Phase 1 shipping (Go CLI pty core: `ark luhmann launch`/`attach`/`status`/`stop`, fan-out multiplexer, content-free launch confirmation). Phase-2 browser transport shipping (Go `GET /luhmann/pty` websocket, ark's own `gorilla/websocket`, binary pty bytes + JSON resize/repaint control frames, plus a `/luhmann/pty-status` UI-mux mirror so a browser can tell "asleep" from "bouncing"). Phase-2 browser *client* shipping: the `<luhmann-terminal>` xterm.js element + its standalone page — the browser's `ark luhmann attach`. A setup page (`/luhmann-setup.html`) every launch route leads to when the CLI is missing or signed out: it lists where ark looked, signs the CLI in, and starts Luhmann; ark never installs the CLI (in spec). Its placement in the Frictionless app (panel, desk-lamp, listener toggle) stays deferred to the phase-3 `/ui-thorough` slice (#39). | `managed-pty.md`, `luhmann-terminal-element.md`, `luhmann-setup.md`, `.scratch/LUHMANN-MANAGED-SESSION-20260709.md` (working notes) |
-| Curation workshop (Tag Forge UI)            | shipping                                   | `tag-forge.md`, `curation.md`                                                 |
-| Internal-disposition tagging                | Go core shipping (accept writes the tag into the source file body for markdown/bracket/indent, else external; every accept reinforces with a positive `@ext-judgment`) | `internal-disposition.md`, `at-ext-parsing.md` |
-| Chat transcript browsing                    | render shipping (`ark chats`); listing + source pairing shipping (`ark chats list`, `ark sources pair`, `[[source]].logs_for`, `mcp.chatSessions`/`mcp.chatTranscript`); Frictionless panel pending (#71) | `chat-transcript.md`                                                          |
-| CLI-first agent integration                 | shipping                                   | `cli-commands.md`, `VISION.md`                                                |
-| Cross-project messaging                     | shipping                                   | `ARK-MESSAGING.md`                                                            |
-| Messaging dashboard (kanban view)           | shipping                                   | `apps/ark/requirements.md` (Messaging Dashboard section)                      |
-| Sidecar agents (curation, recall)           | turbo deferred; recall growing             | `find-connections-substrate.md`                                               |
-| Frictionless UI                             | shipping                                   | `ACCESSING-FRICTIONLESS.md`, `lua-api.md`                                     |
-| Bundle distribution                         | shipping                                   | `cli-commands.md` (bundle/setup commands)                                     |
-| Claude Code in WSL2 with ark on Windows     | verified 2026-10-05 on WSL2 (WSL 3.0.1, Ubuntu): `ark.exe` translates paths both ways when called from WSL; `ark wsl-init` sets up the Linux side | `wsl.md` |
-| Self-provisioned in-process inference | engine landed (gollama→yzma): llama.cpp via yzma purego/`dlopen`, runtime-provisioned libs (`ark embed install`), no GPU-native compile-time dep | `yzma-embedding.md`, `llama-libs.md` |
-| Cross-platform `CGO_ENABLED=0` binaries | shipping: `lmdb-go`→bbolt (store) and gollama→yzma (embedding) removed the last C dependencies; the Makefile builds CGO-free and the `release` target cross-compiles the supported `GOOS/GOARCH` targets, grafting bundled assets via `ark bundle -src` (R2971/R2972). v0.5.0 shipped (linux-amd64) | `llama-libs.md`, `record-formats.md` |
+| Personal patterns                           | shipping                                   | [personal-patterns.md](personal-patterns.md)                                                        |
+| Find connections (Tag Forge)                | 2A shipping; 2B/2C in progress             | [find-connections-substrate.md](find-connections-substrate.md), `tag-forge.md`                               |
+| Recall                                      | substrate shipping (`ark connections recall`); statistical derivation pass (`--propose`) shipping; simple-recall watcher v1 shipping; v2 agent layer in spec (long-running Haiku curator daemon between watcher and assistant, spawned once per generation by the Luhmann orchestrator; RJ rejection counter + propose / mention ceiling thresholds) | [recall.md](recall.md), [simple-recall.md](simple-recall.md), [discussed-tags.md](discussed-tags.md), [derived-tags.md](derived-tags.md), `.scratch/SIMPLE-RECALL.md` (working notes) |
+| Luhmann orchestrator (supervisor + chimes)  | Phase 2 in spec (Go-side `ark monitor` / `ark luhmann` CLI, `[luhmann]` config, `@chime-Nm` standard scheduling tags, subscriber-presence gate). Skill / agent files separate. One drain tube (`ark luhmann next`) now carries every producer: curation tasks + supervisor directives (watcher), commands (`ark luhmann send`, synchronous), and Frictionless UI events (`ark luhmann events` opt-in, shipping — single reader, gates `ark ui event`, no inheritance across seats). | [luhmann.md](luhmann.md), [monitor.md](monitor.md), [chimes.md](chimes.md), [subscriber-presence.md](subscriber-presence.md), `.scratch/LUHMANN-ORCHESTRATOR.md` (working notes) |
+| Managed PTY session (ark hosts Luhmann)     | Phase 1 shipping (Go CLI pty core: `ark luhmann launch`/`attach`/`status`/`stop`, fan-out multiplexer, content-free launch confirmation). Phase-2 browser transport shipping (Go `GET /luhmann/pty` websocket, ark's own `gorilla/websocket`, binary pty bytes + JSON resize/repaint control frames, plus a `/luhmann/pty-status` UI-mux mirror so a browser can tell "asleep" from "bouncing"). Phase-2 browser *client* shipping: the `<luhmann-terminal>` xterm.js element + its standalone page — the browser's `ark luhmann attach`. A setup page (`/luhmann-setup.html`) every launch route leads to when the CLI is missing or signed out: it lists where ark looked, signs the CLI in, and starts Luhmann; ark never installs the CLI (in spec). Its placement in the Frictionless app (panel, desk-lamp, listener toggle) stays deferred to the phase-3 `/ui-thorough` slice (#39). | [managed-pty.md](managed-pty.md), [luhmann-terminal-element.md](luhmann-terminal-element.md), [luhmann-setup.md](luhmann-setup.md), `.scratch/LUHMANN-MANAGED-SESSION-20260709.md` (working notes) |
+| Curation workshop (Tag Forge UI)            | shipping                                   | `tag-forge.md`, [curation.md](curation.md)                                                 |
+| Internal-disposition tagging                | Go core shipping (accept writes the tag into the source file body for markdown/bracket/indent, else external; every accept reinforces with a positive `@ext-judgment`) | [internal-disposition.md](internal-disposition.md), [at-ext-parsing.md](at-ext-parsing.md) |
+| Chat transcript browsing                    | render shipping (`ark chats`); listing + source pairing shipping (`ark chats list`, `ark sources pair`, `[[source]].logs_for`, `mcp.chatSessions`/`mcp.chatTranscript`); Frictionless panel pending (#71) | [chat-transcript.md](chat-transcript.md)                                                          |
+| CLI-first agent integration                 | shipping                                   | [cli-commands.md](cli-commands.md), `VISION.md`                                                |
+| Cross-project messaging                     | shipping                                   | [ARK-MESSAGING.md](../ARK-MESSAGING.md)                                                            |
+| Messaging dashboard (kanban view)           | shipping                                   | [apps/ark/requirements.md](../apps/ark/requirements.md) (Messaging Dashboard section)                      |
+| Sidecar agents (curation, recall)           | turbo deferred; recall growing             | [find-connections-substrate.md](find-connections-substrate.md)                                               |
+| Frictionless UI                             | shipping                                   | `ACCESSING-FRICTIONLESS.md`, [lua-api.md](lua-api.md)                                     |
+| Bundle distribution                         | shipping                                   | [cli-commands.md](cli-commands.md) (bundle/setup commands)                                     |
+| Claude Code in WSL2 with ark on Windows     | verified 2026-10-05 on WSL2 (WSL 3.0.1, Ubuntu): `ark.exe` translates paths both ways when called from WSL; `ark wsl-init` sets up the Linux side | [wsl.md](wsl.md) |
+| Self-provisioned in-process inference | engine landed (gollama→yzma): llama.cpp via yzma purego/`dlopen`, runtime-provisioned libs (`ark embed install`), no GPU-native compile-time dep | `yzma-embedding.md`, [llama-libs.md](llama-libs.md) |
+| Cross-platform `CGO_ENABLED=0` binaries | shipping: `lmdb-go`→bbolt (store) and gollama→yzma (embedding) removed the last C dependencies; the Makefile builds CGO-free and the `release` target cross-compiles the supported `GOOS/GOARCH` targets, grafting bundled assets via `ark bundle -src` (R2971/R2972). v0.5.0 shipped (linux-amd64) | [llama-libs.md](llama-libs.md), [record-formats.md](record-formats.md) |
 
 The columns:
 
@@ -105,7 +105,7 @@ game; index-only *user data* would be a bug.
 
 **Surface.** `ark serve`, `ark rebuild`, `ark refresh`, `ark add`,
 the indexer pipeline, all the index records described in
-`specs/record-formats.md`.
+[specs/record-formats.md](record-formats.md).
 
 ## Ark tags & hypergraph structure
 
@@ -125,13 +125,13 @@ searchable; tag names index hyperedges directly. `@ext:` lets a tag
 in one file attach to a chunk in another, so the system supports
 community curation: you can tag content you don't own.
 
-**Surface.** `ark-tags.md` is the operational explainer. The tag
+**Surface.** [ark-tags.md](../ark-tags.md) is the operational explainer. The tag
 parser is shared between the Go indexer and the Frictionless
 markdown editor.
 
 ## Tag drill-down (recursive hypergraph navigation)
 
-**Motivation.** `ark-tags.md` makes three structural claims —
+**Motivation.** [ark-tags.md](../ark-tags.md) makes three structural claims —
 second-order set membership, third-order spectral attenuation,
 fourth-order stacked filters as virtual hyperedges constructed
 on demand. Those are *theoretical* until the user has an
@@ -166,7 +166,7 @@ closing the current one" applied to a corpus.
 **Surface.** `<ark-tag>` web component
 (`markdown-editor/src/`), the Go post-processor that wraps
 `@name: value` patterns in `<ark-tag>` elements, the recursive
-`<ark-search>` composition. Specs: `ark-tag-element.md`
+`<ark-search>` composition. Specs: [ark-tag-element.md](ark-tag-element.md)
 (component), `tag-search-filters.md` (search row semantics).
 
 **Possible future directions.** The recursive-nesting UI keeps
@@ -277,7 +277,7 @@ bloodhound hunt directly.
 
 **Surface.** `ark search`, `ark tag related`, the `<ark-search>` web
 component (related-tags row, candidates, `bloodhound` mode), the search
-subcommands documented in `specs/cli-commands.md`.
+subcommands documented in [specs/cli-commands.md](cli-commands.md).
 
 ## Tag definitions (D records)
 
@@ -294,8 +294,8 @@ in different corpora; D records are per-file by design. ED
 embeddings derive from these definitions.
 
 **Surface.** `ark tag defs`, the D-record entry in
-`specs/record-formats.md`, the ED substrate documented in
-`specs/find-connections-substrate.md`.
+[specs/record-formats.md](record-formats.md), the ED substrate documented in
+[specs/find-connections-substrate.md](find-connections-substrate.md).
 
 ## Personal patterns
 
@@ -367,10 +367,10 @@ with `--session` / `--discussed` for the dedup filter and
 `--propose` for the statistical derivation pass that surfaces
 derived-tag candidates per chunk),
 `ark discussed add/list/clear/prune` (per-session dedup state
-backed by RD records — see `specs/discussed-tags.md`),
+backed by RD records — see [specs/discussed-tags.md](discussed-tags.md)),
 `Store.PendingCandidates` / `DerivedProposals` / `AcceptDerived` /
 `RejectDerived` (Go API consumed by the Tag Forge — see
-`specs/derived-tags.md` for the RC/RJ/RF record classes) and its
+[specs/derived-tags.md](derived-tags.md) for the RC/RJ/RF record classes) and its
 `ark ext pending` / `mcp.extPending` faces, `sys.recall` (Lua bridge), the
 substrate primitives shared with find connections. Statistical
 derivation runs on each recall call and **computes** candidates for
@@ -398,7 +398,7 @@ for it. RJ records carry a
 (`reject_propose_ceiling`, `reject_mention_ceiling`) that fade
 chronically-rejected `(chunk, tag)` pairs out of view in two
 stages. Both v1 watcher and v2 agent layer are spec'd in
-`specs/simple-recall.md`; new-tag-definition invention (RP/RPE/RR
+[specs/simple-recall.md](simple-recall.md); new-tag-definition invention (RP/RPE/RR
 records) remains deferred. Phase 2 (a long-running orchestrator
 named Luhmann that owns the agent and a monitor CLI/view) is in
 `.scratch/SIMPLE-RECALL.md` and the Luhmann orchestrator capability
@@ -449,8 +449,8 @@ item carries its own origin. So a session's own secretary is an optimization
 rather than a precondition at either level, directed work is served ahead of
 ambient within a secretary that serves both (one has someone waiting, the other
 does not), and work that cannot be served **says so** rather than vanishing.
-Spec'd in `specs/bloodhound.md`, `specs/simple-recall.md`, and
-`specs/secretary-pools.md`.
+Spec'd in [specs/bloodhound.md](bloodhound.md), [specs/simple-recall.md](simple-recall.md), and
+[specs/secretary-pools.md](secretary-pools.md).
 
 ## Luhmann orchestrator (supervisor + chimes)
 
@@ -472,7 +472,7 @@ pattern, optionally chats with the user about the corpus, and stays
 cache-warm via a chime subscription. The Go side of ark provides
 the supporting CLI and configuration; the orchestrator session
 itself is a `.claude/skills/luhmann.md` skill plus a companion
-`.claude/agents/luhmann-researcher.md` (skill / agent files are
+[.claude/agents/luhmann-researcher.md](../.claude/agents/luhmann-researcher.md) (skill / agent files are
 not in this spec's scope).
 
 **Surface.** `ark monitor` (read `~/.ark/monitoring/*.jsonl` — see
@@ -499,7 +499,7 @@ accepted changes write back to the source files (tags live in the
 prose, not in a sidecar).
 
 **Surface.** `apps/ark/` (the Frictionless app), `specs/tag-forge.md`,
-`specs/curation.md`, the `## Proposals` Lua workshop section.
+[specs/curation.md](curation.md), the `## Proposals` Lua workshop section.
 
 ## CLI-first agent integration
 
@@ -516,7 +516,7 @@ through a CLI subcommand emitting baby-food markdown (or JSON when
 the consumer is a script). Agents — Claude Code, Hermes, custom
 sidecars — invoke the binary; ark stays a tool, not a server.
 
-**Surface.** `specs/cli-commands.md` is the canonical inventory.
+**Surface.** [specs/cli-commands.md](cli-commands.md) is the canonical inventory.
 `VISION.md` documents the no-MCP decision rationale.
 
 ## Cross-project messaging
@@ -535,7 +535,7 @@ files; recipients read them; the Hermes agents (messenger and
 searcher) abstract the protocol.
 
 **Surface.** `ark message` subcommands, the `requests/` directory
-convention, `ARK-MESSAGING.md`, the `ark-messenger` and
+convention, [ARK-MESSAGING.md](../ARK-MESSAGING.md), the `ark-messenger` and
 `ark-searcher` Hermes agents.
 
 ## Messaging dashboard (kanban view)
@@ -559,7 +559,7 @@ The board is designed for normal monitors (external display or
 XR), not the Steam Deck's 7-inch panel.
 
 **Surface.** The Messaging Dashboard section of
-`apps/ark/requirements.md`, the messaging viewdef in
+[apps/ark/requirements.md](../apps/ark/requirements.md), the messaging viewdef in
 `apps/ark/viewdefs/`, the `mcp:inbox()` Lua bridge.
 
 ## Sidecar agents
@@ -603,7 +603,7 @@ through Lua bridges (`sys.*`, the `mcp.*` extensions). One Unix
 socket and one HTTP port serve both CLI and browser callers.
 
 **Surface.** `~/.ark/ark ui`, `apps/ark/`, the
-`ACCESSING-FRICTIONLESS.md` integration doc, `specs/lua-api.md`
+`ACCESSING-FRICTIONLESS.md` integration doc, [specs/lua-api.md](lua-api.md)
 for the Lua surface.
 
 ## Bundle distribution
@@ -631,7 +631,7 @@ so user edits survive.
 
 **Surface.** `ark bundle`, `ark setup` (with `--local`), `ark update`,
 the `~/.ark/` directory layout, the bundle subcommands documented in
-`specs/cli-commands.md`.
+[specs/cli-commands.md](cli-commands.md).
 
 ## Claude Code in WSL2 with ark on Windows
 
@@ -651,7 +651,7 @@ ark's skills and agents to the Windows install, so there are no
 WSL-specific skills to maintain.
 
 **Surface.** `ark wsl-init`, the `~/.ark/ark` shim it writes,
-`ARK_WSL` / `ARK_WSL_MOUNTS`, and `specs/wsl.md`.
+`ARK_WSL` / `ARK_WSL_MOUNTS`, and [specs/wsl.md](wsl.md).
 
 ## Text in any encoding (UTF-16)
 
@@ -667,8 +667,8 @@ every encoding; the encoding is recorded per file; and anything that edits the
 file (save, tags, the curation editor) writes it back in its own encoding, or
 refuses a file that would not survive the round trip rather than altering it.
 
-**Surface.** No new command or flag. The `N` record (`record-formats.md`), and
-`specs/file-encoding.md`.
+**Surface.** No new command or flag. The `N` record ([record-formats.md](record-formats.md)), and
+[specs/file-encoding.md](file-encoding.md).
 
 ## Path identity (symlink aliases)
 

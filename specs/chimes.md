@@ -120,7 +120,7 @@ is one of the six standard cadences, routed through the normal
 schedule-log path. `AddChime()` is removed; R810 retires with no
 replacement of the same shape — the new requirement that anchors
 the chime mechanism replaces it. The previous "Quarter Chimes"
-section in `pubsub.md` is removed in favor of a pointer to this
+section in [pubsub.md](pubsub.md) is removed in favor of a pointer to this
 spec.
 
 ## What this spec deliberately does not require

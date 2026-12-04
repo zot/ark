@@ -50,7 +50,7 @@ and `~/` expansion — see "Relative paths" below).
 
 An `@ext-candidate` value may begin with a reserved `insight: "…"`
 field — a quoted, free-text rationale carried with the proposal (see
-`curation-workshop-primitives.md` "Staging ledger"). It is **not** a
+[curation-workshop-primitives.md](curation-workshop-primitives.md) "Staging ledger"). It is **not** a
 routed tag and carries **no `@` sigil**, precisely because it is
 metadata. It sits **first, before the TARGET**, and its value is
 **always quoted**. `ParseExtTarget` peels a leading `insight: "…"`
@@ -123,7 +123,7 @@ the disposition. It names how an eventual **accept** applies the tag: with
 accepted value; absent it (the default, **add**), accept appends the value
 alongside any existing ones. The two write outcomes and the four dispatch cells
 that carry them are defined by the internal-disposition feature (see
-`internal-disposition.md`, "Replace disposition"). `@ext-judgment` lines carry
+[internal-disposition.md](internal-disposition.md), "Replace disposition"). `@ext-judgment` lines carry
 no `replace` token.
 
 `stripLeadingDateDisposition` peels `replace` **only after a disposition was
@@ -179,7 +179,7 @@ UUID_ANCHOR   := QUOTED_STRING               (starts with ")
   part of the path: the narrower's colon is the first one after the drive
   ([filename-case.md](filename-case.md)).
 - **UUID** — `@id` value, prefixed with `%`. The sigil is required
-  because `@id` values are free-form strings (see `specs/at-id.md`)
+  because `@id` values are free-form strings (see [specs/at-id.md](at-id.md))
   and can collide with relative path names. Without the prefix
   there is no syntactic way to tell whether `notes` is a path or
   a UUID. See "Why a sigil" below.

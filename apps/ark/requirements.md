@@ -333,7 +333,7 @@ view independent of the file.
 ### Approval machinery
 
 Widget approval routes through the `@ext-candidate` machinery
-(`specs/internal-disposition.md`, `specs/at-ext-parsing.md`): on
+([specs/internal-disposition.md](../../specs/internal-disposition.md), [specs/at-ext-parsing.md](../../specs/at-ext-parsing.md)): on
 fire, the app authors a candidate carrying the disposition and
 replace token, then accepts it — the same back-to-back pair `ark
 ext candidate` + `ark ext accept` make at the CLI. The machinery
@@ -345,7 +345,7 @@ and the ledger trail (dated candidate line, `@count`, positive
 `@ext-judgment`).
 
 **The Go hooks are real** (landed 2026-07-24, PENDING #65;
-`specs/curation-workshop-primitives.md` §"One-shot fire"). The app
+[specs/curation-workshop-primitives.md](../../specs/curation-workshop-primitives.md) §"One-shot fire"). The app
 fires `mcp.extAccept` / `mcp.extRemove` directly: candidate+accept
 composed as a single DB-actor operation, TARGET spec strings for
 both dispositions resolved server-side at fire time, per-chunker
@@ -730,7 +730,7 @@ on every mutation.
 A terminal on the ark-hosted Luhmann session — the in-app
 counterpart of `ark luhmann attach`, following the worked example
 at `install/html/luhmann-terminal.html` (design:
-`design/ui-luhmann-terminal-page.md`).
+[design/ui-luhmann-terminal-page.md](../../design/ui-luhmann-terminal-page.md)).
 
 - **Layout** — flex column: one-line status strip on top,
   `<luhmann-terminal>` filling the rest (`flex: 1; min-height: 0` —

@@ -48,7 +48,7 @@ dropped the same way.
 ## The index folds what it keys on
 
 A database ark creates on Windows sets microfts2's case-insensitive filenames
-option (microfts2 `specs/filename-case.md`, Bill, 2026-10-26). microfts2 then
+option (microfts2 [specs/filename-case.md](filename-case.md), Bill, 2026-10-26). microfts2 then
 keys each file on its path uppercased and keeps the spelling as given, so a
 case-only rename reaches the same file record, keeping its chunks, tags and
 embeddings, and updates its spelling (the last spelling written wins). With

@@ -14,7 +14,7 @@ Keyed `Item N`; the queue ID rides in the marker. The checkbox is authoritative
 where the markings on a line disagree.
 
 - [x] <a id="1"></a> ~~**Item 1 — the Go substrate: listing, pairing, the Lua surface.**~~ **LANDED (2026-07-28 — `#73`.)**
-      Behavior is canonical in `specs/chat-transcript.md` as R3284–R3292.
+      Behavior is canonical in [specs/chat-transcript.md](../specs/chat-transcript.md) as R3284–R3292.
 - [ ] **Item 2 — the Frictionless chat panel (`/ui-thorough`).** **OPEN (#71.)**
       The substrate is ready and the panel must use it, through
       `mcp.chatSessions` / `mcp.chatTranscript` rather than shelling out; going
@@ -23,8 +23,8 @@ where the markings on a line disagree.
 
 **Where the decisions went.** Behavior is canonical in
 [`specs/chat-transcript.md`](../specs/chat-transcript.md) as **R3284–R3292**,
-with the CLI surface mirrored in `specs/cli-commands.md`, the config key in
-`specs/config.md`, and the two Lua bindings in `specs/lua-api.md`. Read those for
+with the CLI surface mirrored in [specs/cli-commands.md](../specs/cli-commands.md), the config key in
+[specs/config.md](../specs/config.md), and the two Lua bindings in [specs/lua-api.md](../specs/lua-api.md). Read those for
 what the system does; this document is the reasoning and the split.
 
 ---
@@ -84,12 +84,12 @@ out.
 
 **The design assumed a concept the project did not have.** R3288 said `logs_for`
 "names another source" and R3287 offered `--source NAME` / `--for NAME`, but
-nothing anywhere defined a source's *name* — `specs/config.md` asserted the
+nothing anywhere defined a source's *name* — [specs/config.md](../specs/config.md) asserted the
 opposite, that `dir` **identifies** the source, and the existing
 `ark config --source` flag takes a directory. The gap survived the spec,
 requirements, and design phases because every one of them could be written
 without noticing. It surfaced the moment code had to compare two strings. R3292
-exists to close it, and `specs/config.md`'s `dir` row now states the derivation
+exists to close it, and [specs/config.md](../specs/config.md)'s `dir` row now states the derivation
 rather than contradicting it.
 
 **A requirement about shared code is a claim about package structure.** R3291

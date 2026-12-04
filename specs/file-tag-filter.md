@@ -281,10 +281,10 @@ existing `--tag` row. Polarity-aware (consumes the current `-with` /
 
 ## Anchoring
 
-- `specs/cli-commands.md` — flag-table rows for `search` and
+- [specs/cli-commands.md](cli-commands.md) — flag-table rows for `search` and
   `subscribe`; update existing `--tag` row descriptions.
-- `specs/pubsub.md` — Subscribe section: replace `--value` text,
+- [specs/pubsub.md](pubsub.md) — Subscribe section: replace `--value` text,
   add `--file-tag` semantics and membership-set behavior, point
   `--tag` at the Match syntax section.
-- `specs/search-cli-filters.md` — update `-tag` to point at the
+- [specs/search-cli-filters.md](search-cli-filters.md) — update `-tag` to point at the
   Match syntax section; add `-file-tag TAG` to the modes list.

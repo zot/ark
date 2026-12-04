@@ -2,14 +2,14 @@
 
 **Requirements:** R2747, R2748, R2750, R2755, R2757-2763, R2765, R2766, R2769, R2771, R2772, R2774, R2855, R2857, R2858, R2860, R2877, R2890, R2899-2903, R3733, R3734
 
-Picks up where `seq-recall-watcher.md` leaves off — after the
+Picks up where [seq-recall-watcher.md](seq-recall-watcher.md) leaves off — after the
 watcher writes `tmp://ARK-RECALL/curation-<session>-<fire>` and the
 write actor publishes the matching pubsub event for the
 `@ark-secretary-work` tag.
 
 The recall agent is a **long-running daemon**, spawned once per
 generation by the Luhmann orchestrator (respawn lifecycle in
-`seq-luhmann-supervisor.md`). It is a Haiku subagent with a
+[seq-luhmann-supervisor.md](seq-luhmann-supervisor.md)). It is a Haiku subagent with a
 hermetic-seal tool allowlist; its entire loop is one server verb,
 `ark connections recall next <NONCE>`, which subscribes, dispatches
 the lowest-fire curation doc whose session has a result subscriber

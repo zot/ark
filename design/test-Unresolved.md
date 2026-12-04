@@ -76,7 +76,7 @@ total the line used to carry, and confirm every non-empty row goes red.
 needs a whole `*DB` — the config-reload path, the scanner's link table, and the
 store together — and no test in the repo builds one; the same gap O199 already
 names. What *is* covered is the decision each half turns on: liveness above,
-and the re-derivation itself in `test-LinkTable.md`.
+and the re-derivation itself in [test-LinkTable.md](test-LinkTable.md).
 
 **The `unindexable` determination** (R3358) is likewise unasserted. It fires
 where `AddFile` returns `ErrNoChunks`, which needs a real index and a file that

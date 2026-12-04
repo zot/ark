@@ -5,7 +5,7 @@
 Guards R3399. `POST /search` answered **500** for a malformed regex — the server
 reporting that it had malfunctioned, when it had understood the request
 perfectly and found it invalid. Bad input is not an internal failure, and
-`specs/http-operations.md` already says so (R3165); but `/search` is an ordinary
+[specs/http-operations.md](../specs/http-operations.md) already says so (R3165); but `/search` is an ordinary
 handler rather than an operation, so it never inherited that mapping and had to
 draw the line itself.
 

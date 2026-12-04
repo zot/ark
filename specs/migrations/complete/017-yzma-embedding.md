@@ -85,7 +85,7 @@ keys are removed outright, not aliased.
 Old-behavior prose to rewrite/remove so no agent reverts the migration:
 - `Makefile` — the `gollama:` / `$(GOLLAMA_DIR)/libbinding.a` cmake+Vulkan
   recipe and the `build: gollama` dependency.
-- `CLAUDE.md` / `CLAUDE.local.md` — CGO build notes, the `gollama` workspace
+- [CLAUDE.md](../../../CLAUDE.md) / `CLAUDE.local.md` — CGO build notes, the `gollama` workspace
   entry rationale, `-buildvcs=false`-for-cgo framing.
 - `config.md`, `requirements.md` — top-level `tag_model` / `embed_tiers`.
 - Personal notes: the gollama-fork pattern + the embedding-benchmark memory

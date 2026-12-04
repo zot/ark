@@ -31,8 +31,8 @@ terminal moment and decays as its parts land.
 - **`#N`** refers to an item in the project's work queue. The queue itself is a
   private working file, so the number will not resolve to anything here.
   Landed items name their commit, which does.
-- **`Rn`** is a requirement in `design/requirements.md`; **`On`** is a gap in
-  `design/design.md`. Both are in this repo.
+- **`Rn`** is a requirement in [design/requirements.md](../design/requirements.md); **`On`** is a gap in
+  [design/design.md](../design/design.md). Both are in this repo.
 - **SHOUTING-NAME.md** in prose, without a link, is a private working note.
   What it contributed is stated in the sentence that names it, so nothing is
   lost by not having the file.
@@ -69,9 +69,9 @@ does not contain. Ask both questions, not just the first.
 **DECIDED (Bill, 2026-08-04): the checkbox block, over the two-column table.**
 Three carves had independently reached for a status view — struck headings with
 `LANDED`/`DONE` markers, a header summary line, and a `| Part | Status |` table
-in `chat-browser.md` (`2b17abb`, 2026-07-28). The table was the closest of the
+in [chat-browser.md](chat-browser.md) (`2b17abb`, 2026-07-28). The table was the closest of the
 three and worked; it lost on uniformity rather than on merit. `- [ ]` / `- [x]`
-is the notation `design/design.md` already uses for gaps, so both documents read
+is the notation [design/design.md](../design/design.md) already uses for gaps, so both documents read
 the same way, and one grep answers across every carve at once — which a table
 cannot do unless every carve independently picks the same columns, which is
 precisely what did not happen. Recorded because the table is still in the
@@ -109,7 +109,7 @@ Three conventions inside it:
   — checkbox, strikethrough, `LANDED` — because each is read by someone
   different (a grep, a skimmer, a reader wanting provenance). When they
   disagree, the checkbox wins; it is the one a tool can read, and it matches the
-  `- [ ]` / `- [x]` gap notation in `design/design.md`.
+  `- [ ]` / `- [x]` gap notation in [design/design.md](../design/design.md).
 - **`LANDED (commit, date)` mirrors `DECIDED (name, date)`** deliberately —
   same shape, same greppability, and the commit is what makes the claim
   checkable. `LANDED` rather than `DONE`, because `DONE` is taken: the project's
@@ -133,7 +133,7 @@ information:
   make the marker a worse record than the sentence it replaced.
 - **Not everything takes a checkbox.** Banked gaps, accepted residue, and
   already-in-place preconditions are listed without one — the same distinction
-  `design/design.md` draws when an approved gap carries no box because there is
+  [design/design.md](../design/design.md) draws when an approved gap carries no box because there is
   nothing to close.
 
 The at-a-glance view is the block itself. A machine one, across every live

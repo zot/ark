@@ -4,7 +4,7 @@ Canonical reference for ark's CLI surface — every top-level command,
 every subcommand, every flag.
 
 This document describes the **current** state of the CLI. Per-feature
-specs (e.g. `serve-compact.md`, `tag-verify.md`, `tag-block-commands.md`)
+specs (e.g. [serve-compact.md](serve-compact.md), [tag-verify.md](tag-verify.md), [tag-block-commands.md](tag-block-commands.md))
 describe motivation and per-feature design; this document describes
 what the CLI looks like to a caller. When the two disagree, this file
 loses — update it to match.
@@ -265,7 +265,7 @@ and exits without searching. Each argument is one term, taken as the shell
 delivered it (a space is part of the term, a `"` a character to match); bare
 terms join the current `-contains` group as further terms, all required. The
 first entry becomes the primary search; the rest
-become chunk-level post-filters. See `search-cli-filters.md` for
+become chunk-level post-filters. See [search-cli-filters.md](search-cli-filters.md) for
 examples and rationale.
 
 `files`, `status`, `tag files`, `tag values`, and `subscribe` use the
@@ -336,7 +336,7 @@ process holds it, and 1 when the check reports problems; damage that bbolt
 reports by panicking ends the process with Go's panic status, which the caller
 also reads as damage. ark runs it as a child process when `index-state` says
 the last session did not close cleanly, because a panic in-process would crash
-the server (`index-durability.md`). Not meant to be typed; needs no server.
+the server ([index-durability.md](index-durability.md)). Not meant to be typed; needs no server.
 
 ### `_release-asset` — internal release asset name
 
@@ -356,7 +356,7 @@ the answer is baby food, as every ark response is:
 
 `--terse` prints the bare asset name on one line, which is how the Makefile's
 `release` target calls it to name each binary, so the release and the updater
-share one naming function. Internal; needs no server or database. See `main.md`
+share one naming function. Internal; needs no server or database. See [main.md](main.md)
 §Release assets.
 
 ### `add` — index files
@@ -612,7 +612,7 @@ Default (`config` with no subcommand): proxies to server if running
 |-----------------------------------------|-------------------------------------------------------|
 | `add-source DIR`                        | append to `[sources]` in ark.toml                     |
 | `remove-source DIR`                     | drop from `[sources]`; its indexed files are swept at the next reconcile |
-| `disable-source DIR`                    | set `disabled = true` on the source: entry kept, indexed files swept (see `source-monitoring.md`) |
+| `disable-source DIR`                    | set `disabled = true` on the source: entry kept, indexed files swept (see [source-monitoring.md](source-monitoring.md)) |
 | `enable-source DIR`                     | clear `disabled`; the next reconcile re-indexes the source |
 | `add-include PATTERN [--source DIR]`    | append to global or per-source `include`              |
 | `add-exclude PATTERN [--source DIR]`    | append to global or per-source `exclude`              |
@@ -716,7 +716,7 @@ lives at `tmp://connections/<id>.md` with `@purpose` /
   without `--luhmann`. The CLI reads `$CLAUDE_CODE_SESSION_ID` from its
   own environment — it runs in the reserving agent's shell — and sends
   it, so the server can later resolve that nonce's subagent transcript
-  (`simple-recall.md` §Subagent JSONL discovery). There is no flag for
+  ([simple-recall.md](simple-recall.md) §Subagent JSONL discovery). There is no flag for
   it: the value is always present where this command runs and never
   present where the lookup runs, so a flag would only add a way to
   forget. Run outside an agent shell there is no session, nothing is
@@ -913,16 +913,16 @@ ark ext pending   [--chunk <target>] [--limit N] [--json]
 Author `@ext` routings into the target's **mirror file**
 (`~/.ark/external/<slug>/<target-path>.md`, or
 `<source>/<ext_mirror>/<target-path>.md` when the target's source sets
-`ext_mirror` — see `specs/curation-workshop-primitives.md`) — the CLI
+`ext_mirror` — see [specs/curation-workshop-primitives.md](curation-workshop-primitives.md)) — the CLI
 counterpart to the Frictionless workshop's `mcp.setExtTag`/`mcp.removeExtTag`,
 so a plain-session assistant can apply an `@ext` proposal (e.g. a
 recall recommend) without the UI. Every verb acts only on the
 mirror file; they never scan or edit hand-authored `@ext` lines
 elsewhere in the corpus. The `candidate`/`accept`/`reject`/`amend` verbs
 stage a routing through its proposed → committed → judged lifecycle (see
-`specs/curation-workshop-primitives.md` "Staging ledger"), and `pending`
+[specs/curation-workshop-primitives.md](curation-workshop-primitives.md) "Staging ledger"), and `pending`
 reads that ledger back. `<target>` is a TARGET string per
-`specs/at-ext-parsing.md` (absolute paths for read-only chunks).
+[specs/at-ext-parsing.md](at-ext-parsing.md) (absolute paths for read-only chunks).
 The mutating verbs proxy through the running server (mutation runs
 in the DB actor) or open the index exclusively when stopped —
 mirrors the `config` add/remove pattern. `pending` is a read, so it
@@ -936,12 +936,12 @@ the whole corpus.
 |------------|--------|----------|
 | `set <target> <tag> <value>` | proxy-or-exclusive | Collapse every `(target, tag)` value in the mirror file to the single `<value>`; append when none exist |
 | `add <target> <tag> <value>` | proxy-or-exclusive | Append a `(target, tag, value)` routing (multiple values per tag allowed); an exact duplicate is a silent no-op |
-| `remove <target> <tag> [value] [--disposition internal\|external] [--internal]` | proxy-or-exclusive | External (default): remove `(target, tag)` mirror routings — all values, or only the matching `<value>` when given; missing file/line is a silent no-op. Internal: delete the inline `@tag:` line from the target file's own body via the chunker's removal stencil — **no degrade**, errors when it cannot apply (see `internal-disposition.md` "Remove") |
+| `remove <target> <tag> [value] [--disposition internal\|external] [--internal]` | proxy-or-exclusive | External (default): remove `(target, tag)` mirror routings — all values, or only the matching `<value>` when given; missing file/line is a silent no-op. Internal: delete the inline `@tag:` line from the target file's own body via the chunker's removal stencil — **no degrade**, errors when it cannot apply (see [internal-disposition.md](internal-disposition.md) "Remove") |
 | `candidate <target> <tag> [value] [--insight "why"] [--disposition internal\|external] [--internal] [--replace]` | proxy-or-exclusive | Author an `@ext-candidate` (proposed routing) in the mirror file, stamped with today's first-seen date; optional quoted `--insight` rationale, `--disposition internal\|external` / `--internal` shorthand (default external), and `--replace` (accept collapses the target's values of the tag instead of the default add). Both disposition and `--replace` are part of the line identity — a differing disposition or a differing add-vs-replace is a distinct proposal; an exact-identity repeat increments the line's `@count` |
-| `accept <target> <tag> [value]` | proxy-or-exclusive | Commit matching `@ext-candidate`(s), each per its disposition **and** `replace` token → four cells: external-add appends the `@ext` mirror edge, external-replace collapses the mirror's values (`ext set` semantics), internal-add inserts an inline tag, internal-replace rewrites the existing inline tag (fallback to external when the type can't host it or the file isn't writable — see `internal-disposition.md`). Consumes the candidate(s) (leading date, disposition, `replace`, `insight` dropped) and writes a positive `@ext-judgment @count:+1` |
+| `accept <target> <tag> [value]` | proxy-or-exclusive | Commit matching `@ext-candidate`(s), each per its disposition **and** `replace` token → four cells: external-add appends the `@ext` mirror edge, external-replace collapses the mirror's values (`ext set` semantics), internal-add inserts an inline tag, internal-replace rewrites the existing inline tag (fallback to external when the type can't host it or the file isn't writable — see [internal-disposition.md](internal-disposition.md)). Consumes the candidate(s) (leading date, disposition, `replace`, `insight` dropped) and writes a positive `@ext-judgment @count:+1` |
 | `reject <target> <tag> [value]` | proxy-or-exclusive | Rewrite matching `@ext-candidate` line(s) → a single dated `@ext-judgment: <date> TARGET @tag: @count: -N` (tag-name only, durable signed rejection) |
 | `amend <tvid> <tag> [value] [--insight "why"] [--disposition internal\|external] [--internal] [--replace] [--target TARGET]` | proxy-or-exclusive | Revise the `@ext-candidate` line whose source tvid is `<tvid>` (the handle `ark ext pending` prints): retire it and author the revision as one actor op, so the proposal stays pending rather than orphaning. Flags left off carry forward from the old line, `insight` included. The revision is a new identity at `@count: 1`; a revision colliding with an existing line merges into that line's tally |
-| `pending [--chunk <target>] [--limit N] [--json]` | proxy-or-local | List the pending `@ext-candidate` ledger, one row per candidate line, ranked unattached-first then tally-descending (see `curation-workshop-primitives.md` "Reading the ledger"). Corpus-wide by default; `--chunk` narrows to proposals landing on a TARGET's chunks, and a TARGET matching nothing is an error, not a silent corpus-wide scan. Markdown by default (an unattached row's chunk cell is an em dash), `--json` for machine reads |
+| `pending [--chunk <target>] [--limit N] [--json]` | proxy-or-local | List the pending `@ext-candidate` ledger, one row per candidate line, ranked unattached-first then tally-descending (see [curation-workshop-primitives.md](curation-workshop-primitives.md) "Reading the ledger"). Corpus-wide by default; `--chunk` narrows to proposals landing on a TARGET's chunks, and a TARGET matching nothing is an error, not a silent corpus-wide scan. Markdown by default (an unattached row's chunk cell is an em dash), `--json` for machine reads |
 
 ### `fetch` — read indexed file content
 
@@ -1007,7 +1007,7 @@ ark init [options]
 Without `--if-needed`, removes existing `index.db` before
 creating fresh. Auto-runs `setup` when `~/.ark/html/` is missing
 (unless `--no-setup`). Seeds tags and config from the bundle's
-`install/tags.md` and `install/ark.toml` when present.
+[install/tags.md](../install/tags.md) and `install/ark.toml` when present.
 
 ### `install` — connect a project to ark
 
@@ -1383,7 +1383,7 @@ before parsing (`dateparse` otherwise reads the time as a timezone
 offset and returns midnight); a value that parses to a date with a
 timezone but no time-of-day, or an ambiguous mm/dd vs dd/mm value, is
 rejected with an error rather than silently mis-parsed. See
-`specs/scheduling.md`. A value the source-file scan rejects is recorded as
+[specs/scheduling.md](scheduling.md). A value the source-file scan rejects is recorded as
 an error entry in `~/.ark/errors/` (error-files.md).
 
 ### `search` — search the index
@@ -1450,7 +1450,7 @@ ark serve [--no-scan] [--force] [--compact]
 |-------------|---------|---------------------------------------------------------------------------------------------------------------------|
 | `--no-scan` | `false` | Skip startup reconciliation                                                                                         |
 | `--force`   | `false` | Accept config changes, clear E records                                                                              |
-| `--compact` | `false` | Compact the database (bbolt `Compact`) before opening, when its free pages are at least 15% of the file; otherwise log the estimate and skip. When the flag is supplied (either form), it overrides `auto_compact` in ark.toml; when omitted, falls back to the toml setting (default `false`). See `serve-compact.md`. |
+| `--compact` | `false` | Compact the database (bbolt `Compact`) before opening, when its free pages are at least 15% of the file; otherwise log the estimate and skip. When the flag is supplied (either form), it overrides `auto_compact` in ark.toml; when omitted, falls back to the toml setting (default `false`). See [serve-compact.md](serve-compact.md). |
 
 Exits 0 with a stderr message if a server is already running. The
 process holds the file lock on `~/.ark/`, writes a PID file, and
@@ -1551,7 +1551,7 @@ clobbers a user-edited file and never replaces a link with a copy, and it
 downloads the model if missing. When a model is configured it also
 re-provisions the llama.cpp libs if the lib dir's build stamp is not the new
 binary's pin, reporting rather than failing if that download fails
-(`llama-libs.md`). Any failure leaves the old binary and
+([llama-libs.md](llama-libs.md)). Any failure leaves the old binary and
 `~/.ark/` intact. On a symlinked `~/.ark/ark` (a developer install), plain
 `update` gripes and tells the user to use `--no-exe`. On Windows, an update that replaces the executable also sets the version in
 ark's installed-apps entry.
@@ -1566,7 +1566,7 @@ link with a copy, and proceeds normally on a symlinked binary.
 of GitHub's latest-release API (same JSON shape: `tag_name`, `assets` with
 `name` and `browser_download_url`; asset URLs resolve against the document's
 URL). It lets a test serve an unpublished `release/<version>/` directory and run
-a real update against it. See `main.md` §Release assets.
+a real update against it. See [main.md](main.md) §Release assets.
 
 Either form activates an app it extracts for the first time (one
 `~/.ark/lua/<app>` link, as setup does) and leaves every existing app's
@@ -1581,7 +1581,7 @@ stable because the UI parses it: the latest version alone, then either
 it downloads and verifies the latest release's binary as `~/.ark/ark.new`
 (`ark.new.exe` on Windows) and records the request in `~/.ark/update.json`.
 The next `ark serve` validates it, swaps it in, chains to it, and the new
-binary refreshes the assets before serving (see `specs/main.md`, "A
+binary refreshes the assets before serving (see [specs/main.md](main.md), "A
 requested update"). Already current is a no-op; it never downgrades. This is
 what the UI's update button runs. `--check` and `--stage` both refuse on a
 symlinked `~/.ark/ark`, as plain `update` does.

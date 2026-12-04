@@ -277,7 +277,7 @@ implementation must honor:
   under the source's `ext_mirror` directory has no mirror of its own —
   computing one would nest `mirrors/mirrors/…`. Such a target is
   rejected the same way a self-referential `@ext` is (see
-  `at-ext-storage.md`, "Self-reference rejection").
+  [at-ext-storage.md](at-ext-storage.md), "Self-reference rejection").
 - **The `ext_mirror` dir needs no separate source registration.** It is
   already within the source, so it inherits the source's include/exclude
   and is scanned without the hardcoded `external/**` addition the global
@@ -350,7 +350,7 @@ local ok, err = mcp.removeExtTag(targetSpec, tag)
 ```
 
 `targetSpec` is a TARGET string as defined in
-`specs/at-ext-parsing.md` — `%UUID` or path (absolute, `~/`, or
+[specs/at-ext-parsing.md](at-ext-parsing.md) — `%UUID` or path (absolute, `~/`, or
 relative), with optional modifier and narrower. For mirror-file
 authoring the workshop emits absolute paths (relative paths
 would re-base against the mirror file's location, not the
@@ -437,7 +437,7 @@ ark ext remove <target> <tag> [value]   # remove all values, or just <value>
   `<value>` given, removes only spans whose value matches.
 
 `<target>` is a TARGET string as defined in
-`specs/at-ext-parsing.md`. For a read-only conversation chunk the
+[specs/at-ext-parsing.md](at-ext-parsing.md). For a read-only conversation chunk the
 apply command names an absolute-path `path:absolute` TARGET (chat-log
 content is unstable, so text/regex locators never apply).
 
@@ -493,7 +493,7 @@ See `.scratch/TAG-ENRICHMENT.md` "SETTLED MODEL" for the derivation model.
 A candidate may carry an `insight` field: a quoted, free-text "why"
 that travels with the proposal for whoever makes the accept/reject
 call. It is **reserved metadata, not a routed tag**, so it carries **no
-`@` sigil** (see `specs/at-ext-parsing.md` "Reserved metadata field")
+`@` sigil** (see [specs/at-ext-parsing.md](at-ext-parsing.md) "Reserved metadata field")
 and sits **first, before the TARGET**. Leading-and-quoted is what keeps
 it unambiguous against an undelimited TARGET (a bare path can contain
 spaces). The why is always quoted, so it may hold `@` or `:` without
@@ -656,7 +656,7 @@ cells, and the positive `@ext-judgment`.
 
 | Field | Default | Meaning |
 |-------|---------|---------|
-| `disposition` | `"external"` | Where the accepted tag is written (see `internal-disposition.md`) |
+| `disposition` | `"external"` | Where the accepted tag is written (see [internal-disposition.md](internal-disposition.md)) |
 | `replace` | `false` | Collapse the target's values of the tag instead of the default add |
 | `insight` | `""` | Optional proposal rationale, recorded on the candidate line |
 
@@ -664,7 +664,7 @@ cells, and the positive `@ext-judgment`.
 the `(TARGET, tag)` mirror routings — all values,
 `mcp.removeExtTag` semantics. Internal removes the inline `@tag:`
 line from the target's own body via the chunker's removal stencil
-(see `internal-disposition.md` "Remove"); unlike accept there is
+(see [internal-disposition.md](internal-disposition.md) "Remove"); unlike accept there is
 **no degrade** — when the internal remove cannot apply
 (unresolvable or multi-chunk target, incapable chunker type,
 read-only or unwritable file, no matching inline line) the call
@@ -806,7 +806,7 @@ trigram, expanded to word boundaries, clamped 12–60 characters.
 **Layer 3 — `absolute`.** Falls back to the chunk's range string
 when no string locator is unique. Unavailable when the chunk's
 range string starts with `"` or `/` (the chunker contract is
-soft; see `specs/at-ext-parsing.md` "Chunker contract"). In that
+soft; see [specs/at-ext-parsing.md](at-ext-parsing.md) "Chunker contract"). In that
 edge case `suggestExtLocator` returns the best non-`absolute`
 result it found (string or regex layer) even when not unique, or
 `locatorKind = "bare"` if no layer produced anything — the
@@ -840,10 +840,10 @@ consumers behave identically when not exercised by the workshop.
   state machine, Accept variants, Find-Connections orchestration,
   current-tags desired-state rendering). Belongs to the
   `/ui-thorough` pass that consumes these primitives — see
-  `apps/ark/requirements.md` "Curation View" and
-  `apps/ark/design.md` for the UI design.
+  [apps/ark/requirements.md](../apps/ark/requirements.md) "Curation View" and
+  [apps/ark/design.md](../apps/ark/design.md) for the UI design.
 - Per-chunker editor variants (CM6 via `createInkArkEditor` is
   universal in v1; Lua / Python / Go modes deferred).
 - Mirror-file compaction (merging multi-tag lines targeting the
   same chunk). v1 authors one tag per line.
-- Pinned-list persistence. Extension to `specs/curation.md`.
+- Pinned-list persistence. Extension to [specs/curation.md](curation.md).

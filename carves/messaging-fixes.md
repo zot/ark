@@ -116,7 +116,7 @@ Two changes to `ark message`, one pass:
 
 - **A body verb.** Something like `ark message set-body FILE --content-file F`,
   with append as an option, so "move this response to completed with this
-  text" is one command. `ARK-MESSAGING.md` already tells responders to append
+  text" is one command. [ARK-MESSAGING.md](../ARK-MESSAGING.md) already tells responders to append
   what changed as work progresses, and no verb can do it today. That sentence
   is either made true by this verb or rewritten.
 - **A confirmation stanza.** `new-request`, `new-response`, `set-tags` and the
@@ -126,7 +126,7 @@ Two changes to `ark message`, one pass:
   as its report. A run that wrote nothing has no stanza to quote, so it cannot
   claim a status it never set.
 
-`specs/cli-commands.md` and `specs/messaging.md` follow.
+[specs/cli-commands.md](../specs/cli-commands.md) and [specs/messaging.md](../specs/messaging.md) follow.
 
 <a id="3"></a>
 

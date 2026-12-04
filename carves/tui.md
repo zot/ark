@@ -49,7 +49,7 @@ naming, because the runner is mostly assembly:
   launch's early output for the "trust this folder" dialog and answers it. That
   is a one-step expect script already in production.
 - **Lua.** `gopher-lua` is in `go.mod` and ark already registers Go functions
-  into it (`specs/lua-api.md`).
+  into it ([specs/lua-api.md](../specs/lua-api.md)).
 - **Markdown out.** Every ark surface is agent-readable markdown by default, so a
   screen snapshot rendered as a fenced text grid is the native output shape, not
   a new one.

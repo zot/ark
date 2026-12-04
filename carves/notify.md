@@ -68,7 +68,7 @@ to skip, and then it reports nothing (the cry-wolf pattern).
   checks, and available to a person or a script).
 - `silence KEY`, `defer KEY --until ...`, `address KEY`.
 
-`ark notify` belongs in `specs/cli-commands.md` like every other verb.
+`ark notify` belongs in [specs/cli-commands.md](../specs/cli-commands.md) like every other verb.
 
 <a id="3"></a>
 
@@ -80,7 +80,7 @@ subagent.
 **What ark can know about the caller (measured).** Ark identifies the calling
 session from `$CLAUDE_CODE_SESSION_ID`. A subagent reports its **parent's**
 session id, and nothing a subagent can read tells it apart from its parent
-(`specs/subagent-environment.md`). So "once per session" keyed on the caller's
+([specs/subagent-environment.md](../specs/subagent-environment.md)). So "once per session" keyed on the caller's
 session would be consumed by whichever ark call in that session happened first,
 and secretaries call `ark connections recall next` about every 90 seconds. A
 secretary would take every alert before the person's agent ever saw one.

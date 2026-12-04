@@ -84,7 +84,7 @@ was needed at all.
 **Code:** cmd/ark/main_test.go
 
 This is a Sleeping Sentry, and a source scan for the same reason
-`test-LocalOpenBound.md` is one: the behaviour needs a live server that errors
+[test-LocalOpenBound.md](test-LocalOpenBound.md) is one: the behaviour needs a live server that errors
 on demand, while the invariant that regressed is one grep wide — and a command
 added next year gets this wrong by copying whichever neighbour it reads first.
 

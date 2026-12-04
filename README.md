@@ -1,6 +1,6 @@
 # Ark
 
-**Version: 0.5.0**
+**Version: 0.6.0**
 
 A [zettelkasten](https://en.wikipedia.org/wiki/Zettelkasten) is a personal knowledge system -- cards in a box,
 connected by cross-references, that grows with you. This one is
@@ -109,8 +109,8 @@ Download the ark binary for your platform from the
 once. On Linux or macOS, for example:
 
 ```
-chmod +x ark-0.5.0-linux-amd64
-./ark-0.5.0-linux-amd64 setup
+chmod +x ark-0.6.0-linux-amd64
+./ark-0.6.0-linux-amd64 setup
 ```
 
 On Windows, run the downloaded `.exe` with `setup` the same way.
@@ -398,13 +398,13 @@ MCP restrictions.
 
 | File               | Contents                                              |
 |--------------------|-------------------------------------------------------|
-| `ARK-MESSAGING.md` | Cross-project messaging protocol                      |
+| [ARK-MESSAGING.md](ARK-MESSAGING.md) | Cross-project messaging protocol                      |
 | `specs/`           | Human-readable spec files                             |
 | `design/`          | CRC cards, sequence diagrams, requirements (R1-R2992) |
 
 ## Status
 
-Version 0.5.0 is the current release. Ark is in daily use and under
+Version 0.6.0 is the current release. Ark is in daily use and under
 active development, and a beta for Linux, Windows and macOS is in
 preparation. [specs/features.md](specs/features.md) lists each capability
 and whether it has shipped.

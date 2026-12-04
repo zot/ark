@@ -336,7 +336,7 @@ piggybacks on the microfts2 reindex requirement.
 ## Sequencing prerequisites
 
 The microfts2-abi-catchup migration (completed
-`specs/migrations/complete/001-microfts2-abi-catchup.md`) is the
+[specs/migrations/complete/001-microfts2-abi-catchup.md](001-microfts2-abi-catchup.md)) is the
 prerequisite for this work. ark's source now consumes the
 refcount-aware `FileIDCount` C-record shape and the new
 `AppendAwareChunker` infrastructure, both of which this migration

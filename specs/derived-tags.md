@@ -415,7 +415,7 @@ The forge's own Lua verbs are **not** a `sys.derived` family. They landed
 on the `mcp` global instead, alongside the other mirror-file authoring
 bindings, because that is what they are — `mcp.extAccept` / `mcp.extRemove`
 (#65), then `mcp.extReject` / `mcp.extAmend` / `mcp.extPending` (#67).
-`specs/curation-workshop-primitives.md` owns their contract; this spec
+[specs/curation-workshop-primitives.md](curation-workshop-primitives.md) owns their contract; this spec
 owns only the records they move.
 
 ## Empty / Error Cases
@@ -503,7 +503,7 @@ Durable state is authored by a discerning approver — the calling agent via
 the Tag Forge. **Accept** resolves each candidate per its disposition: `external`
 lands an `@ext` mirror edge, `internal` writes the tag into the source file's own
 body (falling back to external when the type can't host it — see
-`internal-disposition.md`); and every accept also writes a positive
+[internal-disposition.md](internal-disposition.md)); and every accept also writes a positive
 `@ext-judgment @count:+1` (reinforce, R3103). **Reject** writes `@count:-1`. The
 018 substrate (RC/RJ derivation, `Store.DerivedProposals` / `AcceptDerived` /
 `RejectDerived`) carries the ledger; the diagram's `accept → @ext` line shows the

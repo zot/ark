@@ -218,14 +218,14 @@ reset to run**. State B takes effect on the next `ark serve` start:
 When implementation lands, fold state B into `specs/` as the present and retire
 the obsoleted requirements:
 
-1. **`specs/simple-recall.md`** — rewrite "Fire counter" (per-session, in-memory,
+1. **[specs/simple-recall.md](../../simple-recall.md)** — rewrite "Fire counter" (per-session, in-memory,
    dir-seeded max+2), "Curation doc shape" and "Result doc shape" (path:range
    references, `# Source:` heading, composite token), the "Builder CLI" block
    (`-loc` flags, composite `<F>`), the subscription description (session-keyed),
    and add a "Connection resilience" subsection for §4.
-2. **`specs/cli-commands.md`** — update `recall surface` / `recall recommend`
+2. **[specs/cli-commands.md](../../cli-commands.md)** — update `recall surface` / `recall recommend`
    (`-loc` replaces `-chunk`; composite `<F>`) and note `recall next`'s redial.
-3. **`specs/config.md`** — no change (no new `[recall]` keys).
+3. **[specs/config.md](../../config.md)** — no change (no new `[recall]` keys).
 4. **Retire / reword requirements:** retire **R2752** (global fire counter) →
    new per-session Rn; retire **R2749** and **R2751** (chunkid in curation/result
    docs) → new path:range Rn; retire **R2756** (`-chunk` surface) → new `-loc`

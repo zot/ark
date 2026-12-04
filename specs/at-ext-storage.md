@@ -2,7 +2,7 @@
 
 `@ext: TARGET @tag1: v1 @tag2: v2 ...` declares that `@tag1: v1` and
 `@tag2: v2` apply to the chunks named by TARGET, even though they are
-authored in a different chunk. The parser (`specs/at-ext-parsing.md`)
+authored in a different chunk. The parser ([specs/at-ext-parsing.md](at-ext-parsing.md))
 splits the value; this spec describes how the routed tags reach the
 search index, how the source/target relationship is tracked durably,
 and how reindexing of either side keeps the index consistent.
@@ -137,7 +137,7 @@ flow below ever runs.
 **Only a file inside a mirror tree may author `@ext`-family directives.**
 A mirror tree is either the global default, `~/.ark/external/<slug>/`, or
 a source-local one at `<source>/<ext_mirror>/` when that source sets
-`ext_mirror` (`specs/config.md`). Everywhere else, an `@ext`-family tag
+`ext_mirror` ([specs/config.md](config.md)). Everywhere else, an `@ext`-family tag
 indexes and renders as ordinary text — searchable, visible, inert.
 
 The motivating case is that ark indexes conversation transcripts. Without

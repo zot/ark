@@ -95,4 +95,4 @@ Three operations cover the axes a new one is likely to need:
   semantic class.
 - **expand-search** — a decoded body plus an off-actor read that binds its
   own private `fts.Copy()` view. Shows an operation whose `init`
-  establishes the copy-read discipline that `db-concurrency.md` requires.
+  establishes the copy-read discipline that [db-concurrency.md](db-concurrency.md) requires.

@@ -131,7 +131,7 @@ The format is not a contract, so the reader watches it:
   narration block changes, those blocks read as thinking and nothing fails, so
   the check compares the share of narration among thinking blocks with its usual
   level and raises an alert when it drops to nothing. How alerts reach the person
-  is the notify carve's (`carves/notify.md`): set beside the output of whatever
+  is the notify carve's ([carves/notify.md](../carves/notify.md)): set beside the output of whatever
   the person's agent ran next, under a `btw:` label (the Marginalia pattern).
 
 ## Not in scope

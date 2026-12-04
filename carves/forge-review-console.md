@@ -294,8 +294,8 @@ stays where it is.
 
 **RC doc drift.** RC was DB-only before `@ext-candidate` existed, and
 the reshaping left false prose behind. Two confirmed already:
-`specs/recall.md`:196 says `--propose` "persist[s] surviving candidates
-as RC records" and `specs/simple-recall.md`:184 says RC records "accrue
+[specs/recall.md](../specs/recall.md):196 says `--propose` "persist[s] surviving candidates
+as RC records" and [specs/simple-recall.md](../specs/simple-recall.md):184 says RC records "accrue
 on every per-chunk Recall call" — both contradict R3079, where the pass
 is compute-only and the *calling agent* authors durable candidates
 (crc-Librarian.md:305). Twenty spec and design files mention RC;
@@ -324,7 +324,7 @@ reconciliation.
    The first live test of this machinery found three unrelated defects,
    recorded in the private note EXT-FIRST-LIGHT-20260726.md.
 
-   **Where these decisions live now.** `design/requirements.md` carries them as
+   **Where these decisions live now.** [design/requirements.md](../design/requirements.md) carries them as
    requirements: R3254 the zero-target sentinel, R3253 the server-side ranking,
    R3255 the amend identity-and-tally rule. The requirements say what the system
    does; this carve says why it was chosen and what was rejected on the way.

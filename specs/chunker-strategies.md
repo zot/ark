@@ -152,14 +152,14 @@ Unknown types produce a warning at init, not a fatal error.
 
 Default chunker configs ship in `install/ark.toml` as part of the
 source tree. This file is bundled into the binary via the same
-mechanism as `install/tags.md` (`BundleReadFile` with fallback).
+mechanism as [install/tags.md](../install/tags.md) (`BundleReadFile` with fallback).
 
 `ark init` seeds `ark.toml` from `install/ark.toml` when no
 ark.toml exists. If ark.toml already exists, `ark init` preserves
 it (same behavior as today with other settings).
 
 Custom distributions replace `install/ark.toml` before bundling —
-same mechanism as `install/tags.md`. An org that uses Rust and
+same mechanism as [install/tags.md](../install/tags.md). An org that uses Rust and
 Kotlin but not Pascal or Lisp ships their own skeleton with their
 language configs. No code changes, no build flags.
 

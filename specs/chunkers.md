@@ -89,7 +89,7 @@ Notes:
   registering in-memory strategy entries, and an error from it fails that
   source's load. `bible` is the only implementer: it registers the
   `<source>/BIBLE/**` virtual namespace and refuses a source with a real
-  `BIBLE` path. See `bible-chunker.md`.
+  `BIBLE` path. See [bible-chunker.md](bible-chunker.md).
 - **Internal-tag wrapping (ark-side).** On `Open`, ark wraps the three writable
   *multi-line* text chunkers (markdown, bracket, indent) in an
   `internalTagChunker` that embeds the full microfts2 interface set (so every
@@ -99,7 +99,7 @@ Notes:
   delete one. `lines` / `chat-jsonl` / `pdf` / `bible` are **not** wrapped
   (single-line or read-only), so a `chunkerByName[strategy].(tagInserter)`
   assertion fails for them and internal disposition degrades to external. See
-  `internal-disposition.md`.
+  [internal-disposition.md](internal-disposition.md).
 
 Every text chunker reads a UTF-16 file as well as UTF-8: the chunk content it
 yields is always UTF-8, decoded before the chunker sees the file. The PDF

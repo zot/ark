@@ -399,7 +399,7 @@ older changes by stamp comparison.
   replay primitive in this slice.
 - **Does not introduce HTTP-from-browser endpoints.** The
   primitive is Lua-and-Go only. (The existing HTTP
-  `POST /subscribe` from `pubsub.md` is unchanged; it does not
+  `POST /subscribe` from [pubsub.md](pubsub.md) is unchanged; it does not
   yet route through the new tmp:// publisher path either —
   whether to wire that in is a separate decision.)
 - **Does not expose handle-based cancellation from Lua.**

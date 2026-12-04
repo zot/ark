@@ -101,7 +101,7 @@ prompts.
 ## References to update
 
 After this lands, update references in:
-- ark skill (`.claude/skills/ark/SKILL.md`)
+- ark skill ([.claude/skills/ark/SKILL.md](../.claude/skills/ark/SKILL.md))
 - hermes agent docs
 - Franklin agent docs
 - ARK-MESSAGING.md

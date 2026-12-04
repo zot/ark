@@ -5,8 +5,8 @@ bundle and *copies* skills and agents into `~/.claude/`. `ark init` creates the
 database and quietly runs `setup` on an unbootstrapped machine. `ark ui install`
 runs `init --if-needed`, starts a server, and *symlinks* the same skills and
 agents into the project's `.claude/`, and `ark install` is an alias for it. The
-specs disagree too: `specs/main.md` makes `ark ui install` "the single entry
-point," while `specs/features.md` says the user runs `ark setup` once.
+specs disagree too: [specs/main.md](../specs/main.md) makes `ark ui install` "the single entry
+point," while [specs/features.md](../specs/features.md) says the user runs `ark setup` once.
 
 The pieces belong together because every question here has the same answer: one
 verb installs, one verb refreshes, and nothing is copied where a directory link
@@ -76,7 +76,7 @@ someone needs that.
 
 **DECIDED (Bill, 2026-09-24): setup installs every bundled skill, the `ui-*`
 skills included.** Ark is built on Frictionless, and the `ui-*` skills are
-necessary for full operation. That retires `specs/main.md`'s rule that
+necessary for full operation. That retires [specs/main.md](../specs/main.md)'s rule that
 per-project setup "does NOT install UI building skills… never global"; the rule
 was written for a per-project install that no longer exists. The canonical
 `ui-*` copies live in the Frictionless repo, and they reach ark's image through
@@ -133,7 +133,7 @@ so. It refuses to run without the marker; it connects a project to an install
 and does not create one.
 
 **The CLAUDE.md line stays a printed hint.** This was decided before this carve
-and is recorded so nobody reopens it: `specs/main.md` says the binary "cannot
+and is recorded so nobody reopens it: [specs/main.md](../specs/main.md) says the binary "cannot
 edit CLAUDE.md intelligently," and the hint is written so that any model tier,
 Haiku included, can follow it.
 
@@ -265,9 +265,9 @@ one on a later run; the aside copy deletes normally once its process has exited.
   identical to the bundled agent. A changed file or a hand-made link is reported
   and left, since either may be the user's.
 - **Item 4.** Drop the verbs from the command tree (`flat_cli.go`, the `ui`
-  subtree). Then the docs: `README.md`'s install steps, `specs/cli-commands.md`,
-  `specs/main.md`, `specs/infrastructure.md`, `specs/features.md`,
-  `design/seq-install.md`, and the ark skill's setup section. Retire R331–R337
+  subtree). Then the docs: [README.md](../README.md)'s install steps, [specs/cli-commands.md](../specs/cli-commands.md),
+  [specs/main.md](../specs/main.md), [specs/infrastructure.md](../specs/infrastructure.md), [specs/features.md](../specs/features.md),
+  [design/seq-install.md](../design/seq-install.md), and the ark skill's setup section. Retire R331–R337
   and R436.
 - **Item 5.** `update` over the manifest, with the rename-aside binary
   replacement on Windows.

@@ -8,7 +8,7 @@ proposes **themes** that span the set and **shared tag candidates**, a tag name
 with a value, each citing the chunk IDs that motivate it. Normal mode is the
 Go-only substrate: sub-second, it proposes tag *names* from the existing
 vocabulary, with no themes and no values. Turbo was the 5 to 60 second layer on
-top. Both are specified in `specs/find-connections-substrate.md`.
+top. Both are specified in [specs/find-connections-substrate.md](../specs/find-connections-substrate.md).
 
 DECIDED (Bill, 2026-11-12): **turbo is deferred, not retired.** The forge
 itself has never been used in earnest; it remains a suspected powerful and

@@ -231,7 +231,7 @@ deliberate link into a tree the user will never index would make ark's warning
 output permanently noisy for a choice already made.
 
 Reuse also sidesteps a trap: a new record class needs both a
-`specs/record-formats.md` entry and an `arkLabels` entry in `status -db`, and
+[specs/record-formats.md](../specs/record-formats.md) entry and an `arkLabels` entry in `status -db`, and
 one without the other makes the diagnostic report a silent zero — the exact
 failure mode this carve exists because of.
 
@@ -241,7 +241,7 @@ failure mode this carve exists because of.
 that don't match any include/exclude pattern." A symlink target outside every
 source is never seen — the walker does not reach it. It is *proposed* rather
 than encountered, which is a new way for a U record to come into being.
-`specs/record-formats.md` must widen that sentence or the next reader will
+[specs/record-formats.md](../specs/record-formats.md) must widen that sentence or the next reader will
 believe the record class does something narrower than it does.
 
 *The field should carry the proposing link, not a bare `true`.* The U record
@@ -452,7 +452,7 @@ revalidation went out, the tiers came in. The requirement list was updated to
 match. Three other layers were not, and none of them announces that it is
 stale:
 
-- **`specs/symlinks.md` still described the deleted machinery** and carried no
+- **[specs/symlinks.md](../specs/symlinks.md) still described the deleted machinery** and carried no
   prose at all for R3382 and R3384–R3388 — the section that should have
   *become* the tiers was simply left as the cache-and-recheck design.
 - **Nine requirements had validator-green coverage and no design.**
@@ -496,7 +496,7 @@ manufactures a name the user's own path would fail against. The real residue is
 narrow — a target spelled through a link outside every source (never scanned,
 never tracked) whose file does not exist yet at declaration time. A miss rather
 than a misroute, healing at the next reindex of the declaring file. R3367
-reworded; `specs/at-ext-storage.md` reconciled.
+reworded; [specs/at-ext-storage.md](../specs/at-ext-storage.md) reconciled.
 
 ~~**How does reverse expansion terminate under a cycle?**~~ **DECIDED (Bill,
 2026-08-01): a depth bound of 8, stated as a requirement (R3389).** A visited
@@ -525,7 +525,7 @@ down, and is the original split as written.
 ### Where each part stands
 
 - ~~**Item 1**~~ (`7892e96`, `2e66ad2`, `4c6e974`). LinkTable, both scanner
-  halves, the `L` record class with its `specs/record-formats.md` entry and
+  halves, the `L` record class with its [specs/record-formats.md](../specs/record-formats.md) entry and
   `arkLabels` label — and the R3078 sentry caught that drift itself, which is
   what it is for.
 - ~~**Item 2**~~ (`4c6e974`). `db.resolvePath` is the one translation
@@ -552,7 +552,7 @@ down, and is the original split as written.
   nothing is lost by not having them.)
 - **Item 6.** Two designed cases in `test-LinkTable.md` are waiting on it: "the
   address space is listable, links included" and "creating a symlink does not
-  change the canonical file set". Update `specs/cli-commands.md` when it lands.
+  change the canonical file set". Update [specs/cli-commands.md](../specs/cli-commands.md) when it lands.
 - **Item 7.** `search.go`'s ext-tag loop spans many files, so R3387's
   "verify once for this fileid at the start of the bulk operation" does not map
   onto it directly — it wants a grouping pass, or a verify keyed on the result
@@ -600,7 +600,7 @@ down, and is the original split as written.
   removed from the index, not added to the missing list. Missing entries kept
   from run to run were meant to defer the bookkeeping to startup or shutdown,
   and the watcher was not doing it at all (Item 9). R45 is retired; this
-  supersedes "Missing files are not auto-deleted" in `specs/indexing.md`. Left
+  supersedes "Missing files are not auto-deleted" in [specs/indexing.md](../specs/indexing.md). Left
   for the design pass: the fate of `ark missing`, `ark dismiss` and the `M`
   records once nothing writes one, and clearing the existing entries (29 on
   the dev box that day).
@@ -617,7 +617,7 @@ down, and is the original split as written.
   check is once per source at the start of a reconcile; an unavailable
   source's files are skipped outright (no stat, no write) and a
   `source_unavailable` condition is recorded, re-derived each pass as in
-  `specs/config-tracking.md`, so it clears when the source returns. The check
+  [specs/config-tracking.md](../specs/config-tracking.md), so it clears when the source returns. The check
   serves as the negative cache neither microfts2 nor ark has (measured
   2026-11-04: `classifyFile` stats every indexed file on every pass, and ark
   writes each missing file's `M` record in its own transaction, every
@@ -629,8 +629,8 @@ down, and is the original split as written.
   class are deleted outright, not kept as a computed listing; nothing writes an
   `M` record once reconcile removes vanished files, and a vestigial command
   only confuses. Existing `M` records are cleared by the one-off migration
-  program of storage Item 14. Removing them touches `specs/cli-commands.md`,
-  `specs/record-formats.md` and `ark status -db`'s labels.
+  program of storage Item 14. Removing them touches [specs/cli-commands.md](../specs/cli-commands.md),
+  [specs/record-formats.md](../specs/record-formats.md) and `ark status -db`'s labels.
 
   DECIDED (Bill, 2026-11-04): Item 10 stays one queue item (#212), worked in
   four passes that land in order: (1) a batched multi-file remove in
@@ -691,12 +691,12 @@ down, and is the original split as written.
     `ark config remove-source` exists; disabling needs a new verb (and its
     inverse to re-enable).
   LANDED (2026-11-04, #212). The decisions above now live in the specs: batched,
-  whole removal and removal at reconcile in `specs/indexing.md` ("Remove Files"
+  whole removal and removal at reconcile in [specs/indexing.md](../specs/indexing.md) ("Remove Files"
   and the paragraphs after the append rule); disabled sources and the startup
-  refusal in `specs/source-monitoring.md`; the `disabled` key in
-  `specs/config.md`; the verbs in `specs/cli-commands.md`; the `M` record's
-  retirement in `specs/record-formats.md`; microfts2's `RemoveFiles` in its
-  `specs/indexing.md`. Requirements R3801-R3815 (ark) and R754-R758
+  refusal in [specs/source-monitoring.md](../specs/source-monitoring.md); the `disabled` key in
+  [specs/config.md](../specs/config.md); the verbs in [specs/cli-commands.md](../specs/cli-commands.md); the `M` record's
+  retirement in [specs/record-formats.md](../specs/record-formats.md); microfts2's `RemoveFiles` in its
+  [specs/indexing.md](../specs/indexing.md). Requirements R3801-R3815 (ark) and R754-R758
   (microfts2).
 
 - **Item 11.** Every server start queues embedding for one chunk of each
@@ -735,7 +735,7 @@ postdate it, and their scope is stated in the `## Status` block instead.
 **Item 1** (`/mini-spec`). The link record class, scan
 recording of both file and directory symlinks, and component-wise prefix
 resolution. Promotes `checkpoint.go`'s `resolvePath` to a shared helper.
-Requires `specs/record-formats.md` and the `arkLabels` allowlist in
+Requires [specs/record-formats.md](../specs/record-formats.md) and the `arkLabels` allowlist in
 `status -db`; a record class added without its label makes the diagnostic
 report a silent zero, which is precisely the failure mode this carve is about.
 
@@ -767,7 +767,7 @@ than `fetch`.
 **Item 3** (`/mini-spec`, foldable into 1 or 2).
 Distinguish absent from unindexed from aliased in the error text, and log
 skipped or recorded links at `-v`. Includes the `U`-record work: the `symlink`
-field, and the widened semantic in `specs/record-formats.md`.
+field, and the widened semantic in [specs/record-formats.md](../specs/record-formats.md).
 
 *The UI half is a separate queue item, not part of this carve.* Showing `E:`
 conditions and giving U records resolvable by adding a source an affordance is

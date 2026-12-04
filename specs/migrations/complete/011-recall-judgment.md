@@ -188,16 +188,16 @@ Version Protocol).
 When the implementation lands, this migration is complete and
 `specs/` must describe state B as the present:
 
-1. **`specs/simple-recall.md`** — replace the "RJ record format (with
+1. **[specs/simple-recall.md](../../simple-recall.md)** — replace the "RJ record format (with
    rejection counter)" section with a "Recall Judgment record (signed
    per-edge relevance)" section: v3 value, signed semantics, the
    `AdjustJudgment` / `ReadJudgment` primitive, attached-tag
    applicability, and the clean-reset migration note.
-2. **`specs/record-formats.md`** — update the prefix-inventory `RJ`
+2. **[specs/record-formats.md](../../record-formats.md)** — update the prefix-inventory `RJ`
    row and the "RJ — Recall reJection" subsection to "RJ — Recall
    Judgment": value `signed-varint(score) + 8-byte BE unix nanos`,
    signed semantics, negative tail = rejection.
-3. **`specs/config.md`** — reword `reject_propose_ceiling` /
+3. **[specs/config.md](../../config.md)** — reword `reject_propose_ceiling` /
    `reject_mention_ceiling` meanings in signed terms (ceiling compared
    against `-score`); keys and defaults unchanged.
 4. **Retire** `R2764` (v2 value format) → the new v3 Rn. Reword R2683

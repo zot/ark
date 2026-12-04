@@ -107,10 +107,10 @@ persistent and tmp:// sources via the same call.
 ## Out of scope
 
 - Schedule logs and pubsub events from tmp:// content remain
-  governed by `specs/scheduling.md` and the watchdog flow in
+  governed by [specs/scheduling.md](scheduling.md) and the watchdog flow in
   `pubsub.go`. Those producers already write into `tmp://` paths;
   this spec does not change them.
-- The `OnlyIfTmp` 204-shortcut described in `tmp-documents.md` is
+- The `OnlyIfTmp` 204-shortcut described in [tmp-documents.md](tmp-documents.md) is
   half-wired and orthogonal to tag extraction. Not addressed here.
 - Tag definitions (D records) for tmp:// content. Tag definitions
   are a vocabulary concern, not a per-file index concern, and a

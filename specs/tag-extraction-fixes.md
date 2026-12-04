@@ -29,8 +29,8 @@ the embedded `@x: y` segments differently:
 
 - `@ext:` routes the embedded tags as annotations applying to a
   different chunk (the TARGET); the embedded tags are NOT inline
-  tags on the source. See `specs/at-ext-parsing.md` and
-  `specs/at-ext-storage.md`.
+  tags on the source. See [specs/at-ext-parsing.md](at-ext-parsing.md) and
+  [specs/at-ext-storage.md](at-ext-storage.md).
 - A hypothetical `@priority:` would meta-modify the next tag (and
   could be recursive: `@priority: 12 @priority: high @ext: …`).
 - Future shapes (annotation tags, conditional tags, …) will define

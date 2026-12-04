@@ -96,15 +96,15 @@ weak spot is fsync-per-commit on bulk writes; the batched write actor
 from files — so BBolt and LMDB can run side-by-side and be diffed.
 
 ## Supersede at source (Gaps phase)
-- `specs/record-formats.md` — any "LMDB"/`DBI`/env framing → bbolt bucket; the
+- [specs/record-formats.md](../../record-formats.md) — any "LMDB"/`DBI`/env framing → bbolt bucket; the
   `ark status -db` record listing prose.
-- `specs/cli-commands.md` — `ark status` MapSize/MapUsed wording → file size;
+- [specs/cli-commands.md](../../cli-commands.md) — `ark status` MapSize/MapUsed wording → file size;
   `ark compact` semantics if changed.
-- `specs/features.md`, `specs/config.md` — storage-engine mentions.
-- `design/requirements.md` — retire LMDB-specific Rn (env handle, SetMapSize,
+- [specs/features.md](../../features.md), [specs/config.md](../../config.md) — storage-engine mentions.
+- [design/requirements.md](../../../design/requirements.md) — retire LMDB-specific Rn (env handle, SetMapSize,
   IsNotFound contract, CopyCompact, MapSize/MapUsed status) with replacements.
 - `design/` prose — `crc-Store.md`, `crc-DB.md`, `crc-Indexer.md`,
-  `crc-ExtMap.md`, the seq diagrams naming LMDB txns/env, and `CLAUDE.md`/
+  `crc-ExtMap.md`, the seq diagrams naming LMDB txns/env, and [CLAUDE.md](../../../CLAUDE.md)/
   `CLAUDE.local.md` build notes that cite the CGO/lmdb constraint.
 
 ## Out of scope (follow-ups)

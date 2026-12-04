@@ -149,7 +149,7 @@ ones. A hand-edit to ark.toml, a startup with an updated config, or
 any other entry into Reconcile produces the same result.
 
 The swept files are removed in bounded batches, one write transaction
-each (see "Remove Files" in `indexing.md`): removing or disabling a large
+each (see "Remove Files" in [indexing.md](indexing.md)): removing or disabling a large
 source drops thousands of files at once, and one transaction per file
 would commit once per file.
 
@@ -165,7 +165,7 @@ It exists so a user can switch a source off without losing the work in
 its entry: include and exclude patterns, chunker strategies, an
 `ext_mirror`, which removing the source would throw away. The common
 case is a source on a drive that is not mounted (see "a source whose
-files have all gone" in `indexing.md`).
+files have all gone" in [indexing.md](indexing.md)).
 
 `ark config disable-source DIR` and `enable-source DIR` set and clear
 it. `ark sources` lists a disabled source with the others, marked
@@ -183,7 +183,7 @@ removing one.
 If an active directory source has files in the index but none of them is
 on disk, `ark serve` will not start until the user decides about it. This
 is the startup half of "a source whose files have all gone" in
-`indexing.md`: reconcile holds such a source rather than removing its
+[indexing.md](indexing.md): reconcile holds such a source rather than removing its
 files, and the next start asks. Ark cannot tell a drive someone forgot to
 mount from one unmounted for good, so it does not guess.
 

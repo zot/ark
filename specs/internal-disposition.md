@@ -1,6 +1,6 @@
 # Internal-disposition tagging
 
-An `@ext-candidate` carries a **disposition** (see `at-ext-parsing.md`):
+An `@ext-candidate` carries a **disposition** (see [at-ext-parsing.md](at-ext-parsing.md)):
 `external` (the default) routes an accepted tag to the target's **mirror
 file**, as `@ext` always has; `internal` writes the `@tag: value` into the
 **target file's own body**, where a human reading the source sees it. Internal
@@ -95,7 +95,7 @@ re-proposal is self-suppressed once it indexes.
 
 ## Replace disposition — collapse instead of add
 
-A candidate may carry a `replace` token (see `at-ext-parsing.md`, "Reserved
+A candidate may carry a `replace` token (see [at-ext-parsing.md](at-ext-parsing.md), "Reserved
 leading field: replace"). It rides **orthogonally** to the internal/external
 disposition, so `accept` dispatches **four cells**: the tag's values are either
 **added to** or **collapsed to** the accepted value, in either the mirror or
@@ -150,7 +150,7 @@ and a removal is neither.
 
 Faces: `ark ext remove --disposition internal` (CLI) and
 `mcp.extRemove(target, tag, {disposition = "internal"})` (Lua, see
-`curation-workshop-primitives.md`).
+[curation-workshop-primitives.md](curation-workshop-primitives.md)).
 
 ## Positive judgment — every accept reinforces
 

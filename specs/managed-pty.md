@@ -177,7 +177,7 @@ one holder by construction, and **sewing** is serialized control passed between
 actors as posted continuations instead of calls. They are orthogonal — control
 can travel with nothing, and an object can move with no control passing — and
 here they compose, so it is worth keeping straight which one is carrying the
-weight in each direction. `design/design.md` develops both under "Actor-Resident
+weight in each direction. [design/design.md](../design/design.md) develops both under "Actor-Resident
 I/O".
 
 **Reading.** One goroutine owns the read buffer and blocks on the master. When
@@ -618,7 +618,7 @@ interface the CLI `attach` also implements. It plugs into the identical fan-out
 independence) with the same bounded-buffer drop, so a stalled browser tab is
 dropped rather than allowed to stall the session, and the same
 survive-zero-clients behaviour. This spec covers the Go endpoint and its wire;
-the xterm.js terminal that drives it is `specs/luhmann-terminal-element.md`.
+the xterm.js terminal that drives it is [specs/luhmann-terminal-element.md](luhmann-terminal-element.md).
 
 `GET /luhmann/pty-status` — the hosted/session/secretary-count report the CLI
 `status` verb reads — is also served on the UI HTTP server, the same handler
@@ -633,7 +633,7 @@ it asks.
 - **The xterm.js browser *client*.** This spec owns the websocket endpoint
   (`GET /luhmann/pty` on the UI HTTP server, ark's own `gorilla/websocket`) and
   its wire; the browser-side terminal that connects to it is owned by
-  `specs/luhmann-terminal-element.md`, and that element's *placement* in the
+  [specs/luhmann-terminal-element.md](luhmann-terminal-element.md), and that element's *placement* in the
   Frictionless app is a later `/ui-thorough` slice. The transport-agnostic
   client interface the fan-out uses (see Architecture) is what lets that client
   plug in without reworking the multiplexer.

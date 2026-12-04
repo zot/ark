@@ -8,7 +8,7 @@ shared Luhmann-spawned daemon). Three files cooperate (the loop driver
 `recall-loop.md` retired in the recall-next migration — its logic
 moved into one server verb plus the agent persona):
 
-- `.claude/agents/ark-recall-agent.md` — the Claude Code agent
+- [.claude/agents/ark-recall-agent.md](../.claude/agents/ark-recall-agent.md) — the Claude Code agent
   definition: frontmatter (Haiku, `memory: local`) plus the secretary
   persona, which carries **both** the loop ("run `ark connections
   recall next --tube <S> <nonce>` and do what it says") and the
@@ -32,7 +32,7 @@ pins the configuration-file surface: agent type, model, the shrunk
 allowlist, and the persona that drives the verb.
 
 ## Knows
-- Agent definition (`.claude/agents/ark-recall-agent.md`) carries:
+- Agent definition ([.claude/agents/ark-recall-agent.md](../.claude/agents/ark-recall-agent.md)) carries:
   - `model: haiku-4.5`; `memory: local` so MEMORY.md does not inherit
     (R2769).
   - The secretary persona: a **zettelkasten-keeper on an eternal
@@ -100,17 +100,17 @@ allowlist, and the persona that drives the verb.
 ## Out of scope
 - Does **not** subscribe, poll, order, fetch, or context-check
   itself — `ark connections recall next` does all of that
-  server-side (R2857, owned in `crc-RecallAgentBuilder.md`).
+  server-side (R2857, owned in [crc-RecallAgentBuilder.md](crc-RecallAgentBuilder.md)).
 - Does **not** mint fires (the watcher does) or own respawn (the
   session's own assistant does, via `/recall`); it owns only its
   own self-exit when `next` returns the exit directive.
-- Does **not** write RJ records (R2774, `crc-RecallAgentBuilder.md`).
+- Does **not** write RJ records (R2774, [crc-RecallAgentBuilder.md](crc-RecallAgentBuilder.md)).
 
 ## Collaborators
-- RecallAgentBuilder (`crc-RecallAgentBuilder.md`): the `next` /
+- RecallAgentBuilder ([crc-RecallAgentBuilder.md](crc-RecallAgentBuilder.md)): the `next` /
   `surface` / `recommend` / `close` calls route through it
   server-side; `next` carries the whole loop (R2857, R2858).
-- Server (`crc-Server.md`): the guard runs as a child of the Claude
+- Server ([crc-Server.md](crc-Server.md)): the guard runs as a child of the Claude
   Code session, not the ark server; `ark serve` only sees the
   resulting CLI calls.
 - The session's own assistant (out-of-Go, via the `/recall` skill):

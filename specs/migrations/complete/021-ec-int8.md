@@ -27,7 +27,7 @@ Quantization is per vector and symmetric: scale is the largest absolute
 component over 127, and each component is rounded to the nearest integer of
 component over scale.
 
-Measured 2026-11-02 on a copy of the live index (`carves/done/storage.md` Item 3):
+Measured 2026-11-02 on a copy of the live index ([carves/done/storage.md](../../../carves/done/storage.md) Item 3):
 ranking by cosine against these int8 vectors kept 99.4% of float32's top-10 on
 average, 90% for the worst of 100 queries. Ranking by the plain int8 dot product
 without the norm kept 18%, which is why the norm is stored.

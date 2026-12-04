@@ -11,7 +11,7 @@ tube and wait for the orchestrator's reply, and the `[luhmann]`
 `ark.toml` section that configures restart policy. The orchestrator session
 itself — its persona, its event handling, the lotto-tube subagent it
 hosts — lives in a Claude Code skill (`.claude/skills/luhmann.md`)
-and a companion agent definition (`.claude/agents/luhmann-researcher.md`),
+and a companion agent definition ([.claude/agents/luhmann-researcher.md](../.claude/agents/luhmann-researcher.md)),
 neither of which is in this spec's scope. The skill / agent files
 are Claude Code assets, not Go code.
 
@@ -414,7 +414,7 @@ backoff_seconds = [1, 5, 30]
 **A session's own recall secretary is not a Luhmann class.** As of the
 secretary-pipeline migration (seam 3a), the per-session recall secretary is
 spawned and supervised by each session's own assistant via `/recall` (see
-`simple-recall.md`). The orchestrator does not host it, and nothing below
+[simple-recall.md](simple-recall.md)). The orchestrator does not host it, and nothing below
 changes that.
 
 Luhmann hosts **pools** instead — sets of interchangeable secretaries serving

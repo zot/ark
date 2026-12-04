@@ -631,7 +631,7 @@ document this on the API. (R986, R993, R995, R3163)
 - ResolveExtTarget(target, sourceDir string) []uint64: return
   chunkids identified by an `@ext:` target spec. Two-phase:
   **decompose** the target into `(BASE, modifier, anchor)` per the
-  grammar in `specs/at-ext-parsing.md`, then **resolve**. BASE is
+  grammar in [specs/at-ext-parsing.md](../specs/at-ext-parsing.md), then **resolve**. BASE is
   a `%UUID_VALUE` (UUID branch via `TvidMap.Lookup("id", value)`
   → V record's full chunkid blob) or a PATH (absolute, `~/`-relative,
   or source-relative). The `%` sigil makes BASE disambiguation

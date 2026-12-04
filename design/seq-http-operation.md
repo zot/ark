@@ -24,7 +24,7 @@ object), DB.
 - **1.2** is the whole reason a prototype is safe to register: every
   request works on its own copy, so the registered value is never mutated.
 - **1.5** is where the concurrency decision is made *once*, per
-  `specs/db-concurrency.md` — the operation binds either the actor
+  [specs/db-concurrency.md](../specs/db-concurrency.md) — the operation binds either the actor
   (`Sync(srv.db, …)`) or a private `srv.db.withFTS(srv.db.fts.Copy())`
   read view. Nothing downstream re-decides.
 - **1.8** returns a semantic error class, never a status code — that is

@@ -82,7 +82,7 @@ clients that block for free.
   result-subscriber gate.
 - `.claude/skills/ark/recall-agent-guard.sh` — `cat <file>` allowance;
   denial runway updated.
-- `.claude/agents/ark-recall-agent.md` — persona rewritten to the
+- [.claude/agents/ark-recall-agent.md](../../../.claude/agents/ark-recall-agent.md) — persona rewritten to the
   background → end-turn → woken → `cat` → act loop.
 - R2857 (revised: keepalive + subscriber-gate, replaces no-timeout),
   R2859 (revised: `cat` allowance).

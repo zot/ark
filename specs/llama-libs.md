@@ -1,7 +1,7 @@
 # llama.cpp library provisioning
 
 **Related:** `yzma-embedding.md` (the engine that loads these libs),
-`config.md` (the `[embedding]` keys).
+[config.md](config.md) (the `[embedding]` keys).
 
 ## Motivation
 
